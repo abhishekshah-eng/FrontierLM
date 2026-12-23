@@ -6,11 +6,13 @@ from typing import Any
 
 from frontierlm.core.errors import NotFoundError
 from frontierlm.modules.evaluation.evaluators.base import Evaluator, ScoreResult
-from frontierlm.modules.evaluation.evaluators.mcq import ExactMatchEvaluator, MultipleChoiceLetterEvaluator
+from frontierlm.modules.evaluation.evaluators.mcq import MultipleChoiceLetterEvaluator
+from frontierlm.modules.evaluation.evaluators.text import ExactMatchEvaluator, NumericMatchEvaluator
 
 EVALUATORS: dict[str, type[Evaluator]] = {
     MultipleChoiceLetterEvaluator.name: MultipleChoiceLetterEvaluator,
     ExactMatchEvaluator.name: ExactMatchEvaluator,
+    NumericMatchEvaluator.name: NumericMatchEvaluator,
 }
 
 

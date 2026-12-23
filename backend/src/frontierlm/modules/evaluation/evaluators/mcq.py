@@ -70,25 +70,3 @@ class MultipleChoiceLetterEvaluator(Evaluator):
             expected_answer=expected,
             details={"method": method},
         )
-
-
-class ExactMatchEvaluator(Evaluator):
-    name = "exact_match"
-    version = "1.0.0"
-    description = "Normalized exact string match against reference['answer']."
-    task_types = ("short_answer", "multiple_choice")
-
-    def score(self, *, sample_input: dict[str, Any], reference: dict[str, Any], output: str) -> ScoreResult:
-        def norm(s: str) -> str:
-            return re.sub(r"\s+", " ", s.strip().lower().rstrip("."))
-
-        expected = str(reference.get("answer", ""))
-        got = norm(output or "")
-        correct = bool(got) and got == norm(expected)
-        return ScoreResult(
-            score=1.0 if correct else 0.0,
-            is_correct=correct,
-            valid=bool(got),
-            extracted_answer=(output or "").strip()[:200] or None,
-            expected_answer=expected,
-        )
