@@ -287,14 +287,17 @@ class CollectionPipeline(ImportPipeline):
         nbytes = 0
         lock = asyncio.Lock()
 
+        new = 0
+
         async def one(sha: str, entry_id: int) -> None:
-            nonlocal uploaded, nbytes
+            nonlocal uploaded, nbytes, new
             async with sem:
                 row = index.get(entry_id)
                 assert row is not None
                 mime = row["mime"] or "application/octet-stream"
                 key = f"assets/{sha[:2]}/{sha}{EXT_FOR_MIME.get(mime, '')}"
-                if not await self.store.exists(key):
+                stored_now = not await self.store.exists(key)
+                if stored_now:
                     if row["size"] <= IN_MEMORY_LIMIT:
                         data = await asyncio.to_thread(_read_all, zip_path, index, row)
                         await self.store.put_bytes(key, data, content_type=mime)
@@ -322,13 +325,15 @@ class CollectionPipeline(ImportPipeline):
                 index.set_blobs([(sha, str(asset_id), row["kind"], mime, row["size"])])
                 async with lock:
                     uploaded += 1
-                    nbytes += row["size"]
-                    await self._beat(blobs_uploaded=uploaded, bytes_uploaded=nbytes)
+                    if stored_now:
+                        new += 1
+                        nbytes += row["size"]
+                    await self._beat(blobs_uploaded=uploaded, blobs_new=new, bytes_uploaded=nbytes)
                     await self._snapshot(index, workdir)
 
         for i in range(0, len(pending), 200):
             await asyncio.gather(*(one(sha, eid) for sha, eid in pending[i : i + 200]))
-        await self._beat(force=True, blobs_uploaded=uploaded, bytes_uploaded=nbytes)
+        await self._beat(force=True, blobs_uploaded=uploaded, blobs_new=new, bytes_uploaded=nbytes)
 
     # ---- collection + datasets ------------------------------------------------------------------
     async def _create_collection(self, imp: DatasetImport, cfg: CollectionConfig, index: FileIndex) -> None:
@@ -362,7 +367,10 @@ class CollectionPipeline(ImportPipeline):
             from frontierlm.modules.dataset_imports.repository import ImportRepository
 
             repo = ImportRepository(s)
-            slug = d.slug or await repo.unique_slug(f"{self.ck['collection_slug']}-{d.key}")
+            col_slug = self.ck["collection_slug"]
+            single = len(cfg.included()) == 1
+            base = col_slug if single or d.key == col_slug else f"{col_slug}-{d.key}"
+            slug = d.slug or await repo.unique_slug(base)
             ds = Dataset(
                 slug=slug,
                 name=d.name,

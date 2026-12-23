@@ -165,9 +165,19 @@ def detect(index: FileIndex, local_jsonl: dict[str, Path]) -> dict[str, Any]:
             grown = common_dir([g.struct_root, *g.asset_dirs])
             others = struct_roots - {g.struct_root}
             if any(under(o, grown) for o in others):
+                outside = sorted(d for d in g.asset_dirs if not under(d, g.struct_root))
+                owned = [d for d in outside if any(under(d, o) for o in others)]
                 flags.append(
-                    f"'{g.struct_root or '(archive root)'}' references files outside its folder that "
-                    "are shared with other datasets; they are kept as shared collection files."
+                    f"'{g.struct_root or '(archive root)'}' references files outside its own folder ("
+                    + ", ".join(outside[:3])
+                    + ("" if len(outside) <= 3 else ", …")
+                    + "). "
+                    + (
+                        "Those belong to another dataset, and datasets only resolve their own files: "
+                        "pin them manually or move the folder."
+                        if owned
+                        else "They stay shared by the collection, so this dataset can still use them."
+                    )
                 )
             elif under(grown, wrapper):
                 g.root = grown
