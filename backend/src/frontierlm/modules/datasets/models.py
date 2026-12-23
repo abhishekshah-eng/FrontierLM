@@ -156,7 +156,9 @@ class AssetReference(UUIDPrimaryKey, Base):
         Index("ix_asset_references_version_status", "dataset_version_id", "status"),
     )
 
-    dataset_version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("dataset_versions.id", ondelete="CASCADE"))
+    dataset_version_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("dataset_versions.id", ondelete="CASCADE")
+    )
     ref_hash: Mapped[str] = mapped_column(String(64))  # sha256 of (reference, record folder)
     reference: Mapped[str] = mapped_column(Text)
     record_dir: Mapped[str] = mapped_column(Text, default="")
