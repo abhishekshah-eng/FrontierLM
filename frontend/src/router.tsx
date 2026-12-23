@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/ui/States";
 import { BenchmarkDetailPage } from "@/features/benchmarks/BenchmarkDetailPage";
 import { BenchmarksPage } from "@/features/benchmarks/BenchmarksPage";
 import { ComparePage } from "@/features/compare/ComparePage";
+import { ConfigsPage } from "@/features/configs/ConfigsPage";
 import { DatasetsPage } from "@/features/datasets/DatasetsPage";
 import { ExperimentDetailPage } from "@/features/experiments/ExperimentDetailPage";
 import { ExperimentsPage } from "@/features/experiments/ExperimentsPage";
@@ -25,6 +26,7 @@ export const router = createBrowserRouter([
       { path: "/models", element: <ModelsPage /> },
       { path: "/models/:slug", element: <ModelDetailPage /> },
       { path: "/compare", element: <ComparePage /> },
+      { path: "/configs", element: <ConfigsPage /> },
       { path: "/experiments", element: <ExperimentsPage /> },
       { path: "/experiments/new", element: <NewExperimentPage /> },
       { path: "/experiments/:id", element: <ExperimentDetailPage /> },

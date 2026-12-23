@@ -6,6 +6,7 @@ const NAV = [
   { to: "/benchmarks", label: "Benchmarks" },
   { to: "/models", label: "Models" },
   { to: "/compare", label: "Compare" },
+  { to: "/configs", label: "Configs" },
   { to: "/experiments", label: "Experiments" },
   { to: "/datasets", label: "Datasets" },
   { to: "/methodology", label: "Methodology" },
