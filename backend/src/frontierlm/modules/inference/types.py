@@ -69,7 +69,8 @@ class FinishReason(StrEnum):
 @dataclass(slots=True)
 class InferenceRequest:
     messages: list[dict[str, str]]  # [{"role": "system"|"user"|"assistant", "content": "..."}]
-    params: dict[str, Any]  # GenerationParams.model_dump()
+    params: dict[str, Any]  # common generation settings (temperature, max_output_tokens, ...)
+    options: dict[str, Any] = field(default_factory=dict)  # this adapter's provider_options block
     trace_id: str | None = None
 
 

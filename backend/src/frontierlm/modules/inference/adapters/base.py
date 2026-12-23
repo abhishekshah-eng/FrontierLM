@@ -4,6 +4,7 @@ from abc import ABC, abstractmethod
 from typing import ClassVar
 
 import httpx
+from pydantic import BaseModel, ConfigDict
 
 from frontierlm.modules.inference.types import (
     DeploymentSpec,
@@ -12,6 +13,24 @@ from frontierlm.modules.inference.types import (
     InferenceRequest,
     InferenceResponse,
 )
+from frontierlm.modules.registry.capabilities import ModelCapabilities
+
+
+class ProviderOptions(BaseModel):
+    """Provider-specific settings of an inference config (the ``provider_options.<adapter>`` block).
+
+    Subclasses declare their fields (extra keys are rejected) and check them against the
+    model's capabilities, e.g. "thinking cannot be disabled on this model".
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    def capability_errors(self, caps: ModelCapabilities) -> list[str]:
+        return []
+
+
+class NoOptions(ProviderOptions):
+    """Adapter without provider-specific options."""
 
 
 class InferenceAdapter(ABC):
@@ -19,6 +38,7 @@ class InferenceAdapter(ABC):
 
     name: ClassVar[str]
     requires_api_key: ClassVar[bool] = True
+    options_model: ClassVar[type[ProviderOptions]] = NoOptions
 
     def __init__(self, deployment: DeploymentSpec, *, api_key: str | None, http: httpx.AsyncClient) -> None:
         if self.requires_api_key and not api_key:
