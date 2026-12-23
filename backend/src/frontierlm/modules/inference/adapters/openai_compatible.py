@@ -6,12 +6,14 @@ Covers the GPU pathway (vLLM / SGLang servers expose this API) and any OpenAI-st
 from __future__ import annotations
 
 import time
-from typing import Any
+from typing import Any, Literal
 
 import httpx
+from pydantic import Field
 
 from frontierlm.modules.inference.adapters.base import (
     InferenceAdapter,
+    ProviderOptions,
     classify_http_error,
     parse_retry_after,
 )
@@ -23,6 +25,26 @@ from frontierlm.modules.inference.types import (
     InferenceResponse,
     Usage,
 )
+from frontierlm.modules.registry.capabilities import ModelCapabilities
+
+
+class OpenAICompatibleOptions(ProviderOptions):
+    """``provider_options.openai_compatible`` — OpenAI-style / vLLM / SGLang settings."""
+
+    reasoning_effort: Literal["minimal", "low", "medium", "high"] | None = None
+    presence_penalty: float | None = Field(None, ge=-2, le=2)
+    frequency_penalty: float | None = Field(None, ge=-2, le=2)
+    min_p: float | None = Field(None, ge=0, le=1, description="vLLM sampling extension")
+    repetition_penalty: float | None = Field(None, gt=0, description="vLLM sampling extension")
+    chat_template_kwargs: dict[str, Any] | None = Field(
+        None, description='vLLM chat template args, e.g. {"enable_thinking": false} for Qwen3'
+    )
+
+    def capability_errors(self, caps: ModelCapabilities) -> list[str]:
+        if caps.thinking == "none" and self.reasoning_effort:
+            return ["this model has no reasoning mode; remove reasoning_effort"]
+        return []
+
 
 _FINISH = {
     "stop": FinishReason.STOP,
@@ -34,6 +56,7 @@ _FINISH = {
 class OpenAICompatibleAdapter(InferenceAdapter):
     name = "openai_compatible"
     requires_api_key = False  # self-hosted vLLM often has no key
+    options_model = OpenAICompatibleOptions
 
     def build_payload(self, request: InferenceRequest) -> dict[str, Any]:
         p = request.params
@@ -50,6 +73,7 @@ class OpenAICompatibleAdapter(InferenceAdapter):
             payload["top_k"] = p["top_k"]  # vLLM extension
         if p.get("stop_sequences"):
             payload["stop"] = p["stop_sequences"]
+        payload.update({k: v for k, v in request.options.items() if v is not None})
         return payload
 
     async def generate(self, request: InferenceRequest) -> InferenceResponse:
