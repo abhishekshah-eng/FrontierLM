@@ -1,159 +1,254 @@
-import { useEffect, useState } from "react";
+import { Database, Plus } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
-import { Card, CardHeader } from "@/components/ui/Card";
-import { inputClass } from "@/components/ui/Field";
-import { PageHeader } from "@/components/ui/PageHeader";
-import { Pagination } from "@/components/ui/Pagination";
-import { EmptyState, ErrorState, Spinner } from "@/components/ui/States";
+import { Button, buttonClass } from "@/components/ui/Button";
+import { CheckRow, FilterPanel, FilterSection } from "@/components/ui/Filters";
+import { MetaLine, PageHeader } from "@/components/ui/PageHeader";
+import { SearchInput } from "@/components/ui/SearchInput";
+import { SortSelect } from "@/components/ui/SortSelect";
+import { ErrorState, Spinner } from "@/components/ui/States";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { useDatasetSamples, useDatasets, useImportDataset, useLoaders } from "@/hooks/queries";
+import { Tabs } from "@/components/ui/Tabs";
+import { useDatasets, useImportDataset, useLoaders } from "@/hooks/queries";
 import type { Dataset } from "@/lib/api/types";
-import { fmtDateTime, fmtInt, humanize } from "@/lib/format";
+import { fmtAgo, fmtInt, matchesQuery } from "@/lib/format";
 
-function SamplePreview({ dataset }: { dataset: Dataset }) {
-  const ready = dataset.versions.find((v) => v.status === "ready");
-  const [split, setSplit] = useState("test");
-  const [subset, setSubset] = useState("");
-  const [offset, setOffset] = useState(0);
-  const limit = 10;
-  const samples = useDatasetSamples(dataset.slug, ready?.version, { split, subset, limit, offset });
-  if (!ready) return null;
+import { ImportHistory } from "../imports/ImportHistory";
+import { SOURCE_LABEL, SourceLogo, sourceDetail, sourceKind, type SourceKind } from "./SourceLogo";
+import { MODALITY_LABEL, taskLabel } from "./taskTypes";
 
-  return (
-    <Card>
-      <CardHeader
-        title={`Preview · ${dataset.name} v${ready.version}`}
-        actions={
-          <>
-            <select className={`${inputClass} w-32`} value={split} onChange={(e) => { setSplit(e.target.value); setOffset(0); }}>
-              {Object.keys(ready.splits).map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
-            <select className={`${inputClass} w-56`} value={subset} onChange={(e) => { setSubset(e.target.value); setOffset(0); }}>
-              <option value="">All subjects</option>
-              {Object.keys(ready.subsets).sort().map((s) => <option key={s} value={s}>{humanize(s)}</option>)}
-            </select>
-          </>
-        }
-      />
-      {samples.isLoading ? (
-        <Spinner />
-      ) : samples.error ? (
-        <ErrorState error={samples.error} />
-      ) : (
-        <>
-          <ul className="divide-y divide-stone-100">
-            {samples.data!.items.map((s) => (
-              <li key={s.id} className="px-5 py-4 text-sm">
-                <div className="mb-1 flex flex-wrap items-center gap-2">
-                  <Badge tone="neutral" className="font-mono">{s.external_id}</Badge>
-                  <Badge>{humanize(s.subset ?? "")}</Badge>
-                  <Badge tone="brand">{s.category}</Badge>
-                </div>
-                <p className="text-stone-900">{s.input.question}</p>
-                <ol className="mt-2 grid gap-1 sm:grid-cols-2">
-                  {(s.input.choices ?? []).map((c, i) => (
-                    <li key={i} className={`rounded-md px-2 py-1 ${"ABCD"[i] === s.reference.answer ? "bg-emerald-50 font-medium text-emerald-800" : "bg-stone-50"}`}>
-                      {"ABCD"[i]}. {c}
-                    </li>
-                  ))}
-                </ol>
-              </li>
-            ))}
-          </ul>
-          <Pagination total={samples.data!.total} limit={limit} offset={offset} onChange={setOffset} />
-        </>
-      )}
-    </Card>
-  );
-}
+type Sort = "updated" | "samples" | "name";
+type Tab = "datasets" | "imports";
+
+const latestReady = (d: Dataset) => [...d.versions].filter((v) => v.status === "ready").sort((a, b) => b.version - a.version)[0];
+const updatedAt = (d: Dataset) => d.versions.reduce((m, v) => (v.created_at > m ? v.created_at : m), d.created_at);
 
 export function DatasetsPage() {
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const tab = (params.get("tab") as Tab) ?? "datasets";
   const datasets = useDatasets();
   const loaders = useLoaders();
   const importer = useImportDataset();
-  const [selected, setSelected] = useState<string>("");
 
-  useEffect(() => {
-    if (!selected && datasets.data?.length) setSelected(datasets.data[0].slug);
-  }, [datasets.data, selected]);
+  const [q, setQ] = useState("");
+  const [sources, setSources] = useState<SourceKind[]>([]);
+  const [tasks, setTasks] = useState<string[]>([]);
+  const [modalities, setModalities] = useState<string[]>([]);
+  const [sort, setSort] = useState<Sort>("updated");
 
-  const imported = new Set(datasets.data?.map((d) => d.slug));
-  const current = datasets.data?.find((d) => d.slug === selected);
+  const all = useMemo(() => datasets.data ?? [], [datasets.data]);
+  const count = <T extends string>(fn: (d: Dataset) => T) => {
+    const m = new Map<T, number>();
+    all.forEach((d) => m.set(fn(d), (m.get(fn(d)) ?? 0) + 1));
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  };
+  const sourceCounts = count((d) => sourceKind(d.source));
+  const taskCounts = count((d) => d.task_type);
+  const modalityCounts = count((d) => d.modality);
+  const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+  const reset = () => {
+    setSources([]);
+    setTasks([]);
+    setModalities([]);
+    setQ("");
+  };
+
+  const rows = useMemo(() => {
+    const list = all.filter(
+      (d) =>
+        (!sources.length || sources.includes(sourceKind(d.source))) &&
+        (!tasks.length || tasks.includes(d.task_type)) &&
+        (!modalities.length || modalities.includes(d.modality)) &&
+        matchesQuery(q, d.name, d.slug, d.description, sourceDetail(d.source), d.task_type, d.category),
+    );
+    const by: Record<Sort, (a: Dataset, b: Dataset) => number> = {
+      updated: (a, b) => updatedAt(b).localeCompare(updatedAt(a)),
+      samples: (a, b) => (latestReady(b)?.num_samples ?? 0) - (latestReady(a)?.num_samples ?? 0),
+      name: (a, b) => a.name.localeCompare(b.name),
+    };
+    return list.sort(by[sort]);
+  }, [all, sources, tasks, modalities, q, sort]);
+
+  const totalSamples = all.reduce((n, d) => n + (latestReady(d)?.num_samples ?? 0), 0);
+  const imported = new Set(all.map((d) => d.slug));
 
   return (
     <>
       <PageHeader
         title="Datasets"
-        description="Public benchmarks are imported from their source, normalized, checksummed and stored as immutable versions (Parquet in object storage, samples in Postgres). Re-importing identical content reuses the existing version."
+        meta={<MetaLine items={[[all.length, "datasets"], [fmtInt(totalSamples), "samples"], [sourceCounts.length, "sources"]]} />}
+        description="Upload files (CSV, JSON, JSONL, Parquet, Excel, ZIP), pull from Hugging Face or a URL, or sample an existing dataset. Every import is normalized to one canonical format and saved as an immutable, checksummed version."
+        actions={
+          <Link to="/datasets/import" className={buttonClass("primary")}>
+            <Plus className="h-4 w-4" /> Import dataset
+          </Link>
+        }
       />
 
-      <div className="mb-6 grid gap-4 md:grid-cols-2">
-        {loaders.data?.map((l) => (
-          <Card key={l.slug} className="flex flex-col p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold">{l.name}</h2>
-              <Badge tone="brand">{humanize(l.category)}</Badge>
-            </div>
-            <p className="mt-1 flex-1 text-sm text-stone-600">{l.description}</p>
-            <div className="mt-3 flex items-center justify-between">
-              <span className="text-xs text-stone-500">{humanize(l.task_type)} · evaluator {l.default_evaluator}</span>
-              <Button size="sm" variant={imported.has(l.slug) ? "secondary" : "primary"} loading={importer.isPending} onClick={() => importer.mutate(l.slug)}>
-                {imported.has(l.slug) ? "Re-import (new snapshot)" : "Import"}
-              </Button>
-            </div>
-          </Card>
-        ))}
+      <div className="mb-5">
+        <Tabs<Tab>
+          tabs={[
+            { value: "datasets", label: "Datasets", count: all.length },
+            { value: "imports", label: "Import history" },
+          ]}
+          value={tab}
+          onChange={(t) => setParams(t === "datasets" ? {} : { tab: t }, { replace: true })}
+        />
       </div>
-      {importer.error && <ErrorState error={importer.error} />}
 
-      <Card className="mb-6">
-        <CardHeader title="Versions" />
-        {datasets.isLoading ? (
-          <Spinner />
-        ) : !datasets.data?.length ? (
-          <EmptyState title="No datasets imported" description="Import MMLU above to get started." />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="table-base">
-              <thead>
-                <tr>
-                  <th>Dataset</th>
-                  <th>Version</th>
-                  <th>Status</th>
-                  <th className="text-right">Samples</th>
-                  <th>Splits</th>
-                  <th>Source revision</th>
-                  <th>Checksum</th>
-                  <th>Created</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100">
-                {datasets.data.flatMap((d) =>
-                  d.versions.map((v) => (
-                    <tr key={v.id} className={selected === d.slug ? "bg-brand-50/30" : ""} onClick={() => setSelected(d.slug)}>
-                      <td className="font-medium">{d.name}</td>
-                      <td>v{v.version}</td>
-                      <td>
-                        <StatusBadge status={v.status} />
-                        {v.error && <div className="mt-1 max-w-xs truncate text-xs text-rose-600" title={v.error}>{v.error}</div>}
-                      </td>
-                      <td className="text-right tabular-nums">{fmtInt(v.num_samples)}</td>
-                      <td className="text-xs">{Object.entries(v.splits).map(([k, n]) => `${k} ${fmtInt(n)}`).join(" · ")}</td>
-                      <td className="font-mono text-xs" title={v.source_revision ?? ""}>{v.source_revision?.slice(0, 10) ?? "—"}</td>
-                      <td className="font-mono text-xs" title={v.checksum ?? ""}>{v.checksum?.slice(0, 12) ?? "—"}</td>
-                      <td className="text-xs">{fmtDateTime(v.created_at)}</td>
+      {tab === "imports" ? (
+        <ImportHistory />
+      ) : (
+        <div className="grid items-start gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-5">
+          <FilterPanel onReset={reset}>
+            <FilterSection title="Source">
+              {sourceCounts.map(([s, n]) => (
+                <CheckRow
+                  key={s}
+                  checked={sources.includes(s)}
+                  onChange={() => setSources((l) => toggle(l, s))}
+                  label={SOURCE_LABEL[s]}
+                  count={n}
+                  icon={<SourceLogo kind={s} size="sm" />}
+                />
+              ))}
+            </FilterSection>
+            <FilterSection title="Task type">
+              {taskCounts.map(([t, n]) => (
+                <CheckRow key={t} checked={tasks.includes(t)} onChange={() => setTasks((l) => toggle(l, t))} label={taskLabel(t)} count={n} />
+              ))}
+            </FilterSection>
+            <FilterSection title="Modality">
+              {modalityCounts.map(([m, n]) => (
+                <CheckRow
+                  key={m}
+                  checked={modalities.includes(m)}
+                  onChange={() => setModalities((l) => toggle(l, m))}
+                  label={MODALITY_LABEL[m] ?? m}
+                  count={n}
+                />
+              ))}
+            </FilterSection>
+            {!!loaders.data?.length && (
+              <FilterSection title="Built-in benchmarks" hint="Official loaders with fixed provenance.">
+                {loaders.data.map((l) => (
+                  <div key={l.slug} className="flex items-center justify-between gap-2 text-sm">
+                    <span className="truncate">{l.name}</span>
+                    <Button size="sm" variant="secondary" loading={importer.isPending} onClick={() => importer.mutate(l.slug)}>
+                      {imported.has(l.slug) ? "Re-import" : "Import"}
+                    </Button>
+                  </div>
+                ))}
+                {importer.error && <p className="text-xs text-rose-700">{(importer.error as Error).message}</p>}
+              </FilterSection>
+            )}
+          </FilterPanel>
+
+          <div className="overflow-hidden rounded-lg border border-line bg-white">
+            <div className="flex flex-wrap gap-3 p-5 pb-4">
+              <SearchInput className="min-w-[16rem] flex-1" value={q} onChange={setQ} placeholder="Search datasets, sources or task types" />
+              <SortSelect<Sort>
+                value={sort}
+                onChange={setSort}
+                options={[
+                  { value: "updated", label: "Recently updated" },
+                  { value: "samples", label: "Samples" },
+                  { value: "name", label: "Name" },
+                ]}
+              />
+            </div>
+            <div className="px-5 pb-3 text-sm text-stone-600">
+              <span className="font-semibold text-stone-900">{rows.length}</span> of{" "}
+              <span className="font-semibold text-stone-900">{all.length}</span> datasets
+            </div>
+            {datasets.isLoading ? (
+              <Spinner />
+            ) : datasets.error ? (
+              <ErrorState error={datasets.error} />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="table-base">
+                  <thead>
+                    <tr>
+                      <th>Dataset</th>
+                      <th>Task</th>
+                      <th>Modality</th>
+                      <th className="text-right">Samples</th>
+                      <th>Splits</th>
+                      <th>Latest</th>
+                      <th>Updated</th>
                     </tr>
-                  )),
-                )}
-              </tbody>
-            </table>
+                  </thead>
+                  <tbody>
+                    {rows.map((d) => {
+                      const v = latestReady(d);
+                      const newest = [...d.versions].sort((a, b) => b.version - a.version)[0];
+                      const kind = sourceKind(d.source);
+                      return (
+                        <tr key={d.id} className="cursor-pointer" onClick={() => navigate(`/datasets/${d.slug}`)}>
+                          <td>
+                            <div className="flex items-center gap-3">
+                              <SourceLogo kind={kind} />
+                              <div className="min-w-0">
+                                <div className="truncate font-medium text-stone-900">{d.name}</div>
+                                <div className="truncate text-xs text-stone-500">{sourceDetail(d.source)}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td>
+                            <Badge tone="brand">{taskLabel(d.task_type)}</Badge>
+                          </td>
+                          <td className="text-stone-600">{MODALITY_LABEL[d.modality] ?? d.modality}</td>
+                          <td className="text-right tabular-nums">{fmtInt(v?.num_samples)}</td>
+                          <td className="text-xs text-stone-600">
+                            {v ? Object.entries(v.splits).map(([k, n]) => `${k} ${fmtInt(n)}`).join(" · ") : "—"}
+                          </td>
+                          <td>
+                            {newest && newest.status !== "ready" ? (
+                              <StatusBadge status={newest.status} />
+                            ) : (
+                              <span className="text-stone-700">
+                                v{v?.version ?? "—"}
+                                {d.versions.length > 1 && <span className="text-xs text-stone-500"> · {d.versions.length} versions</span>}
+                              </span>
+                            )}
+                          </td>
+                          <td className="text-xs text-stone-500">{fmtAgo(updatedAt(d))}</td>
+                        </tr>
+                      );
+                    })}
+                    {!rows.length && (
+                      <tr>
+                        <td colSpan={7} className="py-14 text-center text-sm text-stone-500">
+                          <Database className="mx-auto mb-2 h-5 w-5 text-stone-400" />
+                          {all.length ? (
+                            <>
+                              No datasets match.{" "}
+                              <button className="link" onClick={reset}>
+                                Reset filters
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              No datasets yet.{" "}
+                              <Link to="/datasets/import" className="link">
+                                Import your first dataset
+                              </Link>
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
-        )}
-      </Card>
-
-      {current && <SamplePreview dataset={current} />}
+        </div>
+      )}
     </>
   );
 }
