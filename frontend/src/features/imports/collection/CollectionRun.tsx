@@ -4,7 +4,9 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Badge } from "@/components/ui/Badge";
+import { Pagination } from "@/components/ui/Pagination";
 import { TableToolbar } from "@/components/ui/TableToolbar";
+import { usePaged } from "@/hooks/usePaged";
 import { useCollection } from "@/hooks/queries";
 import type { CollectionReport as Report, DatasetImport, MatchStatus } from "@/lib/api/types";
 import { fmtBytes, fmtInt, matchesQuery } from "@/lib/format";
@@ -117,7 +119,11 @@ export function CollectionReportView({ imp }: { imp: DatasetImport }) {
     (rep.issues ?? []).flatMap((i) => i.examples.map((e) => ({ ...e, key, label: i.label }))),
   );
   const names = new Map((r.datasets ?? []).map((d) => [d.key, d.name]));
-  const shown = issues.filter((e) => matchesQuery(q, names.get(e.key), e.label, e.message, e.file, e.field, String(e.row)));
+  const shown = usePaged(
+    issues.filter((e) => matchesQuery(q, names.get(e.key), e.label, e.message, e.file, e.field, String(e.row))),
+    50,
+    q,
+  );
   const t = r.totals;
 
   return (
@@ -153,9 +159,10 @@ export function CollectionReportView({ imp }: { imp: DatasetImport }) {
             </p>
           </div>
           <div className="overflow-x-auto">
-            <table className="table-base">
+            <table className="table-base table-grid">
               <thead>
                 <tr>
+                  <th className="rownum">#</th>
                   <th>Dataset</th>
                   <th className="text-right">Rows read</th>
                   <th className="text-right">Written</th>
@@ -166,11 +173,12 @@ export function CollectionReportView({ imp }: { imp: DatasetImport }) {
                 </tr>
               </thead>
               <tbody>
-                {r.datasets.map((d) => {
+                {r.datasets.map((d, i) => {
                   const slug = d.dataset_id ? slugById.get(d.dataset_id) : undefined;
                   const problems = countProblems(d.references?.by_status ?? {});
                   return (
                     <tr key={d.key}>
+                      <td className="rownum">{i + 1}</td>
                       <td>
                         <div className="font-medium text-stone-900">{d.name}</div>
                         {slug && <div className="font-mono text-xs text-stone-500">{slug}</div>}
@@ -206,10 +214,11 @@ export function CollectionReportView({ imp }: { imp: DatasetImport }) {
         {issues.length > 0 && (
           <>
             <TableToolbar q={q} onQ={setQ} placeholder="Search issues by dataset, message, file or row" />
-            <div className="max-h-[32rem] overflow-auto">
-              <table className="table-base">
+            <div className="overflow-x-auto">
+              <table className="table-base table-grid">
                 <thead>
                   <tr>
+                    <th className="rownum">#</th>
                     <th>Dataset</th>
                     <th>Issue</th>
                     <th>Location</th>
@@ -217,8 +226,9 @@ export function CollectionReportView({ imp }: { imp: DatasetImport }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {shown.map((e, i) => (
+                  {shown.visible.map((e, i) => (
                     <tr key={i}>
+                      <td className="rownum">{shown.offset + i + 1}</td>
                       <td className="text-sm">{names.get(e.key) ?? e.key}</td>
                       <td>
                         <Badge tone="red">{e.label}</Badge>
@@ -233,6 +243,7 @@ export function CollectionReportView({ imp }: { imp: DatasetImport }) {
                 </tbody>
               </table>
             </div>
+            <Pagination total={shown.total} limit={shown.limit} offset={shown.offset} onChange={shown.setOffset} />
           </>
         )}
       </div>

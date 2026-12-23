@@ -81,9 +81,10 @@ export function CreateStep({
             <p className="mt-0.5 text-xs text-stone-500">Each becomes its own dataset with an immutable v1, linked to the collection.</p>
           </div>
           <div className="overflow-x-auto">
-            <table className="table-base">
+            <table className="table-base table-grid">
               <thead>
                 <tr>
+                  <th className="rownum">#</th>
                   <th>Dataset</th>
                   <th>Slug</th>
                   <th>Task</th>
@@ -93,11 +94,12 @@ export function CreateStep({
                 </tr>
               </thead>
               <tbody>
-                {datasets.map((d) => {
+                {datasets.map((d, i) => {
                   const c = inspection.checks[d.key];
                   const problems = c ? countProblems(c.by_status) : 0;
                   return (
                     <tr key={d.key}>
+                      <td className="rownum">{i + 1}</td>
                       <td className="font-medium text-stone-900">{d.name}</td>
                       <td>
                         <input

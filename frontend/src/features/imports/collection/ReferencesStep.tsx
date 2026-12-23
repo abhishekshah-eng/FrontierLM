@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { ArrowRight, Pin, PinOff, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowRight, ExternalLink, Pin, PinOff, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { Badge } from "@/components/ui/Badge";
@@ -8,7 +8,9 @@ import { inputClass } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { SelectControl, TableToolbar } from "@/components/ui/TableToolbar";
 import { Tabs } from "@/components/ui/Tabs";
-import { isImagePath, Thumb } from "@/components/ui/Thumb";
+import { FileIcon } from "@/components/ui/FileIcon";
+import { Pagination } from "@/components/ui/Pagination";
+import { usePaged } from "@/hooks/usePaged";
 import { archiveFileUrl } from "@/lib/api/endpoints";
 import type { CollectionInspection, CollectionPlan, MatchStatus, RefIssue, ResolverSettings } from "@/lib/api/types";
 import { fmtInt, matchesQuery } from "@/lib/format";
@@ -28,22 +30,18 @@ function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange
   );
 }
 
-/** The original reference next to the archive file it resolves to (or the files it could be). */
-function FileCell({ importId, path, size = 56, action }: { importId: string; path: string; size?: number; action?: React.ReactNode }) {
+/** An archive file as a row cell: type icon, path, and a link that opens the file (never rendered inline). */
+function FileCell({ importId, path, action }: { importId: string; path: string; action?: React.ReactNode }) {
   return (
-    <div className="flex min-w-0 items-center gap-3">
-      <Thumb
-        src={isImagePath(path) ? archiveFileUrl(importId, path, size > 96 ? 320 : 160) : null}
-        href={archiveFileUrl(importId, path)}
-        alt={path}
-        size={size}
-      />
-      <div className="min-w-0">
-        <div className="max-w-[22rem] truncate font-mono text-xs text-stone-800" title={path}>
-          {path}
-        </div>
-        {action}
-      </div>
+    <div className="flex min-w-0 items-center gap-2">
+      <FileIcon name={path} />
+      <span className="max-w-[13rem] truncate font-mono text-xs text-stone-800" title={path}>
+        {path}
+      </span>
+      <a href={archiveFileUrl(importId, path)} target="_blank" rel="noreferrer" className="text-stone-400 hover:text-brand-700" title="Open file">
+        <ExternalLink className="h-3.5 w-3.5" />
+      </a>
+      {action}
     </div>
   );
 }
@@ -104,10 +102,19 @@ export function ReferencesStep({
     [check],
   );
 
+  const lazyProblems = usePaged(
+    problems.filter((p) => (!statusFilter || p.status === statusFilter) && matchesQuery(q, p.reference, p.hint, ...p.candidates)),
+    50,
+    `${d?.key}:${q}:${statusFilter}:${show}`,
+  );
+  const lazyResolved = usePaged(
+    resolved.filter((r) => (!statusFilter || r.status === statusFilter) && matchesQuery(q, r.reference, r.path, r.field)),
+    50,
+    `${d?.key}:${q}:${statusFilter}:${show}`,
+  );
+
   if (!d || !check) return <div className="rounded-lg border border-line bg-white p-8 text-center text-sm text-stone-500">No dataset is selected for import.</div>;
 
-  const shownProblems = problems.filter((p) => (!statusFilter || p.status === statusFilter) && matchesQuery(q, p.reference, p.hint, ...p.candidates));
-  const shownResolved = resolved.filter((r) => (!statusFilter || r.status === statusFilter) && matchesQuery(q, r.reference, r.path, r.field));
   const statuses = STATUS_ORDER.filter((s) => check.by_status[s]);
   const pinned = Object.entries(d.manual);
   const rules = check.prefix_rules ?? [];
@@ -190,40 +197,42 @@ export function ReferencesStep({
           </TableToolbar>
 
           {show === "problems" ? (
-            shownProblems.length ? (
+            lazyProblems.total ? (
               <div className="max-h-[40rem] overflow-auto">
-                <table className="table-base">
+                <table className="table-base table-grid">
                   <thead>
                     <tr>
+                      <th className="rownum">#</th>
                       <th>Reference in the record</th>
                       <th>Match</th>
                       <th>Files it could be</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {shownProblems.map((p) => {
+                    {lazyProblems.visible.map((p, i) => {
                       const chosen = d.manual[p.reference];
                       return (
                         <tr key={p.reference}>
+                          <td className="rownum align-top">{lazyProblems.offset + i + 1}</td>
                           <td className="align-top">
-                            <div className="max-w-[16rem] break-all font-mono text-xs text-stone-900">{p.reference}</div>
-                            <div className="mt-1 text-xs text-stone-500">
+                            <div className="max-w-[16rem] truncate font-mono text-xs text-stone-900" title={p.reference}>{p.reference}</div>
+                            <div className="mt-0.5 text-xs text-stone-500">
                               {p.occurrences[0].field} · {p.occurrences[0].file.split("/").pop()}:{p.occurrences[0].line}
                               {p.occurrences.length > 1 && ` +${p.occurrences.length - 1} more`}
                             </div>
                           </td>
                           <td className="whitespace-normal align-top">
                             <Badge tone={MATCH[p.status].tone}>{MATCH[p.status].label}</Badge>
-                            <div className="mt-1 max-w-[16rem] text-xs text-stone-600">{p.hint ?? MATCH[p.status].hint}</div>
+                            <div className="mt-0.5 max-w-[14rem] text-xs text-stone-600">{p.hint ?? MATCH[p.status].hint}</div>
                           </td>
                           <td className="align-top">
-                            <div className="space-y-2">
+                            <div className="space-y-1.5">
                               {chosen ? (
                                 <FileCell
                                   importId={importId}
                                   path={chosen}
                                   action={
-                                    <button className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-stone-600 hover:text-rose-700" onClick={() => pin(p.reference, null)}>
+                                    <button className="ml-2 inline-flex items-center gap-1 text-xs font-medium text-stone-600 hover:text-rose-700" onClick={() => pin(p.reference, null)}>
                                       <PinOff className="h-3 w-3" /> Unpin
                                     </button>
                                   }
@@ -235,7 +244,7 @@ export function ReferencesStep({
                                     importId={importId}
                                     path={c}
                                     action={
-                                      <button className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:underline" onClick={() => pin(p.reference, c)}>
+                                      <button className="ml-2 inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-brand-700 hover:underline" onClick={() => pin(p.reference, c)}>
                                         <Pin className="h-3 w-3" /> Use this file
                                       </button>
                                     }
@@ -259,6 +268,7 @@ export function ReferencesStep({
                     })}
                   </tbody>
                 </table>
+                <Pagination total={lazyProblems.total} limit={lazyProblems.limit} offset={lazyProblems.offset} onChange={lazyProblems.setOffset} />
               </div>
             ) : (
               <div className="px-5 py-12 text-center text-sm text-stone-500">
@@ -267,45 +277,46 @@ export function ReferencesStep({
             )
           ) : (
             <div className="max-h-[40rem] overflow-auto">
-              <table className="table-base">
+              <table className="table-base table-grid">
                 <thead>
                   <tr>
-                    <th>Reference in the record</th>
-                    <th className="w-8" />
+                    <th className="rownum">#</th>
+                    <th>Split</th>
+                    <th className="text-right">Line</th>
+                    <th>Field</th>
+                    <th>Reference</th>
                     <th>File in the archive</th>
                     <th>Match</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {shownResolved.map((r, i) => (
+                  {lazyResolved.visible.map((r, i) => (
                     <tr key={`${r.file}:${r.line}:${i}`}>
-                      <td className="align-middle">
-                        <div className="max-w-[18rem] break-all font-mono text-xs text-stone-900">{r.reference}</div>
-                        <div className="mt-1 text-xs text-stone-500">
-                          {r.split} · line {r.line} · {r.field}
-                        </div>
+                      <td className="rownum">{lazyResolved.offset + i + 1}</td>
+                      <td className="text-xs text-stone-600">{r.split}</td>
+                      <td className="text-right font-mono text-xs tabular-nums text-stone-600">{r.line}</td>
+                      <td className="font-mono text-xs text-stone-600">{r.field}</td>
+                      <td className="max-w-[12rem] truncate font-mono text-xs text-stone-900" title={r.reference}>
+                        {r.reference}
                       </td>
+                      <td>{r.path ? <FileCell importId={importId} path={r.path} /> : <span className="text-xs text-stone-400">—</span>}</td>
                       <td>
-                        <ArrowRight className="h-4 w-4 text-stone-400" />
-                      </td>
-                      <td>{r.path ? <FileCell importId={importId} path={r.path} size={72} /> : <span className="text-xs text-stone-400">—</span>}</td>
-                      <td className="whitespace-normal">
-                        <Badge tone={MATCH[r.status]?.tone ?? "neutral"} title={r.method}>
+                        <Badge tone={MATCH[r.status]?.tone ?? "neutral"} title={r.method || MATCH[r.status]?.hint}>
                           {MATCH[r.status]?.label ?? r.status}
                         </Badge>
-                        {r.method && <div className="mt-1 max-w-[12rem] text-xs text-stone-500">{r.method}</div>}
                       </td>
                     </tr>
                   ))}
-                  {!shownResolved.length && (
+                  {!lazyResolved.total && (
                     <tr>
-                      <td colSpan={4} className="py-12 text-center text-sm text-stone-500">
+                      <td colSpan={7} className="py-12 text-center text-sm text-stone-500">
                         No references match.
                       </td>
                     </tr>
                   )}
                 </tbody>
               </table>
+              <Pagination total={lazyResolved.total} limit={lazyResolved.limit} offset={lazyResolved.offset} onChange={lazyResolved.setOffset} />
             </div>
           )}
           {check.issues.length >= 500 && <p className="border-t border-line px-5 py-2 text-xs text-stone-500">The first 500 problem rows are listed; fixing a rule usually fixes many at once.</p>}

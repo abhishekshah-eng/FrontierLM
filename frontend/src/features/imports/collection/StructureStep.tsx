@@ -5,7 +5,9 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { inputClass } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
+import { Pagination } from "@/components/ui/Pagination";
 import { TableToolbar } from "@/components/ui/TableToolbar";
+import { usePaged } from "@/hooks/usePaged";
 import type { CollectionInspection, CollectionPlan } from "@/lib/api/types";
 import { fmtBytes, fmtInt, matchesQuery } from "@/lib/format";
 
@@ -41,7 +43,11 @@ export function StructureStep({ plan, onPlan, inspection }: { plan: CollectionPl
     for (const c of Object.values(inspection.checks)) if (c.files[path] !== undefined) return c.files[path];
     return inspection.data_files?.find((f) => f.name === path)?.rows ?? null;
   };
-  const folders = inspection.folders.filter((f) => matchesQuery(q, f.dir, ROLE_LABEL[f.role] ?? f.role));
+  const folders = usePaged(
+    inspection.folders.filter((f) => matchesQuery(q, f.dir, ROLE_LABEL[f.role] ?? f.role)),
+    25,
+    q,
+  );
   const kept = plan.datasets.filter((d) => d.include).length;
 
   return (
@@ -113,9 +119,10 @@ export function StructureStep({ plan, onPlan, inspection }: { plan: CollectionPl
               {det?.shared_root && <Badge tone="amber">shared folder</Badge>}
             </div>
             <div className="overflow-x-auto">
-              <table className="table-base">
+              <table className="table-base table-grid">
                 <thead>
                   <tr>
+                    <th className="rownum">#</th>
                     <th className="w-10" />
                     <th>File</th>
                     <th className="text-right">Rows</th>
@@ -125,17 +132,18 @@ export function StructureStep({ plan, onPlan, inspection }: { plan: CollectionPl
                   </tr>
                 </thead>
                 <tbody>
-                  {d.files.map((f) => {
+                  {d.files.map((f, fi) => {
                     const setFile = (patch: Partial<typeof f>) =>
                       onPlan(updateDataset(plan, d.key, { files: d.files.map((x) => (x.path === f.path ? { ...x, ...patch } : x)) }));
                     return (
                       <tr key={f.path} className={clsx(!f.include && "text-stone-400")}>
+                        <td className="rownum">{fi + 1}</td>
                         <td>
                           <input type="checkbox" className="h-4 w-4" checked={f.include} aria-label={`Include ${f.path}`} onChange={(e) => setFile({ include: e.target.checked })} />
                         </td>
                         <td>
                           <div className="flex items-center gap-2">
-                            <FileJson className="h-4 w-4 shrink-0 text-stone-400" />
+                            <FileJson className="h-4 w-4 shrink-0 text-emerald-700" />
                             <span className="font-mono text-xs" title={f.path}>
                               {relTo(f.path, d.root)}
                             </span>
@@ -197,10 +205,11 @@ export function StructureStep({ plan, onPlan, inspection }: { plan: CollectionPl
           <p className="mt-0.5 text-xs text-stone-500">Every file is uploaded once by content and stays linked to its dataset with its original path.</p>
         </div>
         <TableToolbar q={q} onQ={setQ} placeholder="Search folders" />
-        <div className="max-h-80 overflow-auto">
-          <table className="table-base">
+        <div className="overflow-x-auto">
+          <table className="table-base table-grid">
             <thead>
               <tr>
+                <th className="rownum">#</th>
                 <th>Folder</th>
                 <th>Contents</th>
                 <th className="text-right">Files</th>
@@ -209,11 +218,12 @@ export function StructureStep({ plan, onPlan, inspection }: { plan: CollectionPl
               </tr>
             </thead>
             <tbody>
-              {folders.map((f) => (
+              {folders.visible.map((f, i) => (
                 <tr key={`${f.dir}:${f.role}`}>
+                  <td className="rownum">{folders.offset + i + 1}</td>
                   <td>
                     <span className="flex items-center gap-2 font-mono text-xs">
-                      <Folder className="h-4 w-4 text-stone-400" />
+                      <Folder className="h-4 w-4 text-brand-600" />
                       {f.dir || "(root)"}/
                     </span>
                   </td>
@@ -226,6 +236,7 @@ export function StructureStep({ plan, onPlan, inspection }: { plan: CollectionPl
             </tbody>
           </table>
         </div>
+        <Pagination total={folders.total} limit={folders.limit} offset={folders.offset} onChange={folders.setOffset} />
       </div>
     </div>
   );
