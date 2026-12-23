@@ -22,7 +22,8 @@ SPEC = DeploymentSpec(
 )
 REQ = InferenceRequest(
     messages=[{"role": "system", "content": "Be brief."}, {"role": "user", "content": "2+2?"}],
-    params={"temperature": 0.0, "max_output_tokens": 64, "thinking_budget": 0, "top_p": None},
+    params={"temperature": 0.0, "max_output_tokens": 64, "top_p": None},
+    options={"thinking_budget": 0},
 )
 
 
@@ -38,6 +39,26 @@ def test_build_payload_maps_roles_and_params() -> None:
     assert gen["temperature"] == 0.0 and gen["maxOutputTokens"] == 64
     assert gen["thinkingConfig"] == {"thinkingBudget": 0}
     assert "topP" not in gen
+
+
+def test_build_payload_maps_provider_options() -> None:
+    req = InferenceRequest(
+        messages=[{"role": "user", "content": "hi"}],
+        params={"max_output_tokens": 32},
+        options={
+            "thinking_level": "high",
+            "include_thoughts": True,
+            "response_mime_type": "application/json",
+        },
+    )
+    gen = build_payload(req)["generationConfig"]
+    assert gen["thinkingConfig"] == {"thinkingLevel": "high", "includeThoughts": True}
+    assert gen["responseMimeType"] == "application/json"
+
+
+def test_build_payload_supports_legacy_thinking_budget_in_params() -> None:
+    req = InferenceRequest(messages=[{"role": "user", "content": "hi"}], params={"thinking_budget": 512})
+    assert build_payload(req)["generationConfig"]["thinkingConfig"] == {"thinkingBudget": 512}
 
 
 def test_parse_response_skips_thought_parts_and_reads_usage() -> None:
