@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { ChevronRight, ExternalLink } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Badge } from "@/components/ui/Badge";
@@ -119,7 +119,7 @@ export function FilesTab({ slug, root }: { slug: string; root: string | null | u
                   <th className="text-right">Size</th>
                   <th className="text-right">Used</th>
                   <th>SHA-256</th>
-                  <th className="w-10" />
+                  <th className="w-14" />
                 </tr>
               </thead>
               <tbody>
@@ -127,28 +127,21 @@ export function FilesTab({ slug, root }: { slug: string; root: string | null | u
                   <tr key={f.dir} className="cursor-pointer" onClick={() => setDir(f.dir)}>
                     <td className="rownum" />
                     <td>
-                      <span className="flex items-center gap-2 font-mono text-xs font-medium text-stone-900">
-                        <FileIcon folder /> {f.name}/
-                      </span>
+                      <span className="font-mono text-xs font-medium text-brand-700">{f.name}/</span>
                     </td>
                     <td className="text-xs text-stone-500">Folder · {fmtInt(f.files)} files</td>
                     <td className="text-right font-mono text-xs tabular-nums text-stone-600">{fmtBytes(f.bytes)}</td>
                     <td className="text-right font-mono text-xs tabular-nums text-stone-600">{fmtInt(f.referenced)}</td>
                     <td />
-                    <td>
-                      <ChevronRight className="h-4 w-4 text-stone-400" />
-                    </td>
+                    <td />
                   </tr>
                 ))}
                 {items.map((f, i) => (
                   <tr key={f.id}>
                     <td className="rownum">{offset + i + 1}</td>
                     <td>
-                      <span className="flex items-center gap-2">
-                        <FileIcon name={f.name} kind={f.kind} />
-                        <span className="max-w-[26rem] truncate font-mono text-xs text-stone-800" title={f.path}>
-                          {query ? f.rel_path : f.name}
-                        </span>
+                      <span className="block max-w-[26rem] truncate font-mono text-xs text-stone-800" title={f.path}>
+                        {query ? f.rel_path : f.name}
                       </span>
                     </td>
                     <td className="text-xs text-stone-600">{f.mime ?? ROLE_LABEL[f.role] ?? f.role}</td>
@@ -161,9 +154,7 @@ export function FilesTab({ slug, root }: { slug: string; root: string | null | u
                     </td>
                     <td>
                       {open(f) && (
-                        <a href={open(f)} target="_blank" rel="noreferrer" className="text-stone-400 hover:text-brand-700" title="Open file">
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </a>
+<a href={open(f)} target="_blank" rel="noreferrer" className="link text-xs">Open</a>
                       )}
                     </td>
                   </tr>

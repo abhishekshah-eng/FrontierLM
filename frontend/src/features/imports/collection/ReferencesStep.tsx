@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { ArrowRight, ExternalLink, Pin, PinOff, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowRight, Pin, PinOff, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { Badge } from "@/components/ui/Badge";
@@ -8,7 +8,6 @@ import { inputClass } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { SelectControl, TableToolbar } from "@/components/ui/TableToolbar";
 import { Tabs } from "@/components/ui/Tabs";
-import { FileIcon } from "@/components/ui/FileIcon";
 import { Pagination } from "@/components/ui/Pagination";
 import { usePaged } from "@/hooks/usePaged";
 import { archiveFileUrl } from "@/lib/api/endpoints";
@@ -30,17 +29,14 @@ function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange
   );
 }
 
-/** An archive file as a row cell: type icon, path, and a link that opens the file (never rendered inline). */
+/** An archive file as a row cell: its path and a link that opens it (never rendered inline). */
 function FileCell({ importId, path, action }: { importId: string; path: string; action?: React.ReactNode }) {
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <FileIcon name={path} />
       <span className="max-w-[13rem] truncate font-mono text-xs text-stone-800" title={path}>
         {path}
       </span>
-      <a href={archiveFileUrl(importId, path)} target="_blank" rel="noreferrer" className="text-stone-400 hover:text-brand-700" title="Open file">
-        <ExternalLink className="h-3.5 w-3.5" />
-      </a>
+<a href={archiveFileUrl(importId, path)} target="_blank" rel="noreferrer" className="link text-xs">Open</a>
       {action}
     </div>
   );

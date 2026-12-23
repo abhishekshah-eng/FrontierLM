@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Check, Circle, ExternalLink, Loader2 } from "lucide-react";
+import { Check, Circle, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -192,8 +192,8 @@ export function CollectionReportView({ imp }: { imp: DatasetImport }) {
                       </td>
                       <td className="text-right">
                         {slug && (
-                          <Link className="link inline-flex items-center gap-1 text-sm" to={`/datasets/${slug}${problems ? "?tab=assets&status=problems" : ""}`}>
-                            Open <ExternalLink className="h-3 w-3" />
+                          <Link className="link text-xs" to={`/datasets/${slug}${problems ? "?tab=assets&status=problems" : ""}`}>
+                            Open
                           </Link>
                         )}
                       </td>

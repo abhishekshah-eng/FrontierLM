@@ -1,7 +1,6 @@
 import clsx from "clsx";
 
 import { Badge } from "@/components/ui/Badge";
-import { FileIcon } from "@/components/ui/FileIcon";
 import { assetUrl } from "@/lib/api/endpoints";
 import type { SampleAsset } from "@/lib/api/types";
 
@@ -12,7 +11,7 @@ function str(v: unknown): string {
   return typeof v === "string" ? v : JSON.stringify(v);
 }
 
-/** An asset as a link with its type icon. Files are opened in a new tab, never rendered inline. */
+/** An asset as a plain text link. Files are opened in a new tab, never rendered inline. */
 export function AssetThumb({ asset }: { asset: SampleAsset }) {
   const src = asset.asset_id ? assetUrl(asset.asset_id) : asset.url;
   const label = asset.name ?? asset.kind;
@@ -23,10 +22,9 @@ export function AssetThumb({ asset }: { asset: SampleAsset }) {
       target="_blank"
       rel="noreferrer"
       title={label}
-      className="inline-flex max-w-[16rem] items-center gap-1.5 rounded border border-line bg-[#faf9f6] px-2 py-1 font-mono text-xs text-stone-700 hover:border-stone-300 hover:text-brand-700"
+      className="link inline-block max-w-[16rem] truncate font-mono text-xs"
     >
-      <FileIcon name={asset.name} kind={asset.kind} />
-      <span className="truncate">{label}</span>
+      {asset.kind}: {asset.name ?? "open file"}
     </a>
   );
 }

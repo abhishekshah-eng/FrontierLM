@@ -1,8 +1,6 @@
-import { ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Badge } from "@/components/ui/Badge";
-import { FileIcon } from "@/components/ui/FileIcon";
 import { Pagination } from "@/components/ui/Pagination";
 import { ErrorState, Spinner } from "@/components/ui/States";
 import { TableToolbar } from "@/components/ui/TableToolbar";
@@ -66,7 +64,7 @@ export function AssetMapTab({ slug, version, initialStatus }: { slug: string; ve
                 <th>Stored path</th>
                 <th>SHA-256</th>
                 <th className="text-right">Rows</th>
-                <th className="w-10" />
+                <th className="w-14" />
               </tr>
             </thead>
             <tbody>
@@ -85,10 +83,7 @@ export function AssetMapTab({ slug, version, initialStatus }: { slug: string; ve
                     </td>
                     <td className="max-w-[16rem] truncate font-mono text-xs" title={r.path ?? r.hint ?? ""}>
                       {r.path ? (
-                        <span className="flex min-w-0 items-center gap-2 text-stone-800">
-                          <FileIcon name={r.path} />
-                          <span className="truncate">{r.path}</span>
-                        </span>
+                        <span className="text-stone-800">{r.path}</span>
                       ) : (
                         <span className="text-stone-500">
                           {r.candidates.length ? `${r.candidates.length} candidate(s): ${r.candidates.slice(0, 2).join(", ")}` : (r.hint ?? "no file matched")}
@@ -99,9 +94,7 @@ export function AssetMapTab({ slug, version, initialStatus }: { slug: string; ve
                     <td className="text-right font-mono text-xs tabular-nums">{fmtInt(r.occurrences)}</td>
                     <td>
                       {r.asset_id && (
-                        <a href={assetUrl(r.asset_id)} target="_blank" rel="noreferrer" className="text-stone-400 hover:text-brand-700" title="Open file">
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </a>
+<a href={assetUrl(r.asset_id)} target="_blank" rel="noreferrer" className="link text-xs">Open</a>
                       )}
                     </td>
                   </tr>

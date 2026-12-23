@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { AlertTriangle, FileJson, Folder, FolderTree } from "lucide-react";
+import { AlertTriangle, FolderTree } from "lucide-react";
 import { useState } from "react";
 
 import { Badge } from "@/components/ui/Badge";
@@ -142,12 +142,9 @@ export function StructureStep({ plan, onPlan, inspection }: { plan: CollectionPl
                           <input type="checkbox" className="h-4 w-4" checked={f.include} aria-label={`Include ${f.path}`} onChange={(e) => setFile({ include: e.target.checked })} />
                         </td>
                         <td>
-                          <div className="flex items-center gap-2">
-                            <FileJson className="h-4 w-4 shrink-0 text-emerald-700" />
-                            <span className="font-mono text-xs" title={f.path}>
-                              {relTo(f.path, d.root)}
-                            </span>
-                          </div>
+                          <span className="font-mono text-xs" title={f.path}>
+                            {relTo(f.path, d.root)}
+                          </span>
                         </td>
                         <td className="text-right tabular-nums">{fmtInt(rowsOf(f.path))}</td>
                         <td>
@@ -222,10 +219,7 @@ export function StructureStep({ plan, onPlan, inspection }: { plan: CollectionPl
                 <tr key={`${f.dir}:${f.role}`}>
                   <td className="rownum">{folders.offset + i + 1}</td>
                   <td>
-                    <span className="flex items-center gap-2 font-mono text-xs">
-                      <Folder className="h-4 w-4 text-brand-600" />
-                      {f.dir || "(root)"}/
-                    </span>
+                    <span className="font-mono text-xs">{f.dir || "(root)"}/</span>
                   </td>
                   <td className="text-xs text-stone-600">{ROLE_LABEL[f.role] ?? f.role}</td>
                   <td className="text-right tabular-nums">{fmtInt(f.files)}</td>
