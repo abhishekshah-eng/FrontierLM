@@ -1,0 +1,107 @@
+import { Link, useParams } from "react-router-dom";
+
+import { Badge } from "@/components/ui/Badge";
+import { Card, CardHeader } from "@/components/ui/Card";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { ScoreBar } from "@/components/ui/ScoreBar";
+import { StatTile } from "@/components/ui/StatTile";
+import { EmptyState, ErrorState, Spinner } from "@/components/ui/States";
+import { ConditionsBadge } from "@/features/leaderboard/ConditionsBadge";
+import { useModel, useModelScores } from "@/hooks/queries";
+import { fmtContext, fmtDate, fmtPct, fmtUsd } from "@/lib/format";
+
+export function ModelDetailPage() {
+  const { slug = "" } = useParams();
+  const model = useModel(slug);
+  const scores = useModelScores(slug);
+
+  if (model.isLoading) return <Spinner />;
+  if (model.error) return <ErrorState error={model.error} />;
+  const m = model.data!;
+
+  return (
+    <>
+      <PageHeader eyebrow={<Link to="/models">Models</Link>} title={m.display_name} description={m.description || undefined}>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Badge>{m.provider}</Badge>
+          {m.model_type === "open_weight" ? <Badge tone="violet">Open weight</Badge> : <Badge tone="sky">Proprietary</Badge>}
+          {m.family && <Badge tone="neutral">Family: {m.family}</Badge>}
+          <Badge tone="neutral" className="font-mono">{m.slug}</Badge>
+        </div>
+      </PageHeader>
+
+      <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <StatTile label="Context window" value={fmtContext(m.context_window)} />
+        <StatTile label="Input price" value={fmtUsd(m.input_price_per_mtok)} hint="per 1M tokens" />
+        <StatTile label="Output price" value={fmtUsd(m.output_price_per_mtok)} hint="per 1M tokens" />
+        <StatTile label="Benchmarks run" value={scores.data?.length ?? "—"} />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader title="Benchmark scores" subtitle="Latest completed evaluation per run. Hover the evidence label for exact conditions." />
+          {scores.isLoading ? (
+            <Spinner />
+          ) : !scores.data?.length ? (
+            <EmptyState title="Not evaluated yet" action={<Link className="link" to="/experiments/new">Run a benchmark →</Link>} />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="table-base">
+                <thead>
+                  <tr>
+                    <th>Benchmark</th>
+                    <th>Score</th>
+                    <th className="text-right">Coverage</th>
+                    <th>Conditions</th>
+                    <th>Evaluated</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {scores.data.map((s) => (
+                    <tr key={s.run_id}>
+                      <td>
+                        <Link to={`/benchmarks/${s.benchmark}`} className="font-medium text-slate-900 hover:text-brand-700">
+                          {s.benchmark_name}
+                        </Link>
+                        <div className="text-xs text-slate-500">{s.experiment_name}</div>
+                      </td>
+                      <td><ScoreBar score={s.score} ci={s.ci95} /></td>
+                      <td className="text-right tabular-nums">{fmtPct(s.coverage, 0)}</td>
+                      <td><ConditionsBadge conditions={s.conditions} comparable /></td>
+                      <td className="text-xs">{fmtDate(s.evaluated_at)}</td>
+                      <td><Link className="link text-xs" to={`/runs/${s.run_id}`}>Run →</Link></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+
+        <Card>
+          <CardHeader title="Deployments" subtitle="Where this model is served" />
+          <ul className="divide-y divide-slate-100">
+            {m.deployments.map((d) => (
+              <li key={d.id} className="px-5 py-3 text-sm">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium text-slate-900">{d.name}</span>
+                  <Badge tone={d.pathway === "gpu" ? "violet" : "sky"}>{d.pathway.toUpperCase()}</Badge>
+                </div>
+                <dl className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs text-slate-500">
+                  <dt>Adapter</dt><dd className="font-mono text-slate-700">{d.adapter}</dd>
+                  <dt>Provider ID</dt><dd className="truncate font-mono text-slate-700">{d.provider_model_id}</dd>
+                  <dt>Rate limit</dt><dd className="text-slate-700">{d.rate_limit_rpm ? `${d.rate_limit_rpm} RPM` : "none"}</dd>
+                  <dt>Credential</dt>
+                  <dd className={d.credential_configured ? "text-emerald-700" : "text-amber-700"}>
+                    {d.credential_ref ? (d.credential_configured ? `${d.credential_ref} ✓` : `${d.credential_ref} missing`) : "not required"}
+                  </dd>
+                </dl>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+    </>
+  );
+}
