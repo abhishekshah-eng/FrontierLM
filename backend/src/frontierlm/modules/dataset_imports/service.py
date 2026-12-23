@@ -41,11 +41,41 @@ def _pydantic_errors(exc: PydanticValidationError, prefix: str) -> list[str]:
     return out
 
 
+GENERIC_STEMS = {
+    "test",
+    "train",
+    "validation",
+    "dev",
+    "data",
+    "dataset",
+    "default",
+    "main",
+    "resolve",
+    "datasets",
+}
+
+
 def default_name(raw: str) -> str:
-    stem = PurePosixPath(raw.split("?")[0]).name
+    """Readable default dataset name from a file name or URL."""
+    from urllib.parse import urlparse
+
+    path = urlparse(raw).path if "://" in raw else raw
+    hf = re.match(r"^/datasets/[^/]+/([^/]+)/", path)
+    parts = [p for p in PurePosixPath(path).parts if p != "/"]
+    stem = parts[-1] if parts else ""
     for ext in (".gz", *DATA_EXTENSIONS):
         if stem.lower().endswith(ext):
             stem = stem[: -len(ext)]
+    stem = re.sub(r"[-_]?\d{3,}[-_]of[-_]\d{3,}$", "", stem)  # parquet shard suffix
+    if hf:
+        stem = (
+            f"{hf.group(1)} {stem}"
+            if stem.lower() not in GENERIC_STEMS - {"test", "train", "validation", "dev"}
+            else hf.group(1)
+        )
+    elif stem.lower() in GENERIC_STEMS:
+        parent = next((p for p in reversed(parts[:-1]) if p.lower() not in GENERIC_STEMS), None)
+        stem = f"{parent} {stem}" if parent else stem
     words = re.sub(r"[_\-.]+", " ", stem).strip()
     return (words[:1].upper() + words[1:]) if words else "Untitled dataset"
 
@@ -71,6 +101,7 @@ class ImportService:
 
     async def _publish(self, kind: str, imp: DatasetImport) -> None:
         await self.session.commit()  # the worker must see the row first
+        await self.session.refresh(imp)  # reload server-generated columns (updated_at)
         await get_queue(Queue.INGEST).publish({"type": kind, "import_id": str(imp.id)})
 
     # ---- create -----------------------------------------------------------------------------
