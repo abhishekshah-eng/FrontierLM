@@ -16,6 +16,7 @@ from frontierlm.core.logging import configure_logging, get_logger
 from frontierlm.db.session import get_engine
 from frontierlm.modules.dataset_imports.router import assets_router
 from frontierlm.modules.dataset_imports.router import router as imports_router
+from frontierlm.modules.datasets.explorer import collections_router, explorer_router
 from frontierlm.modules.datasets.router import router as datasets_router
 from frontierlm.modules.evaluation.router import router as evaluation_router
 from frontierlm.modules.experiments.router import router as experiments_router
@@ -57,6 +58,8 @@ def create_app() -> FastAPI:
     app.include_router(system_router)
     for router in (
         leaderboard_router,  # before registry so /models/{slug}/scores is not shadowed
+        explorer_router,
+        collections_router,
         datasets_router,
         prompts_router,
         registry_router,
