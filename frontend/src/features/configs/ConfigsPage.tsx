@@ -4,9 +4,10 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
-import { inputClass } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState, ErrorState, Spinner } from "@/components/ui/States";
+import { SearchInput } from "@/components/ui/SearchInput";
+import { matchesQuery } from "@/lib/format";
 import { Tabs } from "@/components/ui/Tabs";
 import { ModelLogo } from "@/components/ui/ModelLogo";
 import { useInferenceConfigs, useModels } from "@/hooks/queries";
@@ -38,7 +39,7 @@ export function ConfigsPage() {
       (c) =>
         (provider === "all" || c.model?.provider === provider) &&
         (!modelFilter || c.model?.slug === modelFilter) &&
-        (!search || `${c.config_key} ${c.name} ${c.tags.join(" ")}`.toLowerCase().includes(search.toLowerCase())),
+        matchesQuery(search, c.config_key, c.name, c.tags.join(" "), c.model?.slug, c.model?.display_name, c.description),
     );
     const byModel = new Map<string, InferenceConfig[]>();
     list.forEach((c) => {
@@ -72,6 +73,7 @@ export function ConfigsPage() {
         actions={<Button onClick={() => newConfig(modelFilter || undefined)}>New config</Button>}
       />
 
+      <SearchInput className="mb-4" value={search} onChange={setSearch} placeholder="Search configs by key, name, model or tag" />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Tabs
           tabs={[{ value: "all", label: "All providers" }, ...providers.map((p) => ({ value: p, label: p, count: configs.data?.filter((c) => c.model?.provider === p).length }))]}
@@ -84,7 +86,6 @@ export function ConfigsPage() {
             <button className="ml-1" onClick={() => setFilter("model", "")} aria-label="Clear model filter">✕</button>
           </Badge>
         )}
-        <input className={`${inputClass} w-full max-w-xs`} placeholder="Search configs…" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
 
       {configs.isLoading ? (
