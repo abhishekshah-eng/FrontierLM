@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { Badge } from "@/components/ui/Badge";
@@ -5,18 +6,20 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { ScoreBar } from "@/components/ui/ScoreBar";
 import { StatTile } from "@/components/ui/StatTile";
+import { TableToolbar } from "@/components/ui/TableToolbar";
 import { EmptyState, ErrorState, Spinner } from "@/components/ui/States";
 import { ModelLogo } from "@/components/ui/ModelLogo";
 import { ConfigSummary } from "@/features/configs/ConfigSummary";
 import { ConditionsBadge } from "@/features/leaderboard/ConditionsBadge";
 import { useInferenceConfigs, useModel, useModelScores } from "@/hooks/queries";
-import { fmtContext, fmtDate, fmtPct, fmtUsd } from "@/lib/format";
+import { fmtContext, fmtDate, fmtPct, fmtUsd, matchesQuery } from "@/lib/format";
 
 export function ModelDetailPage() {
   const { slug = "" } = useParams();
   const model = useModel(slug);
   const scores = useModelScores(slug);
   const configs = useInferenceConfigs({ model: slug });
+  const [scoreQ, setScoreQ] = useState("");
 
   if (model.isLoading) return <Spinner />;
   if (model.error) return <ErrorState error={model.error} />;
@@ -50,6 +53,7 @@ export function ModelDetailPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="Benchmark scores" subtitle="Latest completed evaluation per run. Hover the evidence label for exact conditions." />
+          {!!scores.data?.length && <TableToolbar q={scoreQ} onQ={setScoreQ} placeholder="Search benchmarks or experiments" />}
           {scores.isLoading ? (
             <Spinner />
           ) : !scores.data?.length ? (
@@ -68,7 +72,9 @@ export function ModelDetailPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
-                  {scores.data.map((s) => (
+                  {scores.data
+                    .filter((s) => matchesQuery(scoreQ, s.benchmark_name, s.benchmark, s.category, s.experiment_name))
+                    .map((s) => (
                     <tr key={s.run_id}>
                       <td>
                         <Link to={`/benchmarks/${s.benchmark}`} className="font-medium text-stone-900 hover:text-brand-700">

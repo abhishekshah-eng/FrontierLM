@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
 
+import { TableToolbar } from "@/components/ui/TableToolbar";
+
 import { ScoreBar } from "@/components/ui/ScoreBar";
 import { Tabs } from "@/components/ui/Tabs";
 import type { GroupMetrics } from "@/lib/api/types";
-import { fmtScore, humanize } from "@/lib/format";
+import { fmtScore, humanize, matchesQuery } from "@/lib/format";
 
 type Sort = "score" | "name";
 
@@ -17,16 +19,19 @@ export function SubjectBreakdown({
   onSelect: (subset: string) => void;
 }) {
   const [sort, setSort] = useState<Sort>("score");
+  const [q, setQ] = useState("");
   const rows = useMemo(() => {
-    const list = Object.entries(bySubset).map(([k, v]) => ({ k, ...v, score: v.accuracy === null ? null : v.accuracy * 100 }));
+    const list = Object.entries(bySubset)
+      .filter(([k]) => matchesQuery(q, k, humanize(k), subsetCategory[k]))
+      .map(([k, v]) => ({ k, ...v, score: v.accuracy === null ? null : v.accuracy * 100 }));
     return sort === "name" ? list.sort((a, b) => a.k.localeCompare(b.k)) : list.sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
-  }, [bySubset, sort]);
+  }, [bySubset, sort, q, subsetCategory]);
 
   return (
     <div>
-      <div className="flex justify-end px-5 py-2">
+      <TableToolbar q={q} onQ={setQ} placeholder="Search subjects or categories">
         <Tabs<Sort> tabs={[{ value: "score", label: "By score" }, { value: "name", label: "A–Z" }]} value={sort} onChange={setSort} />
-      </div>
+      </TableToolbar>
       <div className="max-h-[30rem] overflow-y-auto">
         <table className="table-base">
           <thead className="sticky top-0">

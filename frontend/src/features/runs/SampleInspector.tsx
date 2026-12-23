@@ -1,9 +1,10 @@
 import clsx from "clsx";
 import { useState } from "react";
 
+import { SelectControl, TableToolbar } from "@/components/ui/TableToolbar";
+
 import { Badge, type Tone } from "@/components/ui/Badge";
 import { Drawer } from "@/components/ui/Drawer";
-import { inputClass } from "@/components/ui/Field";
 import { Pagination } from "@/components/ui/Pagination";
 import { ErrorState, Spinner } from "@/components/ui/States";
 import { useRunSample, useRunSamples } from "@/hooks/queries";
@@ -117,18 +118,37 @@ export function SampleInspector({ runId, subset, onSubsetChange, subsets }: {
 
   return (
     <div>
-      <div className="flex flex-wrap gap-2 border-b border-stone-100 px-5 py-3">
-        <select className={`${inputClass} w-56`} value={subset} onChange={(e) => { onSubsetChange(e.target.value); setOffset(0); }}>
-          <option value="">All subjects</option>
-          {subsets.map((s) => <option key={s} value={s}>{humanize(s)}</option>)}
-        </select>
-        <select className={`${inputClass} w-44`} value={outcome} onChange={(e) => { setOutcome(e.target.value as ScoreOutcome | ""); setOffset(0); }}>
-          <option value="">All outcomes</option>
-          {Object.entries(OUTCOME).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-        </select>
-        <input className={`${inputClass} w-full max-w-xs`} placeholder="Search question text…" value={search} onChange={(e) => { setSearch(e.target.value); setOffset(0); }} />
-        {isFetching && <span className="self-center text-xs text-stone-400">updating…</span>}
-      </div>
+      <TableToolbar
+        q={search}
+        onQ={(v) => {
+          setSearch(v);
+          setOffset(0);
+        }}
+        placeholder="Search question text or sample ID"
+        summary={isFetching ? "updating…" : undefined}
+      >
+        {subsets.length > 0 && (
+          <SelectControl
+            label="Subject"
+            className="max-w-[14rem]"
+            value={subset}
+            onChange={(v) => {
+              onSubsetChange(v);
+              setOffset(0);
+            }}
+            options={[{ value: "", label: "All subjects" }, ...subsets.map((x) => ({ value: x, label: humanize(x) }))]}
+          />
+        )}
+        <SelectControl<ScoreOutcome | "">
+          label="Outcome"
+          value={outcome}
+          onChange={(v) => {
+            setOutcome(v);
+            setOffset(0);
+          }}
+          options={[{ value: "", label: "All outcomes" }, ...Object.entries(OUTCOME).map(([k, v]) => ({ value: k as ScoreOutcome, label: v.label }))]}
+        />
+      </TableToolbar>
       {isLoading ? (
         <Spinner />
       ) : error ? (
