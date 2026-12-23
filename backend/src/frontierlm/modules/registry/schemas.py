@@ -8,23 +8,8 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from frontierlm.core.schemas import ORMModel
+from frontierlm.modules.registry.capabilities import ModelCapabilities
 from frontierlm.modules.registry.models import ModelType, Pathway
-
-
-class GenerationParams(BaseModel):
-    """Provider-neutral sampling parameters; adapters translate them."""
-
-    temperature: float | None = Field(0.0, ge=0, le=2)
-    top_p: float | None = Field(None, ge=0, le=1)
-    top_k: int | None = Field(None, ge=1)
-    max_output_tokens: int = Field(1024, ge=1, le=131072)
-    stop_sequences: list[str] = Field(default_factory=list, max_length=5)
-    seed: int | None = None
-    thinking_budget: int | None = Field(
-        None, description="Reasoning-token budget (Gemini thinkingBudget). 0 disables thinking."
-    )
-
-    model_config = {"extra": "forbid"}
 
 
 class ModelCreate(BaseModel):
@@ -38,6 +23,7 @@ class ModelCreate(BaseModel):
     output_price_per_mtok: Decimal | None = None
     release_date: date | None = None
     description: str = ""
+    capabilities: ModelCapabilities = Field(default_factory=ModelCapabilities)
 
 
 class DeploymentCreate(BaseModel):
@@ -82,20 +68,6 @@ class ModelOut(ORMModel):
     output_price_per_mtok: Decimal | None
     release_date: date | None
     description: str
+    capabilities: dict[str, Any]
     created_at: datetime
     deployments: list[DeploymentOut] = []
-
-
-class InferenceConfigCreate(BaseModel):
-    name: str
-    params: GenerationParams
-    description: str = ""
-
-
-class InferenceConfigOut(ORMModel):
-    id: uuid.UUID
-    name: str
-    params: dict[str, Any]
-    checksum: str
-    description: str
-    created_at: datetime

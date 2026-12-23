@@ -1,4 +1,4 @@
-"""Model registry. Identity (Model) ≠ where it runs (Deployment) ≠ how it is sampled (InferenceConfig)."""
+"""Model registry. Identity (Model) ≠ where it runs (Deployment). Sampling lives in inference_configs."""
 
 from __future__ import annotations
 
@@ -37,6 +37,7 @@ class Model(UUIDPrimaryKey, CreatedAt, Base):
     output_price_per_mtok: Mapped[Decimal | None] = mapped_column(Numeric(12, 4))
     release_date: Mapped[date | None] = mapped_column(Date)
     description: Mapped[str] = mapped_column(Text, default="")
+    capabilities: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
     metadata_: Mapped[dict[str, Any]] = mapped_column("metadata", default=dict)
 
     deployments: Mapped[list[Deployment]] = relationship(back_populates="model")
@@ -60,14 +61,3 @@ class Deployment(UUIDPrimaryKey, CreatedAt, Base):
     settings: Mapped[dict[str, Any]] = mapped_column(default=dict)  # hardware, quantization, …
 
     model: Mapped[Model] = relationship(back_populates="deployments")
-
-
-class InferenceConfig(UUIDPrimaryKey, CreatedAt, Base):
-    """Immutable generation parameters (temperature, max tokens, thinking budget…)."""
-
-    __tablename__ = "inference_configs"
-
-    name: Mapped[str] = mapped_column(String(150))
-    params: Mapped[dict[str, Any]] = mapped_column()
-    checksum: Mapped[str] = mapped_column(String(64), unique=True)
-    description: Mapped[str] = mapped_column(Text, default="")

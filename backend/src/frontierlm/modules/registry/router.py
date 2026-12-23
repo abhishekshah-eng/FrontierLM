@@ -7,8 +7,6 @@ from frontierlm.db.session import get_session
 from frontierlm.modules.registry.schemas import (
     DeploymentCreate,
     DeploymentOut,
-    InferenceConfigCreate,
-    InferenceConfigOut,
     ModelCreate,
     ModelOut,
 )
@@ -40,13 +38,3 @@ async def list_deployments(session: AsyncSession = Depends(get_session)):
 @router.post("/deployments", response_model=DeploymentOut, status_code=status.HTTP_201_CREATED)
 async def create_deployment(body: DeploymentCreate, session: AsyncSession = Depends(get_session)):
     return deployment_out(await RegistryService(session).create_deployment(body))
-
-
-@router.get("/inference-configs", response_model=list[InferenceConfigOut])
-async def list_inference_configs(session: AsyncSession = Depends(get_session)):
-    return await RegistryService(session).list_inference_configs()
-
-
-@router.post("/inference-configs", response_model=InferenceConfigOut, status_code=status.HTTP_201_CREATED)
-async def create_inference_config(body: InferenceConfigCreate, session: AsyncSession = Depends(get_session)):
-    return await RegistryService(session).create_inference_config(body)

@@ -9,14 +9,11 @@ from sqlalchemy.orm import selectinload
 
 from frontierlm.core.config import get_settings
 from frontierlm.core.errors import ConflictError, NotFoundError, ValidationError
-from frontierlm.core.hashing import checksum
 from frontierlm.modules.inference.adapters import ADAPTERS
-from frontierlm.modules.registry.models import Deployment, InferenceConfig, Model
+from frontierlm.modules.registry.models import Deployment, Model
 from frontierlm.modules.registry.schemas import (
     DeploymentCreate,
     DeploymentOut,
-    GenerationParams,
-    InferenceConfigCreate,
     ModelCreate,
     ModelOut,
 )
@@ -45,6 +42,12 @@ class RegistryService:
         stmt = select(Model).options(selectinload(Model.deployments)).order_by(Model.provider, Model.slug)
         return (await self.session.scalars(stmt)).all()
 
+    async def get_model_by_id(self, model_id: uuid.UUID) -> Model:
+        m = await self.session.get(Model, model_id)
+        if m is None:
+            raise NotFoundError(f"Model {model_id} not found")
+        return m
+
     async def get_model(self, slug: str) -> Model:
         m = await self.session.scalar(
             select(Model).options(selectinload(Model.deployments)).where(Model.slug == slug)
@@ -56,7 +59,7 @@ class RegistryService:
     async def create_model(self, body: ModelCreate) -> Model:
         if await self.session.scalar(select(Model).where(Model.slug == body.slug)):
             raise ConflictError(f"Model '{body.slug}' already exists")
-        m = Model(**body.model_dump())
+        m = Model(**body.model_dump(exclude={"capabilities"}), capabilities=body.capabilities.model_dump())
         self.session.add(m)
         await self.session.flush()
         return await self.get_model(m.slug)
@@ -83,27 +86,3 @@ class RegistryService:
         self.session.add(d)
         await self.session.flush()
         return d
-
-    # ---- inference configs ------------------------------------------------------------------
-    async def list_inference_configs(self) -> Sequence[InferenceConfig]:
-        return (await self.session.scalars(select(InferenceConfig).order_by(InferenceConfig.name))).all()
-
-    async def get_inference_config(self, config_id: uuid.UUID) -> InferenceConfig:
-        c = await self.session.get(InferenceConfig, config_id)
-        if c is None:
-            raise NotFoundError(f"Inference config {config_id} not found")
-        return c
-
-    async def create_inference_config(self, body: InferenceConfigCreate) -> InferenceConfig:
-        """Configs are content-addressed: identical params return the existing config."""
-        params = GenerationParams.model_validate(body.params).model_dump()
-        digest = checksum(params)
-        existing = await self.session.scalar(
-            select(InferenceConfig).where(InferenceConfig.checksum == digest)
-        )
-        if existing:
-            return existing
-        c = InferenceConfig(name=body.name, params=params, checksum=digest, description=body.description)
-        self.session.add(c)
-        await self.session.flush()
-        return c
