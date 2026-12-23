@@ -6,7 +6,8 @@ Maps the components of *AI Model Benchmarking Platform v4* to code.
 |---|---|
 | Dataset management (versioning, object storage + Postgres) | `modules/datasets` · `infra/storage.py` |
 | Prompt management (versioned templates, few-shot) | `modules/prompts` |
-| Model registry (separate from deployment) + inference configuration | `modules/registry` |
+| Model registry (separate from deployment) | `modules/registry` (models, capabilities, deployments) |
+| Inference configuration (versioned YAML per model) | `modules/inference_configs`, `configs/inference/*.yaml` |
 | Benchmark experiment manager (config snapshot) | `modules/experiments` (`manifest.py`, `service.py`) |
 | Inference orchestration engine (jobs per sample × model, retries, routing) | `modules/inference/orchestrator.py`, `executor.py`, `workers/runner.py` |
 | API pathway / GPU pathway | `adapters/gemini.py` / `adapters/openai_compatible.py` (vLLM) |

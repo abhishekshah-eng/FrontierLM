@@ -55,13 +55,15 @@ backend/src/frontierlm/
   modules/       one package per domain, each with models · schemas · service · router
     datasets/      loaders (MMLU), versioned import, sample browsing
     prompts/       versioned Jinja templates, sandboxed renderer, few-shot selection
-    registry/      models · deployments (API/GPU, credential *ref*, RPM) · inference configs
+    registry/      models + capabilities · deployments (API/GPU, credential *ref*, RPM)
+    inference_configs/  versioned YAML configs: parser, validation, sync, API
     experiments/   protocol, frozen manifest, lifecycle, progress, sample inspector
     inference/     adapters (gemini, openai_compatible, mock), orchestrator, job executor
     evaluation/    evaluators (mcq_letter, exact_match), metrics (Wilson CI), re-scoring
     leaderboard/   rankings, comparable-conditions check, model scores, overview
   workers/       queue consumers (control, inference, evaluation) + reconciler
-  cli.py         frontierlm api | worker | seed | dataset import
+  cli.py         frontierlm api | worker | seed | dataset import | configs validate/sync
+configs/inference/  one YAML per model configuration: <model-id>--<variant>.yaml
 frontend/src/
   lib/api/       typed client, types, endpoints        hooks/  React Query hooks
   components/    ui primitives + app layout            features/  one folder per page area
@@ -72,6 +74,7 @@ frontend/src/
 | Concern | Decision |
 |---|---|
 | Reproducibility | Dataset, prompt and inference config are immutable + content-addressed. An experiment freezes them (and the protocol and evaluator version) into a checksummed manifest. |
+| Inference configs | YAML files named `<model-id>--<variant>.yaml` (e.g. `gemini-2.5-flash--thinking-low`). Common `generation` settings + a per-adapter `provider_options` block (thinking budget/level, reasoning effort…), validated against the adapter's options schema and the model's capabilities (e.g. Pro can't disable thinking). Stored in Postgres (raw YAML + parsed fields + checksum); edits become a new version, so past experiments keep the exact config they ran with. |
 | Source of truth | Postgres owns job state; Redis Streams messages carry only IDs (at-least-once, idempotent consumers, `XAUTOCLAIM` for crashed workers, periodic reconciler). |
 | Idempotency | `job_key = sha256(run, sample, generation)` with `ON CONFLICT DO NOTHING`; jobs are claimed with a lease. |
 | Rate limits | Redis GCRA limiter shared by all workers, per deployment RPM; retries use exponential backoff + jitter and honour provider `RetryInfo`. |
@@ -103,3 +106,15 @@ curl -X POST localhost:8000/api/v1/deployments -H 'content-type: application/jso
 1. More benchmarks (GSM8K, GPQA, HumanEval with sandboxed execution, MMLU-Pro) → BenchLM-style weighted overall score.
 2. OpenAI and Anthropic adapters; vLLM deployment automation.
 3. gRPC API alongside REST; auth/RBAC; Grafana dashboards on the existing Prometheus metrics.
+
+## Inference configs
+
+```bash
+# add or edit configs/inference/<model-id>--<variant>.yaml, then
+frontierlm configs validate          # offline: schema, naming, provider options (CI-friendly)
+frontierlm configs sync              # into Postgres: new/changed → new version, unchanged → skipped
+```
+
+`docker compose up` syncs the folder automatically. Configs can also be created from the **Configs** page
+(YAML editor with live validation) or `POST /api/v1/inference-configs`. See `configs/inference/README.md`
+for the format and every provider option.
