@@ -59,7 +59,9 @@ class FieldProfile:
         if t == "null" or v == "":
             self.nulls += 1
             return
-        if t == "binary":
+        if t == "binary" or (
+            t == "object" and isinstance(v.get("src"), str) and looks_like_asset_ref(v["src"])
+        ):
             self.asset_like += 1
         elif t == "string":
             self.text_lengths.append(len(v))
