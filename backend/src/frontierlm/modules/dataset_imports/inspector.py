@@ -175,7 +175,9 @@ async def _inspect(
                 }
             )
         revision = info.get("sha")
-        extra = {"source": {**source, "config": config, "splits": splits, "license": info.get("license")}}
+        extra: dict[str, Any] = {
+            "source": {**source, "config": config, "splits": splits, "license": info.get("license")}
+        }
     elif source_type == SourceType.DATASET_VERSION:
         dv_id = uuid.UUID(source["version_id"])
         rows = []

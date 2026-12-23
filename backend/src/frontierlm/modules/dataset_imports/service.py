@@ -155,7 +155,7 @@ class ImportService:
                 },
             )
         imp.sampling = {"enabled": src.type == "dataset_version"}
-        imp.validation = ValidationPolicy().model_dump()
+        imp.validation = ValidationPolicy.model_validate({}).model_dump()
         imp.target = {"name": imp.name}
         if body.target:
             errors = self._validate_config(None, None, None, body.target)
@@ -336,7 +336,9 @@ class ImportService:
                 "mapping_errors": _pydantic_errors(exc, "mapping"),
             }
         dups = DuplicateTracker()
-        samples, counts, splits = [], {}, {}
+        samples: list[dict[str, Any]] = []
+        counts: dict[str, int] = {}
+        splits: dict[str, int] = {}
         valid = 0
         for i, p in enumerate(imp.inspection.get("preview_rows", [])):
             raw = RawRecord(data=p["row"], file=p["file"], row=i + 1, split_hint=p.get("split_hint"))

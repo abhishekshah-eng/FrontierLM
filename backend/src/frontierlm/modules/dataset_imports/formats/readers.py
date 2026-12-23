@@ -10,7 +10,7 @@ import json
 import sys
 from collections.abc import Iterator
 from pathlib import Path
-from typing import IO, Any
+from typing import IO, Any, cast
 
 from frontierlm.modules.dataset_imports.formats.archive import extract_zip
 from frontierlm.modules.dataset_imports.formats.base import (
@@ -29,12 +29,13 @@ csv.field_size_limit(min(sys.maxsize, 2**31 - 1))
 
 
 def _open_text(path: Path) -> IO[str]:
-    raw: IO[bytes] = gzip.open(path, "rb") if path.name.lower().endswith(".gz") else path.open("rb")  # noqa: SIM115
-    return io.TextIOWrapper(raw, encoding="utf-8-sig", errors="replace", newline="")
+    return io.TextIOWrapper(_open_bytes(path), encoding="utf-8-sig", errors="replace", newline="")
 
 
 def _open_bytes(path: Path) -> IO[bytes]:
-    return gzip.open(path, "rb") if path.name.lower().endswith(".gz") else path.open("rb")
+    if path.name.lower().endswith(".gz"):
+        return cast(IO[bytes], gzip.open(path, "rb"))
+    return cast(IO[bytes], path.open("rb"))
 
 
 def _batched(rows: Iterator[dict[str, Any]], size: int) -> Iterator[list[dict[str, Any]]]:
@@ -115,7 +116,7 @@ def _first_char(path: Path) -> str:
 
 
 def _json_rows(f: DataFile) -> Iterator[dict[str, Any]]:
-    import ijson
+    import ijson  # type: ignore[import-untyped]
 
     first = _first_char(f.path)
     if first == "[":
@@ -153,7 +154,7 @@ def _json_rows(f: DataFile) -> Iterator[dict[str, Any]]:
 
 # ---- Parquet ----------------------------------------------------------------------------------
 def _parquet_batches(f: DataFile, size: int) -> Iterator[list[dict[str, Any]]]:
-    import pyarrow.parquet as pq
+    import pyarrow.parquet as pq  # type: ignore[import-untyped]
 
     try:
         pf = pq.ParquetFile(f.path)

@@ -17,11 +17,11 @@ import time
 import uuid
 from collections import Counter
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
-import pyarrow as pa
-import pyarrow.parquet as pq
-from sqlalchemy import delete, func, insert, select
+import pyarrow as pa  # type: ignore[import-untyped]
+import pyarrow.parquet as pq  # type: ignore[import-untyped]
+from sqlalchemy import Table, delete, func, insert, select
 
 from frontierlm.core.config import get_settings
 from frontierlm.core.hashing import canonical_json
@@ -253,7 +253,7 @@ class ImportPipeline:
                             continue
                     stratum = tuple(str(getattr(rec, k) or "—") for k in sampling.stratify_by)
                     candidates.append(
-                        Candidate(index=valid, rank=rank(seed, rec.external_id), stratum=stratum)
+                        Candidate(index=valid, rank=rank(seed, rec.external_id or ""), stratum=stratum)
                     )
                     spool.write(json.dumps(rec.to_spool(), ensure_ascii=False, default=str) + "\n")
                     valid += 1
@@ -313,7 +313,7 @@ class ImportPipeline:
         async def flush_db() -> None:
             if db_buf:
                 async with session_scope() as s:
-                    await s.execute(insert(DatasetSample.__table__), db_buf)
+                    await s.execute(insert(cast(Table, DatasetSample.__table__)), db_buf)
                 db_buf.clear()
 
         async def flush_shard() -> None:
@@ -418,12 +418,13 @@ class ImportPipeline:
             "assets_bytes_written": writer.bytes_written,
             "duration_s": round(time.monotonic() - self._t0, 1),
         }
-        provenance = {
+        source_revision = materialized.revision if materialized else imp.source_revision
+        provenance: dict[str, Any] = {
             "import_id": str(self.import_id),
             "normalizer_version": NORMALIZER_VERSION,
             "source_type": imp.source_type.value,
             "source": imp.source,
-            "source_revision": materialized.revision if materialized else imp.source_revision,
+            "source_revision": source_revision,
             "files": materialized.files_meta if materialized else [],
             "mapping": imp.mapping,
             "sampling": {**sampling.model_dump(), "seed_used": seed},
@@ -467,7 +468,7 @@ class ImportPipeline:
                 dv.num_samples = written
                 dv.splits = dict(splits)
                 dv.subsets = subsets
-                dv.source_revision = (provenance["source_revision"] or "")[:100] or None
+                dv.source_revision = (source_revision or "")[:100] or None
                 dv.import_options = provenance
                 ds = await s.get(Dataset, dataset.id)
                 if ds is not None:
