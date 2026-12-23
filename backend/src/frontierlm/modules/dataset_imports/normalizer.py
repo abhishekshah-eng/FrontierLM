@@ -75,7 +75,10 @@ class NormalizedRecord:
     row: int = 0
 
     def content_key(self) -> bytes:
-        body = json.dumps([self.input, self.reference], sort_keys=True, ensure_ascii=False, default=str)
+        # Assets are part of the content: same question about a different image is not a duplicate.
+        body = json.dumps(
+            [self.input, self.reference, self.asset_refs], sort_keys=True, ensure_ascii=False, default=str
+        )
         return hashlib.blake2b(body.encode(), digest_size=12).digest()
 
     def to_spool(self) -> dict[str, Any]:
