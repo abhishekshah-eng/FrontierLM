@@ -23,7 +23,7 @@ export function ConditionsBadge({ conditions, comparable }: { conditions: Condit
   return (
     <div className="flex flex-col items-start gap-1" title={conditionsSummary(conditions)}>
       {comparable ? <Badge tone="green">✓ Comparable</Badge> : <Badge tone="amber">⚠ Different conditions</Badge>}
-      <span className="text-[11px] text-slate-500">
+      <span className="text-[11px] text-stone-500">
         {conditions.num_shots}-shot · {full ? "full set" : "subset"}
       </span>
     </div>

@@ -34,22 +34,22 @@ export function ConfigDetailDrawer({
         <div className="space-y-5 text-sm">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-base font-semibold text-slate-900">{shown.name}</h3>
+              <h3 className="text-base font-semibold text-stone-900">{shown.name}</h3>
               <Badge tone="brand">v{shown.version}</Badge>
               {shown.version === data!.latest.version && <Badge tone="green">latest</Badge>}
               <Badge tone="neutral">{shown.model?.display_name}</Badge>
             </div>
-            {shown.description && <p className="mt-1 text-slate-600">{shown.description}</p>}
+            {shown.description && <p className="mt-1 text-stone-600">{shown.description}</p>}
             <div className="mt-2">
               <ConfigSummary params={shown.params} options={shown.provider_options} />
             </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="flex items-center gap-2 text-xs text-slate-600">
+            <label className="flex items-center gap-2 text-xs text-stone-600">
               Version
               <select
-                className="rounded-md border border-slate-300 px-2 py-1 text-xs"
+                className="rounded-md border border-stone-300 px-2 py-1 text-xs"
                 value={shown.version}
                 onChange={(e) => setVersion(Number(e.target.value))}
               >
@@ -66,17 +66,17 @@ export function ConfigDetailDrawer({
           </div>
 
           <section>
-            <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">YAML</h4>
+            <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-stone-500">YAML</h4>
             <pre className="code-block">{shown.yaml_source || "# (no source)"}</pre>
           </section>
 
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-500">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-stone-500">
             <dt>Source</dt>
-            <dd className="font-mono text-slate-700">{shown.source}</dd>
+            <dd className="font-mono text-stone-700">{shown.source}</dd>
             <dt>Checksum</dt>
-            <dd className="truncate font-mono text-slate-700" title={shown.checksum}>{shown.checksum.slice(0, 16)}…</dd>
+            <dd className="truncate font-mono text-stone-700" title={shown.checksum}>{shown.checksum.slice(0, 16)}…</dd>
             <dt>Created</dt>
-            <dd className="text-slate-700">{fmtDateTime(shown.created_at)}</dd>
+            <dd className="text-stone-700">{fmtDateTime(shown.created_at)}</dd>
           </dl>
         </div>
       ) : null}

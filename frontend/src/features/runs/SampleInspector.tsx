@@ -39,8 +39,8 @@ function SampleDetailView({ runId, jobId }: { runId: string; jobId: string }) {
       </div>
 
       <section>
-        <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Question</h3>
-        <p className="whitespace-pre-wrap text-slate-900">{s.input.question}</p>
+        <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-stone-500">Question</h3>
+        <p className="whitespace-pre-wrap text-stone-900">{s.input.question}</p>
         <ol className="mt-3 space-y-1.5">
           {choices.map((c, i) => {
             const letter = "ABCDEFGHIJ"[i];
@@ -51,13 +51,13 @@ function SampleDetailView({ runId, jobId }: { runId: string; jobId: string }) {
                 key={letter}
                 className={clsx(
                   "flex gap-2 rounded-lg border px-3 py-2",
-                  expected ? "border-emerald-300 bg-emerald-50" : picked ? "border-rose-300 bg-rose-50" : "border-slate-200",
+                  expected ? "border-emerald-300 bg-emerald-50" : picked ? "border-rose-300 bg-rose-50" : "border-stone-200",
                 )}
               >
                 <span className="font-semibold">{letter}.</span>
                 <span className="flex-1">{c}</span>
                 {expected && <span className="text-xs font-semibold text-emerald-700">reference</span>}
-                {picked && <span className="text-xs font-semibold text-slate-700">model</span>}
+                {picked && <span className="text-xs font-semibold text-stone-700">model</span>}
               </li>
             );
           })}
@@ -65,29 +65,29 @@ function SampleDetailView({ runId, jobId }: { runId: string; jobId: string }) {
       </section>
 
       <section>
-        <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Model output</h3>
+        <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-stone-500">Model output</h3>
         <pre className="code-block">{s.output_text ?? "— no output —"}</pre>
-        {s.score_details && <p className="mt-1 text-xs text-slate-500">Extraction method: {String(s.score_details.method ?? "—")}</p>}
+        {s.score_details && <p className="mt-1 text-xs text-stone-500">Extraction method: {String(s.score_details.method ?? "—")}</p>}
       </section>
 
       {s.request && (
         <section>
-          <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Exact prompt sent</h3>
+          <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-stone-500">Exact prompt sent</h3>
           <div className="space-y-2">
             {s.request.messages.map((m, i) => (
               <div key={i}>
-                <div className="mb-0.5 text-[11px] font-semibold uppercase text-slate-400">{m.role}</div>
+                <div className="mb-0.5 text-[11px] font-semibold uppercase text-stone-400">{m.role}</div>
                 <pre className="code-block max-h-64 overflow-auto">{m.content}</pre>
               </div>
             ))}
           </div>
-          <p className="mt-1 font-mono text-xs text-slate-500">{JSON.stringify(s.request.params)}</p>
+          <p className="mt-1 font-mono text-xs text-stone-500">{JSON.stringify(s.request.params)}</p>
         </section>
       )}
 
       {s.attempts.length > 0 && (
         <section>
-          <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Failed attempts</h3>
+          <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-stone-500">Failed attempts</h3>
           <ul className="space-y-1.5">
             {s.attempts.map((a) => (
               <li key={a.attempt} className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-900">
@@ -117,7 +117,7 @@ export function SampleInspector({ runId, subset, onSubsetChange, subsets }: {
 
   return (
     <div>
-      <div className="flex flex-wrap gap-2 border-b border-slate-100 px-5 py-3">
+      <div className="flex flex-wrap gap-2 border-b border-stone-100 px-5 py-3">
         <select className={`${inputClass} w-56`} value={subset} onChange={(e) => { onSubsetChange(e.target.value); setOffset(0); }}>
           <option value="">All subjects</option>
           {subsets.map((s) => <option key={s} value={s}>{humanize(s)}</option>)}
@@ -127,7 +127,7 @@ export function SampleInspector({ runId, subset, onSubsetChange, subsets }: {
           {Object.entries(OUTCOME).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
         </select>
         <input className={`${inputClass} w-full max-w-xs`} placeholder="Search question text…" value={search} onChange={(e) => { setSearch(e.target.value); setOffset(0); }} />
-        {isFetching && <span className="self-center text-xs text-slate-400">updating…</span>}
+        {isFetching && <span className="self-center text-xs text-stone-400">updating…</span>}
       </div>
       {isLoading ? (
         <Spinner />
@@ -147,11 +147,11 @@ export function SampleInspector({ runId, subset, onSubsetChange, subsets }: {
                   <th className="text-right">Latency</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-stone-100">
                 {data!.items.map((r) => (
                   <tr key={r.job_id} className="cursor-pointer" onClick={() => setOpen(r.job_id)}>
                     <td className="max-w-md truncate !whitespace-nowrap" title={r.question ?? ""}>{r.question}</td>
-                    <td className="text-xs text-slate-500">{humanize(r.subset ?? "")}</td>
+                    <td className="text-xs text-stone-500">{humanize(r.subset ?? "")}</td>
                     <td className="text-center font-semibold">{r.expected_answer}</td>
                     <td className="text-center font-semibold">{r.extracted_answer ?? "—"}</td>
                     <td><OutcomeBadge outcome={r.outcome} />{r.error_code && <span className="ml-1 text-xs text-rose-600">{r.error_code}</span>}</td>
@@ -159,7 +159,7 @@ export function SampleInspector({ runId, subset, onSubsetChange, subsets }: {
                   </tr>
                 ))}
                 {!data!.items.length && (
-                  <tr><td colSpan={6} className="py-8 text-center text-slate-500">No samples match these filters.</td></tr>
+                  <tr><td colSpan={6} className="py-8 text-center text-stone-500">No samples match these filters.</td></tr>
                 )}
               </tbody>
             </table>

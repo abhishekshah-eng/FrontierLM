@@ -34,19 +34,19 @@ export function ConfigEditorDrawer({
   return (
     <Drawer open={initialYaml !== null} onClose={onClose} title="Inference config (YAML)">
       <div className="space-y-4 text-sm">
-        <p className="text-slate-600">
-          File name / id convention: <code className="rounded bg-slate-100 px-1">&lt;model-id&gt;--&lt;variant&gt;</code>. Saving
+        <p className="text-stone-600">
+          File name / id convention: <code className="rounded bg-stone-100 px-1">&lt;model-id&gt;--&lt;variant&gt;</code>. Saving
           identical content is a no-op; changed content becomes a new version — older versions stay attached to past experiments.
         </p>
         <textarea
-          className="h-96 w-full rounded-lg border-0 bg-slate-900 p-3 font-mono text-xs leading-relaxed text-slate-100 ring-1 ring-slate-700 focus:ring-2 focus:ring-brand-500"
+          className="h-96 w-full rounded-lg border-0 bg-stone-900 p-3 font-mono text-xs leading-relaxed text-stone-100 ring-1 ring-stone-700 focus:ring-2 focus:ring-brand-500"
           spellCheck={false}
           value={yaml}
           onChange={(e) => setYaml(e.target.value)}
         />
-        <div className="min-h-[3rem] rounded-lg border border-slate-200 p-3">
+        <div className="min-h-[3rem] rounded-lg border border-stone-200 p-3">
           {validate.isPending && !v ? (
-            <span className="text-xs text-slate-500">Validating…</span>
+            <span className="text-xs text-stone-500">Validating…</span>
           ) : v?.valid ? (
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <Badge tone="green">✓ Valid</Badge>
@@ -66,7 +66,7 @@ export function ConfigEditorDrawer({
               ))}
             </ul>
           ) : (
-            <span className="text-xs text-slate-500">Start typing to validate.</span>
+            <span className="text-xs text-stone-500">Start typing to validate.</span>
           )}
         </div>
         {create.error && <ErrorState error={create.error} />}

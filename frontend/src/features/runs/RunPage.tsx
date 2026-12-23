@@ -46,7 +46,7 @@ export function RunPage() {
         title={
           <span className="flex flex-wrap items-center gap-3">
             <Link to={`/models/${d.manifest_entry.model.slug}`} className="hover:text-brand-700">{d.run.model.display_name}</Link>
-            <span className="text-slate-300">on</span>
+            <span className="text-stone-300">on</span>
             <Link to={`/benchmarks/${d.dataset.slug}`} className="hover:text-brand-700">{d.dataset.name}</Link>
           </span>
         }
@@ -77,10 +77,10 @@ export function RunPage() {
       ) : (
         <>
           <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-6">
-            <div className="col-span-2 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-              <div className="text-xs font-medium text-slate-500">Accuracy</div>
+            <div className="col-span-2 rounded-xl border border-stone-200 bg-white px-4 py-3 shadow-sm">
+              <div className="text-xs font-medium text-stone-500">Accuracy</div>
               <div className="mt-1 text-3xl font-bold tabular-nums tracking-tight">{fmtScore(pct(metrics.accuracy))}</div>
-              <div className="text-xs text-slate-500">
+              <div className="text-xs text-stone-500">
                 95% CI {fmtScore(pct(metrics.ci95?.[0]))}–{fmtScore(pct(metrics.ci95?.[1]))} · {metrics.correct}/{metrics.answered} correct
               </div>
             </div>
@@ -97,14 +97,14 @@ export function RunPage() {
                 {Object.entries(metrics.by_category).map(([c, g]) => (
                   <li key={c}>
                     <div className="mb-1 flex justify-between text-sm">
-                      <span className="font-medium text-slate-700">{c}</span>
-                      <span className="text-xs text-slate-500">n={g.answered}</span>
+                      <span className="font-medium text-stone-700">{c}</span>
+                      <span className="text-xs text-stone-500">n={g.answered}</span>
                     </div>
                     <ScoreBar score={pct(g.accuracy)} ci={g.ci95 ? [g.ci95[0] * 100, g.ci95[1] * 100] : null} width="w-full" />
                   </li>
                 ))}
               </ul>
-              <div className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
+              <div className="border-t border-stone-100 px-5 py-3 text-xs text-stone-500">
                 Latency p50 {fmtMs(metrics.usage?.p50_latency_ms)} · p95 {fmtMs(metrics.usage?.p95_latency_ms)}
               </div>
             </Card>

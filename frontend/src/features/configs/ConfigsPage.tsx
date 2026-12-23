@@ -64,9 +64,9 @@ export function ConfigsPage() {
         title="Inference configs"
         description={
           <>
-            Each config is a versioned YAML document named <code className="rounded bg-slate-100 px-1">&lt;model-id&gt;--&lt;variant&gt;</code>,
+            Each config is a versioned YAML document named <code className="rounded bg-stone-100 px-1">&lt;model-id&gt;--&lt;variant&gt;</code>,
             holding common generation settings plus model-specific options (thinking budget/level, reasoning effort…). Files in{" "}
-            <code className="rounded bg-slate-100 px-1">configs/inference/</code> are synced on startup; you can also add versions here.
+            <code className="rounded bg-stone-100 px-1">configs/inference/</code> are synced on startup; you can also add versions here.
           </>
         }
         actions={<Button onClick={() => newConfig(modelFilter || undefined)}>New config</Button>}
@@ -112,18 +112,18 @@ export function ConfigsPage() {
                   </Button>
                 }
               />
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-stone-100">
                 {items.map((c) => (
-                  <li key={c.id} className="flex cursor-pointer flex-wrap items-start justify-between gap-3 px-5 py-3 hover:bg-slate-50" onClick={() => setOpenKey(c.config_key)}>
+                  <li key={c.id} className="flex cursor-pointer flex-wrap items-start justify-between gap-3 px-5 py-3 hover:bg-stone-50" onClick={() => setOpenKey(c.config_key)}>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium text-slate-900">{c.name}</span>
+                        <span className="font-medium text-stone-900">{c.name}</span>
                         <Badge tone="brand">v{c.version}</Badge>
-                        {c.num_versions > 1 && <span className="text-xs text-slate-400">{c.num_versions} versions</span>}
+                        {c.num_versions > 1 && <span className="text-xs text-stone-400">{c.num_versions} versions</span>}
                         {c.tags.map((t) => <Badge key={t}>{t}</Badge>)}
                       </div>
-                      <div className="mt-0.5 font-mono text-xs text-slate-500">{c.config_key}</div>
-                      {c.description && <div className="mt-0.5 text-xs text-slate-500">{c.description}</div>}
+                      <div className="mt-0.5 font-mono text-xs text-stone-500">{c.config_key}</div>
+                      {c.description && <div className="mt-0.5 text-xs text-stone-500">{c.description}</div>}
                     </div>
                     <div className="max-w-md">
                       <ConfigSummary params={c.params} options={c.provider_options} />

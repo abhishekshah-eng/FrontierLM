@@ -53,16 +53,16 @@ export function ModelsPage() {
                   <th>{board.data?.benchmark.name ?? "Score"}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-stone-100">
                 {list.map((m) => {
                   const row = scoreBySlug[m.slug];
                   return (
                     <tr key={m.id}>
                       <td>
-                        <Link to={`/models/${m.slug}`} className="font-semibold text-slate-900 hover:text-brand-700">
+                        <Link to={`/models/${m.slug}`} className="font-semibold text-stone-900 hover:text-brand-700">
                           {m.display_name}
                         </Link>
-                        <div className="font-mono text-xs text-slate-400">{m.slug}</div>
+                        <div className="font-mono text-xs text-stone-400">{m.slug}</div>
                       </td>
                       <td>{m.provider}</td>
                       <td>{m.model_type === "open_weight" ? <Badge tone="violet">Open weight</Badge> : <Badge tone="sky">Proprietary</Badge>}</td>
@@ -78,7 +78,7 @@ export function ModelsPage() {
                           ))}
                         </div>
                       </td>
-                      <td>{row ? <ScoreBar score={row.score} width="w-20" size="sm" /> : <span className="text-xs text-slate-400">Not evaluated</span>}</td>
+                      <td>{row ? <ScoreBar score={row.score} width="w-20" size="sm" /> : <span className="text-xs text-stone-400">Not evaluated</span>}</td>
                     </tr>
                   );
                 })}

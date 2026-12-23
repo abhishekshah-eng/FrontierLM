@@ -106,7 +106,7 @@ export function NewExperimentPage() {
   if (datasets.isLoading || prompts.isLoading || models.isLoading || configs.isLoading) return <Spinner />;
   if (!datasets.data?.some((d) => d.versions.some((v) => v.status === "ready"))) {
     return (
-      <Card className="p-8 text-center text-sm text-slate-600">
+      <Card className="p-8 text-center text-sm text-stone-600">
         No dataset is ready yet. <Link className="link" to="/datasets">Import MMLU first →</Link>
       </Card>
     );
@@ -152,11 +152,11 @@ export function NewExperimentPage() {
                 ["per_subject", "Stratified sample", "N questions per subject, seeded and reproducible"],
                 ["full", "Full test set", `All ${fmtInt(testSize)} questions`],
               ] as [Scope, string, string][]).map(([value, label, hint]) => (
-                <label key={value} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${scope === value ? "border-brand-400 bg-brand-50/50" : "border-slate-200"}`}>
+                <label key={value} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${scope === value ? "border-brand-400 bg-brand-50/50" : "border-stone-200"}`}>
                   <input type="radio" className="mt-1" checked={scope === value} onChange={() => setScope(value)} />
                   <div className="flex-1">
-                    <div className="text-sm font-medium text-slate-900">{label}</div>
-                    <div className="text-xs text-slate-500">{hint}</div>
+                    <div className="text-sm font-medium text-stone-900">{label}</div>
+                    <div className="text-xs text-stone-500">{hint}</div>
                     {value === "per_subject" && scope === "per_subject" && (
                       <div className="mt-2 flex gap-3">
                         <Field label="Per subject">
@@ -187,7 +187,7 @@ export function NewExperimentPage() {
                 )
               }
             />
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-stone-100">
               {visible.map(({ model, d }) => {
                 const options = configsByModel.get(model.id) ?? [];
                 const selected = targets[d.id] ? configById.get(targets[d.id]) : undefined;
@@ -197,8 +197,8 @@ export function NewExperimentPage() {
                       <label className={`flex min-w-[14rem] flex-1 items-center gap-3 ${options.length ? "cursor-pointer" : "opacity-60"}`}>
                         <input type="checkbox" disabled={!options.length} checked={!!targets[d.id]} onChange={() => toggleTarget(d.id, model.id)} />
                         <div>
-                          <div className="text-sm font-medium text-slate-900">{model.display_name}</div>
-                          <div className="text-xs text-slate-500">
+                          <div className="text-sm font-medium text-stone-900">{model.display_name}</div>
+                          <div className="text-xs text-stone-500">
                             {model.provider} · {d.adapter} · {d.rate_limit_rpm ? `${d.rate_limit_rpm} RPM` : "no rate limit"}
                             {!d.credential_configured && <span className="ml-1 text-amber-700">· {d.credential_ref} not set</span>}
                           </div>
@@ -234,14 +234,14 @@ export function NewExperimentPage() {
           <Card className="sticky top-20">
             <CardHeader title="Summary" />
             <dl className="space-y-2 p-5 text-sm">
-              <div className="flex justify-between"><dt className="text-slate-500">Benchmark</dt><dd className="font-medium">{dataset?.name}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-500">Prompt</dt><dd className="font-medium">{prompt?.slug}@v{promptVersion?.version}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-500">Shots</dt><dd className="font-medium">{numShots}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-500">Questions / run</dt><dd className="font-medium tabular-nums">{fmtInt(samplesPerRun)}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-500">Runs</dt><dd className="font-medium">{selectedTargets}</dd></div>
-              <div className="flex justify-between border-t border-slate-100 pt-2"><dt className="text-slate-500">Total API calls</dt><dd className="font-semibold tabular-nums">{fmtInt(samplesPerRun * selectedTargets)}</dd></div>
+              <div className="flex justify-between"><dt className="text-stone-500">Benchmark</dt><dd className="font-medium">{dataset?.name}</dd></div>
+              <div className="flex justify-between"><dt className="text-stone-500">Prompt</dt><dd className="font-medium">{prompt?.slug}@v{promptVersion?.version}</dd></div>
+              <div className="flex justify-between"><dt className="text-stone-500">Shots</dt><dd className="font-medium">{numShots}</dd></div>
+              <div className="flex justify-between"><dt className="text-stone-500">Questions / run</dt><dd className="font-medium tabular-nums">{fmtInt(samplesPerRun)}</dd></div>
+              <div className="flex justify-between"><dt className="text-stone-500">Runs</dt><dd className="font-medium">{selectedTargets}</dd></div>
+              <div className="flex justify-between border-t border-stone-100 pt-2"><dt className="text-stone-500">Total API calls</dt><dd className="font-semibold tabular-nums">{fmtInt(samplesPerRun * selectedTargets)}</dd></div>
               {deployments.filter(({ d }) => targets[d.id] && d.rate_limit_rpm).map(({ model, d }) => (
-                <div key={d.id} className="flex justify-between text-xs text-slate-500">
+                <div key={d.id} className="flex justify-between text-xs text-stone-500">
                   <dt>~time for {model.display_name}</dt>
                   <dd>{Math.ceil(samplesPerRun / d.rate_limit_rpm!)} min</dd>
                 </div>
@@ -258,7 +258,7 @@ export function NewExperimentPage() {
               <Button className="w-full" disabled={!selectedTargets || !promptVersionId} loading={create.isPending} onClick={submit}>
                 Start benchmark
               </Button>
-              <p className="mt-2 text-center text-xs text-slate-500">{humanize(scope)} · seed {seed}</p>
+              <p className="mt-2 text-center text-xs text-stone-500">{humanize(scope)} · seed {seed}</p>
             </div>
           </Card>
         </div>

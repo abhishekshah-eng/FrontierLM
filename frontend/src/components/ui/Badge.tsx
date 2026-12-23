@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 export type Tone = "neutral" | "brand" | "green" | "amber" | "red" | "violet" | "sky";
 
 const TONES: Record<Tone, string> = {
-  neutral: "bg-slate-100 text-slate-700 ring-slate-200",
+  neutral: "bg-stone-100 text-stone-700 ring-stone-200",
   brand: "bg-brand-50 text-brand-700 ring-brand-200",
   green: "bg-emerald-50 text-emerald-700 ring-emerald-200",
   amber: "bg-amber-50 text-amber-800 ring-amber-200",

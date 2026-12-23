@@ -62,18 +62,18 @@ export function ComparePage() {
         <Card className="lg:col-span-1">
           <CardHeader title="Models" subtitle={board.data?.benchmark.name} />
           <div className="p-3">
-            <input className="mb-2 w-full rounded-md border border-slate-200 px-2 py-1.5 text-sm" placeholder="Filter…" value={filter} onChange={(e) => setFilter(e.target.value)} />
+            <input className="mb-2 w-full rounded-md border border-stone-200 px-2 py-1.5 text-sm" placeholder="Filter…" value={filter} onChange={(e) => setFilter(e.target.value)} />
             <ul className="space-y-1">
               {(board.data?.rows ?? [])
                 .filter((r) => r.model.display_name.toLowerCase().includes(filter.toLowerCase()))
                 .map((r) => (
                   <li key={r.run_id}>
-                    <label className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-slate-50">
+                    <label className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-stone-50">
                       <span className="flex items-center gap-2">
                         <input type="checkbox" checked={selected.includes(r.run_id)} onChange={() => toggle(r.run_id)} />
                         {r.model.display_name}
                       </span>
-                      <span className="tabular-nums text-xs text-slate-500">{fmtScore(r.score)}</span>
+                      <span className="tabular-nums text-xs text-stone-500">{fmtScore(r.score)}</span>
                     </label>
                   </li>
                 ))}
@@ -102,7 +102,7 @@ export function ComparePage() {
                         ))}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-stone-100">
                       <tr>
                         <td className="font-medium">Overall accuracy</td>
                         {details.map((d) => <td key={d!.run.id}><ScoreBar score={pct(d!.evaluation?.metrics.accuracy)} ci={d!.evaluation?.metrics.ci95?.map((x) => x * 100) as [number, number] | undefined} width="w-24" /></td>)}
@@ -113,7 +113,7 @@ export function ComparePage() {
                       </tr>
                       {categories.map((c) => (
                         <tr key={c}>
-                          <td className="pl-8 text-slate-500">{c}</td>
+                          <td className="pl-8 text-stone-500">{c}</td>
                           {details.map((d) => <td key={d!.run.id}><ScoreBar size="sm" score={pct(d!.evaluation?.metrics.by_category[c]?.accuracy)} width="w-24" /></td>)}
                         </tr>
                       ))}
@@ -137,7 +137,7 @@ export function ComparePage() {
                         <th className="text-right">Spread</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-stone-100">
                       {subsets
                         .map((s) => {
                           const vals = details.map((d) => pct(d!.evaluation?.metrics.by_subset[s]?.accuracy));
@@ -149,7 +149,7 @@ export function ComparePage() {
                           <tr key={s}>
                             <td>{humanize(s)}</td>
                             {vals.map((v, i) => <td key={i}><ScoreBar size="sm" score={v} width="w-20" /></td>)}
-                            <td className="text-right tabular-nums text-xs text-slate-500">{fmtScore(spread)}</td>
+                            <td className="text-right tabular-nums text-xs text-stone-500">{fmtScore(spread)}</td>
                           </tr>
                         ))}
                     </tbody>

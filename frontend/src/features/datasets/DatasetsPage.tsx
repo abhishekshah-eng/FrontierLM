@@ -43,7 +43,7 @@ function SamplePreview({ dataset }: { dataset: Dataset }) {
         <ErrorState error={samples.error} />
       ) : (
         <>
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-stone-100">
             {samples.data!.items.map((s) => (
               <li key={s.id} className="px-5 py-4 text-sm">
                 <div className="mb-1 flex flex-wrap items-center gap-2">
@@ -51,10 +51,10 @@ function SamplePreview({ dataset }: { dataset: Dataset }) {
                   <Badge>{humanize(s.subset ?? "")}</Badge>
                   <Badge tone="brand">{s.category}</Badge>
                 </div>
-                <p className="text-slate-900">{s.input.question}</p>
+                <p className="text-stone-900">{s.input.question}</p>
                 <ol className="mt-2 grid gap-1 sm:grid-cols-2">
                   {(s.input.choices ?? []).map((c, i) => (
-                    <li key={i} className={`rounded-md px-2 py-1 ${"ABCD"[i] === s.reference.answer ? "bg-emerald-50 font-medium text-emerald-800" : "bg-slate-50"}`}>
+                    <li key={i} className={`rounded-md px-2 py-1 ${"ABCD"[i] === s.reference.answer ? "bg-emerald-50 font-medium text-emerald-800" : "bg-stone-50"}`}>
                       {"ABCD"[i]}. {c}
                     </li>
                   ))}
@@ -97,9 +97,9 @@ export function DatasetsPage() {
               <h2 className="text-base font-semibold">{l.name}</h2>
               <Badge tone="brand">{humanize(l.category)}</Badge>
             </div>
-            <p className="mt-1 flex-1 text-sm text-slate-600">{l.description}</p>
+            <p className="mt-1 flex-1 text-sm text-stone-600">{l.description}</p>
             <div className="mt-3 flex items-center justify-between">
-              <span className="text-xs text-slate-500">{humanize(l.task_type)} · evaluator {l.default_evaluator}</span>
+              <span className="text-xs text-stone-500">{humanize(l.task_type)} · evaluator {l.default_evaluator}</span>
               <Button size="sm" variant={imported.has(l.slug) ? "secondary" : "primary"} loading={importer.isPending} onClick={() => importer.mutate(l.slug)}>
                 {imported.has(l.slug) ? "Re-import (new snapshot)" : "Import"}
               </Button>
@@ -130,7 +130,7 @@ export function DatasetsPage() {
                   <th>Created</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-stone-100">
                 {datasets.data.flatMap((d) =>
                   d.versions.map((v) => (
                     <tr key={v.id} className={selected === d.slug ? "bg-brand-50/30" : ""} onClick={() => setSelected(d.slug)}>

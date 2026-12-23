@@ -37,11 +37,11 @@ function Picks({ rows }: { rows: LeaderboardRow[] }) {
         <Link
           key={p.label}
           to={`/models/${p.row.model.slug}`}
-          className="group rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm transition hover:border-brand-300"
+          className="group rounded-xl border border-stone-200 bg-white px-4 py-3 shadow-sm transition hover:border-brand-300"
         >
-          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{p.label}</div>
-          <div className="mt-1 font-semibold text-slate-900 group-hover:text-brand-700">{p.row.model.display_name}</div>
-          <div className="text-sm text-slate-500">{p.metric}</div>
+          <div className="text-xs font-semibold uppercase tracking-wide text-stone-500">{p.label}</div>
+          <div className="mt-1 font-semibold text-stone-900 group-hover:text-brand-700">{p.row.model.display_name}</div>
+          <div className="text-sm text-stone-500">{p.metric}</div>
         </Link>
       ))}
     </div>
@@ -77,12 +77,12 @@ export function LeaderboardPage() {
     <div className="space-y-8">
       <section>
         <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-brand-600">AI model leaderboard</div>
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">Frontier model rankings</h1>
-        <p className="mt-3 max-w-3xl text-slate-600">
+        <h1 className="text-3xl font-bold tracking-tight text-stone-900 sm:text-4xl">Frontier model rankings</h1>
+        <p className="mt-3 max-w-3xl text-stone-600">
           Reproducible scores for API and GPU-hosted models. Every number comes from our own runs with a frozen manifest —
           dataset checksum, prompt version, generation parameters and evaluator — and missing scores are never interpolated.
         </p>
-        <p className="mt-2 text-xs text-slate-500">Last updated {fmtDate(lastUpdated)}</p>
+        <p className="mt-2 text-xs text-stone-500">Last updated {fmtDate(lastUpdated)}</p>
       </section>
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-5">
@@ -103,11 +103,11 @@ export function LeaderboardPage() {
             benchmarks.data && benchmarks.data.length > 1 ? (
               <Tabs tabs={benchmarks.data.map((b) => ({ value: b.slug, label: b.name }))} value={benchmark} onChange={setBenchmark} />
             ) : (
-              board.data && <span className="rounded-md bg-slate-100 px-2.5 py-1 text-sm font-medium">{board.data.benchmark.name}</span>
+              board.data && <span className="rounded-md bg-stone-100 px-2.5 py-1 text-sm font-medium">{board.data.benchmark.name}</span>
             )
           }
         />
-        <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-3">
+        <div className="flex flex-wrap items-center gap-3 border-b border-stone-100 px-5 py-3">
           <Tabs<TypeFilter>
             tabs={[
               { value: "all", label: "All" },
@@ -129,15 +129,15 @@ export function LeaderboardPage() {
         ) : board.error ? (
           <ErrorState error={board.error} />
         ) : !benchmarks.data?.length ? (
-          <div className="p-8 text-center text-sm text-slate-500">
+          <div className="p-8 text-center text-sm text-stone-500">
             No benchmarks yet. <Link className="link" to="/datasets">Import MMLU</Link> to get started.
           </div>
         ) : (
           <LeaderboardTable rows={rows} />
         )}
         {reference && (
-          <div className="border-t border-slate-100 bg-slate-50/60 px-5 py-3 text-xs text-slate-500">
-            <span className="font-semibold text-slate-600">Reference conditions: </span>
+          <div className="border-t border-stone-100 bg-stone-50/60 px-5 py-3 text-xs text-stone-500">
+            <span className="font-semibold text-stone-600">Reference conditions: </span>
             <span className="whitespace-pre-line">{conditionsSummary(reference).replace(/\n/g, " · ")}</span>
           </div>
         )}

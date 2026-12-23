@@ -44,7 +44,7 @@ export function ExperimentDetailPage() {
           </>
         }
       >
-        <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-slate-600">
+        <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-stone-600">
           <StatusBadge status={e.status} />
           <span>{m.dataset.name} v{m.dataset.version}</span>
           <span>·</span>
@@ -70,12 +70,12 @@ export function ExperimentDetailPage() {
           actions={<Button variant="ghost" size="sm" onClick={() => setShowManifest((s) => !s)}>{showManifest ? "Hide" : "Show"} JSON</Button>}
         />
         <dl className="grid gap-4 p-5 text-sm sm:grid-cols-3">
-          <div><dt className="text-xs text-slate-500">Dataset checksum</dt><dd className="truncate font-mono text-xs">{m.dataset.checksum}</dd></div>
-          <div><dt className="text-xs text-slate-500">Source revision</dt><dd className="truncate font-mono text-xs">{m.dataset.source_revision}</dd></div>
-          <div><dt className="text-xs text-slate-500">Prompt checksum</dt><dd className="truncate font-mono text-xs">{m.prompt.checksum}</dd></div>
-          <div><dt className="text-xs text-slate-500">Split · samples</dt><dd className="text-xs">{e.protocol.split} · {e.protocol.max_samples_per_subset ? `≤${e.protocol.max_samples_per_subset}/subject, seed ${e.protocol.sample_seed}` : "full set"}</dd></div>
-          <div><dt className="text-xs text-slate-500">Max attempts</dt><dd className="text-xs">{e.protocol.max_attempts}</dd></div>
-          <div><dt className="text-xs text-slate-500">Platform</dt><dd className="text-xs">v{m.platform_version} · manifest schema {m.schema_version}</dd></div>
+          <div><dt className="text-xs text-stone-500">Dataset checksum</dt><dd className="truncate font-mono text-xs">{m.dataset.checksum}</dd></div>
+          <div><dt className="text-xs text-stone-500">Source revision</dt><dd className="truncate font-mono text-xs">{m.dataset.source_revision}</dd></div>
+          <div><dt className="text-xs text-stone-500">Prompt checksum</dt><dd className="truncate font-mono text-xs">{m.prompt.checksum}</dd></div>
+          <div><dt className="text-xs text-stone-500">Split · samples</dt><dd className="text-xs">{e.protocol.split} · {e.protocol.max_samples_per_subset ? `≤${e.protocol.max_samples_per_subset}/subject, seed ${e.protocol.sample_seed}` : "full set"}</dd></div>
+          <div><dt className="text-xs text-stone-500">Max attempts</dt><dd className="text-xs">{e.protocol.max_attempts}</dd></div>
+          <div><dt className="text-xs text-stone-500">Platform</dt><dd className="text-xs">v{m.platform_version} · manifest schema {m.schema_version}</dd></div>
         </dl>
         {showManifest && <pre className="code-block mx-5 mb-5 max-h-[32rem] overflow-auto">{JSON.stringify(m, null, 2)}</pre>}
       </Card>

@@ -28,20 +28,20 @@ export function BenchmarksPage() {
             <Link
               key={b.slug}
               to={`/benchmarks/${b.slug}`}
-              className="group flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-brand-300 hover:shadow"
+              className="group flex flex-col rounded-xl border border-stone-200 bg-white p-5 shadow-sm transition hover:border-brand-300 hover:shadow"
             >
               <div className="flex items-center justify-between">
-                <h2 className="text-lg font-bold text-slate-900 group-hover:text-brand-700">{b.name}</h2>
+                <h2 className="text-lg font-bold text-stone-900 group-hover:text-brand-700">{b.name}</h2>
                 <Badge tone="brand">{humanize(b.category)}</Badge>
               </div>
-              <p className="mt-2 line-clamp-3 flex-1 text-sm text-slate-600">{b.description}</p>
-              <div className="mt-4 border-t border-slate-100 pt-3">
-                <div className="text-xs text-slate-500">
+              <p className="mt-2 line-clamp-3 flex-1 text-sm text-stone-600">{b.description}</p>
+              <div className="mt-4 border-t border-stone-100 pt-3">
+                <div className="text-xs text-stone-500">
                   {b.num_models} model{b.num_models === 1 ? "" : "s"} evaluated · {humanize(b.task_type)}
                 </div>
                 {b.top_model && (
                   <div className="mt-2 flex items-center justify-between gap-2">
-                    <span className="truncate text-sm font-medium text-slate-800">🏆 {b.top_model}</span>
+                    <span className="truncate text-sm font-medium text-stone-800">🏆 {b.top_model}</span>
                     <ScoreBar score={b.top_score} width="w-20" size="sm" />
                   </div>
                 )}

@@ -19,10 +19,10 @@ export function RunProgressCard({ run, progress, entry }: { run: Run; progress?:
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h3 className="text-base font-semibold text-slate-900">{run.model.display_name}</h3>
+            <h3 className="text-base font-semibold text-stone-900">{run.model.display_name}</h3>
             <StatusBadge status={run.status} />
           </div>
-          <div className="mt-0.5 text-xs text-slate-500">
+          <div className="mt-0.5 text-xs text-stone-500">
             {entry?.deployment.name} ·{" "}
             <span className="font-mono">
               {entry?.inference_config.config_key ? `${entry.inference_config.config_key}@v${entry.inference_config.version}` : entry?.inference_config.name}
@@ -45,7 +45,7 @@ export function RunProgressCard({ run, progress, entry }: { run: Run; progress?:
       {run.error && <div className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-800">{run.error}</div>}
 
       <div className="mt-4">
-        <div className="mb-1.5 flex justify-between text-xs text-slate-600">
+        <div className="mb-1.5 flex justify-between text-xs text-stone-600">
           <span>
             {fmtInt(done)} / {fmtInt(total)} jobs
             {progress?.failed ? <span className="ml-1 text-rose-600">({progress.failed} failed)</span> : null}
@@ -56,15 +56,15 @@ export function RunProgressCard({ run, progress, entry }: { run: Run; progress?:
       </div>
 
       <dl className="mt-4 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-        <div><dt className="text-slate-500">Tokens in / out</dt><dd className="font-medium tabular-nums">{fmtCompact(progress?.input_tokens)} / {fmtCompact((progress?.output_tokens ?? 0) + (progress?.reasoning_tokens ?? 0))}</dd></div>
-        <div><dt className="text-slate-500">Cost so far</dt><dd className="font-medium tabular-nums">{fmtUsd(progress?.cost_usd, 4)}</dd></div>
-        <div><dt className="text-slate-500">Avg latency</dt><dd className="font-medium tabular-nums">{fmtMs(progress?.avg_latency_ms)}</dd></div>
-        <div><dt className="text-slate-500">p95 latency</dt><dd className="font-medium tabular-nums">{fmtMs(progress?.p95_latency_ms)}</dd></div>
+        <div><dt className="text-stone-500">Tokens in / out</dt><dd className="font-medium tabular-nums">{fmtCompact(progress?.input_tokens)} / {fmtCompact((progress?.output_tokens ?? 0) + (progress?.reasoning_tokens ?? 0))}</dd></div>
+        <div><dt className="text-stone-500">Cost so far</dt><dd className="font-medium tabular-nums">{fmtUsd(progress?.cost_usd, 4)}</dd></div>
+        <div><dt className="text-stone-500">Avg latency</dt><dd className="font-medium tabular-nums">{fmtMs(progress?.avg_latency_ms)}</dd></div>
+        <div><dt className="text-stone-500">p95 latency</dt><dd className="font-medium tabular-nums">{fmtMs(progress?.p95_latency_ms)}</dd></div>
       </dl>
 
       {(errors.length > 0 || retries.length > 0) && (
-        <div className="mt-4 border-t border-slate-100 pt-3 text-xs">
-          <div className="mb-1.5 font-semibold text-slate-700">Failure analysis</div>
+        <div className="mt-4 border-t border-stone-100 pt-3 text-xs">
+          <div className="mb-1.5 font-semibold text-stone-700">Failure analysis</div>
           <div className="flex flex-wrap gap-1.5">
             {errors.map(([code, n]) => <Badge key={`f-${code}`} tone="red">{code} · {n} failed</Badge>)}
             {retries.map(([code, n]) => <Badge key={`r-${code}`} tone="amber">{code} · {n} attempts</Badge>)}

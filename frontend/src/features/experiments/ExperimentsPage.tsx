@@ -41,11 +41,11 @@ export function ExperimentsPage() {
                   <th>Finished</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-stone-100">
                 {data.map((e) => (
                   <tr key={e.id}>
                     <td>
-                      <Link to={`/experiments/${e.id}`} className="font-semibold text-slate-900 hover:text-brand-700">
+                      <Link to={`/experiments/${e.id}`} className="font-semibold text-stone-900 hover:text-brand-700">
                         {e.name}
                       </Link>
                     </td>

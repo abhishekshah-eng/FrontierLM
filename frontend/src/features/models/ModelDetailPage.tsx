@@ -59,14 +59,14 @@ export function ModelDetailPage() {
                     <th />
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-stone-100">
                   {scores.data.map((s) => (
                     <tr key={s.run_id}>
                       <td>
-                        <Link to={`/benchmarks/${s.benchmark}`} className="font-medium text-slate-900 hover:text-brand-700">
+                        <Link to={`/benchmarks/${s.benchmark}`} className="font-medium text-stone-900 hover:text-brand-700">
                           {s.benchmark_name}
                         </Link>
-                        <div className="text-xs text-slate-500">{s.experiment_name}</div>
+                        <div className="text-xs text-stone-500">{s.experiment_name}</div>
                       </td>
                       <td><ScoreBar score={s.score} ci={s.ci95} /></td>
                       <td className="text-right tabular-nums">{fmtPct(s.coverage, 0)}</td>
@@ -83,17 +83,17 @@ export function ModelDetailPage() {
 
         <Card>
           <CardHeader title="Deployments" subtitle="Where this model is served" />
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-stone-100">
             {m.deployments.map((d) => (
               <li key={d.id} className="px-5 py-3 text-sm">
                 <div className="flex items-center justify-between">
-                  <span className="font-medium text-slate-900">{d.name}</span>
+                  <span className="font-medium text-stone-900">{d.name}</span>
                   <Badge tone={d.pathway === "gpu" ? "violet" : "sky"}>{d.pathway.toUpperCase()}</Badge>
                 </div>
-                <dl className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs text-slate-500">
-                  <dt>Adapter</dt><dd className="font-mono text-slate-700">{d.adapter}</dd>
-                  <dt>Provider ID</dt><dd className="truncate font-mono text-slate-700">{d.provider_model_id}</dd>
-                  <dt>Rate limit</dt><dd className="text-slate-700">{d.rate_limit_rpm ? `${d.rate_limit_rpm} RPM` : "none"}</dd>
+                <dl className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs text-stone-500">
+                  <dt>Adapter</dt><dd className="font-mono text-stone-700">{d.adapter}</dd>
+                  <dt>Provider ID</dt><dd className="truncate font-mono text-stone-700">{d.provider_model_id}</dd>
+                  <dt>Rate limit</dt><dd className="text-stone-700">{d.rate_limit_rpm ? `${d.rate_limit_rpm} RPM` : "none"}</dd>
                   <dt>Credential</dt>
                   <dd className={d.credential_configured ? "text-emerald-700" : "text-amber-700"}>
                     {d.credential_ref ? (d.credential_configured ? `${d.credential_ref} ✓` : `${d.credential_ref} missing`) : "not required"}
@@ -109,13 +109,13 @@ export function ModelDetailPage() {
         <Card>
           <CardHeader title="Capabilities" subtitle="Configs are validated against these" />
           <dl className="grid grid-cols-2 gap-x-3 gap-y-2 p-5 text-sm">
-            <dt className="text-slate-500">Thinking</dt>
+            <dt className="text-stone-500">Thinking</dt>
             <dd className="font-medium">{m.capabilities.thinking ?? "none"}</dd>
-            <dt className="text-slate-500">Controlled by</dt>
+            <dt className="text-stone-500">Controlled by</dt>
             <dd className="font-medium">{m.capabilities.thinking_control ?? "—"}</dd>
-            <dt className="text-slate-500">Budget range</dt>
+            <dt className="text-stone-500">Budget range</dt>
             <dd className="font-medium">{m.capabilities.thinking_budget_range?.join("–") ?? "—"}</dd>
-            <dt className="text-slate-500">Max output</dt>
+            <dt className="text-stone-500">Max output</dt>
             <dd className="font-medium">{m.capabilities.max_output_tokens?.toLocaleString() ?? "—"}</dd>
           </dl>
         </Card>
@@ -128,14 +128,14 @@ export function ModelDetailPage() {
           {!configs.data?.length ? (
             <EmptyState title="No configs for this model" action={<Link className="link" to={`/configs?model=${m.slug}`}>Add one →</Link>} />
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-stone-100">
               {configs.data.map((c) => (
                 <li key={c.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3">
                   <div>
-                    <div className="text-sm font-medium text-slate-900">
+                    <div className="text-sm font-medium text-stone-900">
                       {c.name} <Badge tone="brand">v{c.version}</Badge>
                     </div>
-                    <div className="font-mono text-xs text-slate-500">{c.config_key}</div>
+                    <div className="font-mono text-xs text-stone-500">{c.config_key}</div>
                   </div>
                   <div className="max-w-md"><ConfigSummary params={c.params} options={c.provider_options} /></div>
                 </li>

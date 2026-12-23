@@ -54,7 +54,7 @@ export function BenchmarkDetailPage() {
           title="Leaderboard"
           subtitle="Latest completed evaluation per model. Toggle to see every run."
           actions={
-            <label className="flex items-center gap-2 text-sm text-slate-600">
+            <label className="flex items-center gap-2 text-sm text-stone-600">
               <input type="checkbox" checked={allRuns} onChange={(e) => setAllRuns(e.target.checked)} />
               Show all runs
             </label>

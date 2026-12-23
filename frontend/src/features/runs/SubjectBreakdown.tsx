@@ -38,11 +38,11 @@ export function SubjectBreakdown({
               <th className="text-right">Invalid</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-stone-100">
             {rows.map((r) => (
               <tr key={r.k} className="cursor-pointer" onClick={() => onSelect(r.k)} title="Show these samples">
-                <td className="font-medium text-slate-800">{humanize(r.k)}</td>
-                <td className="text-xs text-slate-500">{subsetCategory[r.k] ?? "—"}</td>
+                <td className="font-medium text-stone-800">{humanize(r.k)}</td>
+                <td className="text-xs text-stone-500">{subsetCategory[r.k] ?? "—"}</td>
                 <td><ScoreBar size="sm" score={r.score} ci={r.ci95 ? [r.ci95[0] * 100, r.ci95[1] * 100] : null} width="w-32" /></td>
                 <td className="text-right tabular-nums">{r.correct}/{r.answered}</td>
                 <td className="text-right tabular-nums text-xs">{r.invalid ? <span className="text-amber-700">{r.invalid}</span> : "0"}</td>
@@ -51,7 +51,7 @@ export function SubjectBreakdown({
           </tbody>
         </table>
       </div>
-      <p className="px-5 py-2 text-xs text-slate-400">Small per-subject samples have wide intervals — compare with care. Mean over subjects: {fmtScore(rows.reduce((s, r) => s + (r.score ?? 0), 0) / (rows.length || 1))}</p>
+      <p className="px-5 py-2 text-xs text-stone-400">Small per-subject samples have wide intervals — compare with care. Mean over subjects: {fmtScore(rows.reduce((s, r) => s + (r.score ?? 0), 0) / (rows.length || 1))}</p>
     </div>
   );
 }

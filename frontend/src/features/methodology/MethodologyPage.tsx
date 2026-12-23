@@ -51,8 +51,8 @@ export function MethodologyPage() {
       <div className="grid gap-4 md:grid-cols-2">
         {SECTIONS.map((s) => (
           <Card key={s.title} className="p-6">
-            <h2 className="text-base font-semibold text-slate-900">{s.title}</h2>
-            <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-slate-600">
+            <h2 className="text-base font-semibold text-stone-900">{s.title}</h2>
+            <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-stone-600">
               {s.body.map((b) => <li key={b}>{b}</li>)}
             </ul>
           </Card>
