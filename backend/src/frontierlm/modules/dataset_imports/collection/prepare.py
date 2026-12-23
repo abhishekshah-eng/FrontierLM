@@ -217,6 +217,8 @@ async def inspect_collection(
 ) -> dict[str, Any]:
     """Returns the import fields to set (inspection, collection, source_revision)."""
 
+    workdir.mkdir(parents=True, exist_ok=True)
+
     def build() -> tuple[FileIndex, Any, dict[str, Path]]:
         idx, stats = FileIndex.build(
             workdir / "index.db", local_zip, max_total_bytes=max_bytes, max_entries=MAX_ENTRIES
