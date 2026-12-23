@@ -6,13 +6,15 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatTile } from "@/components/ui/StatTile";
 import { ErrorState, Spinner } from "@/components/ui/States";
+import { TableToolbar } from "@/components/ui/TableToolbar";
 import { LeaderboardTable } from "@/features/leaderboard/LeaderboardTable";
 import { useDatasets, useLeaderboard } from "@/hooks/queries";
-import { fmtInt, fmtScore, humanize } from "@/lib/format";
+import { fmtInt, fmtScore, humanize, matchesQuery } from "@/lib/format";
 
 export function BenchmarkDetailPage() {
   const { slug = "" } = useParams();
   const [allRuns, setAllRuns] = useState(false);
+  const [q, setQ] = useState("");
   const board = useLeaderboard(slug, allRuns);
   const datasets = useDatasets();
   const dataset = datasets.data?.find((d) => d.slug === slug);
@@ -59,7 +61,10 @@ export function BenchmarkDetailPage() {
             </label>
           }
         />
-        <LeaderboardTable rows={board.data!.rows} />
+        <TableToolbar q={q} onQ={setQ} placeholder="Search models, providers or experiments" />
+        <LeaderboardTable
+          rows={board.data!.rows.filter((r) => matchesQuery(q, r.model.display_name, r.model.provider, r.model.slug, r.experiment_name))}
+        />
       </Card>
     </>
   );

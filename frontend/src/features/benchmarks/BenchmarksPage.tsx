@@ -1,14 +1,18 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Badge } from "@/components/ui/Badge";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { ScoreBar } from "@/components/ui/ScoreBar";
+import { SearchInput } from "@/components/ui/SearchInput";
 import { EmptyState, ErrorState, Spinner } from "@/components/ui/States";
 import { useBenchmarks } from "@/hooks/queries";
-import { humanize } from "@/lib/format";
+import { humanize, matchesQuery } from "@/lib/format";
 
 export function BenchmarksPage() {
   const { data, isLoading, error } = useBenchmarks();
+  const [q, setQ] = useState("");
+  const shown = (data ?? []).filter((b) => matchesQuery(q, b.name, b.slug, b.category, b.task_type, b.top_model));
   return (
     <>
       <PageHeader
@@ -22,12 +26,15 @@ export function BenchmarksPage() {
       ) : !data?.length ? (
         <EmptyState title="No benchmarks yet" description="Import a dataset to create a benchmark." action={<Link className="link" to="/datasets">Go to datasets →</Link>} />
       ) : (
+        <>
+        <SearchInput className="mb-5" value={q} onChange={setQ} placeholder="Search benchmarks, categories or task types" />
+        {!shown.length && <p className="py-10 text-center text-sm text-stone-500">No benchmarks match.</p>}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {data.map((b) => (
+          {shown.map((b) => (
             <Link
               key={b.slug}
               to={`/benchmarks/${b.slug}`}
-              className="group flex flex-col rounded-xl border border-stone-200 bg-white p-5 shadow-sm transition hover:border-brand-300 hover:shadow"
+              className="group flex flex-col rounded-lg border border-line bg-white p-5 transition hover:border-stone-400"
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold text-stone-900 group-hover:text-brand-700">{b.name}</h2>
@@ -48,6 +55,7 @@ export function BenchmarksPage() {
             </Link>
           ))}
         </div>
+        </>
       )}
     </>
   );
