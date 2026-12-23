@@ -59,6 +59,8 @@ class RawRecord:
     file: str
     row: int  # 1-based row within its file (or source split)
     split_hint: str | None = None
+    extra: dict[str, Any] | None = None  # merged into metadata (e.g. original asset references)
+    subset_hint: str | None = None  # e.g. the folder a collection file sits in
 
 
 @dataclass(slots=True)
@@ -213,7 +215,7 @@ def normalize(raw: RawRecord, spec: MappingSpec) -> tuple[NormalizedRecord | Non
     norm = NormalizedRecord(
         external_id=str(ext).strip()[:200] if ext not in (None, "") else None,
         split=split.lower()[:50],
-        subset=_label(scalars.get("subset")),
+        subset=_label(scalars.get("subset")) or raw.subset_hint,
         category=_label(scalars.get("category")),
         input=out["input"],
         reference=out["reference"],

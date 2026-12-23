@@ -16,6 +16,7 @@ import shutil
 import time
 import uuid
 from collections import Counter
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any, cast
 
@@ -176,13 +177,16 @@ class ImportPipeline:
         log.info("import.finished", import_id=str(self.import_id), status=status.value, code=code)
 
     # ---- the work ----------------------------------------------------------------------------
+    def _seed(self, imp: DatasetImport, sampling: SamplingSpec) -> int:
+        seed = imp.sampling.get("seed_used") if imp.sampling else None
+        return int(seed) if seed is not None else resolve_seed(sampling)
+
     async def _execute(self, imp: DatasetImport, workdir: Path) -> None:
         spec = MappingSpec.model_validate(imp.mapping)
         sampling = SamplingSpec.model_validate(imp.sampling or {})
         policy = ValidationPolicy.model_validate(imp.validation or {})
         target = DatasetTarget.model_validate(imp.target or {})
-        seed = imp.sampling.get("seed_used") if imp.sampling else None
-        seed = int(seed) if seed is not None else resolve_seed(sampling)
+        seed = self._seed(imp, sampling)
         await self._beat(force=True, stage="fetching", rows_read=0, rows_valid=0, rows_invalid=0)
 
         # 1. Source
@@ -203,6 +207,60 @@ class ImportPipeline:
             materialized.assets if materialized else {}, self.settings.import_max_asset_bytes
         )
 
+        async def finalize(s: Any, report: dict[str, Any], version_id: uuid.UUID) -> None:
+            imp_row = await s.get(DatasetImport, self.import_id)
+            assert imp_row is not None
+            imp_row.dataset_version_id = version_id
+            self._complete(imp_row, report, seed)
+
+        await self._build_version(
+            spec=spec,
+            sampling=sampling,
+            policy=policy,
+            seed=seed,
+            batches=batches,
+            resolver=resolver,
+            workdir=workdir,
+            create_version=lambda: self._create_version(imp, spec, target),
+            source_info={
+                "source_type": imp.source_type.value,
+                "source": imp.source,
+                "source_revision": materialized.revision if materialized else imp.source_revision,
+                "files": materialized.files_meta if materialized else [],
+            },
+            on_finalize=finalize,
+        )
+
+    def _complete(self, imp_row: DatasetImport, report: dict[str, Any], seed: int) -> None:
+        imp_row.status = ImportStatus.COMPLETED
+        imp_row.report = report
+        imp_row.finished_at = utcnow()
+        imp_row.lease_owner = None
+        imp_row.error = imp_row.error_code = None
+        imp_row.sampling = {**(imp_row.sampling or {}), "seed_used": seed}
+        imp_row.progress = {**self.progress, "stage": "completed", "rows_written": report.get("rows_written")}
+        log.info("import.completed", import_id=str(self.import_id))
+
+    async def _build_version(
+        self,
+        *,
+        spec: MappingSpec,
+        sampling: SamplingSpec,
+        policy: ValidationPolicy,
+        seed: int,
+        batches: Any,
+        resolver: Any,
+        workdir: Path,
+        create_version: Callable[[], Awaitable[tuple[Dataset, DatasetVersion]]],
+        source_info: dict[str, Any],
+        on_finalize: Callable[[Any, dict[str, Any], uuid.UUID], Awaitable[None]],
+        after_write: Callable[[Dataset, DatasetVersion, str], Awaitable[None]] | None = None,
+    ) -> dict[str, Any]:
+        """Pass 1 (normalize/validate/spool) → sampling → version → pass 2 (write) → finalize.
+
+        ``on_finalize`` runs inside the transaction that makes the version READY, so the caller's
+        own bookkeeping (import row, collection checkpoint) commits atomically with it.
+        """
         # 2. Pass 1 — normalize, validate, spool
         spool_path = workdir / "spool.jsonl"
         issues = IssueCollector()
@@ -220,6 +278,8 @@ class ImportPipeline:
                         issues.add([Issue(IssueCode.UNREADABLE_RECORD, reason)], raw.file, raw.row)
                         continue
                     rec, problems = normalize(raw, spec)
+                    if rec is not None and raw.extra:
+                        rec.metadata = {**rec.metadata, **raw.extra}
                     if rec is not None:
                         split_rows[rec.split] += 1
                         if rec.external_id is None:
@@ -294,7 +354,7 @@ class ImportPipeline:
         del candidates
 
         # 4. Dataset + version
-        dataset, version = await self._create_version(imp, spec, target)
+        dataset, version = await create_version()
         await self._beat(force=True, stage="writing", rows_selected=selected_count, rows_written=0)
 
         # 5. Pass 2 — write selected records
@@ -372,6 +432,8 @@ class ImportPipeline:
                         "metadata": r["metadata"],
                         "task_type": spec.task_type.value,
                         "assets": assets,
+                        "source_file": r.get("file") or None,
+                        "source_line": r.get("row") or None,
                     }
                 )
                 shard_buf.append(
@@ -402,6 +464,8 @@ class ImportPipeline:
                     await flush_shard()
         await flush_db()
         await flush_shard()
+        if after_write is not None:
+            await after_write(dataset, version, prefix)
 
         # 6. Finalize
         await self._beat(force=True, stage="finalizing", rows_written=written)
@@ -418,15 +482,11 @@ class ImportPipeline:
             "assets_bytes_written": writer.bytes_written,
             "duration_s": round(time.monotonic() - self._t0, 1),
         }
-        source_revision = materialized.revision if materialized else imp.source_revision
         provenance: dict[str, Any] = {
             "import_id": str(self.import_id),
             "normalizer_version": NORMALIZER_VERSION,
-            "source_type": imp.source_type.value,
-            "source": imp.source,
-            "source_revision": source_revision,
-            "files": materialized.files_meta if materialized else [],
-            "mapping": imp.mapping,
+            **source_info,
+            "mapping": spec.model_dump(),
             "sampling": {**sampling.model_dump(), "seed_used": seed},
             "validation_policy": policy.model_dump(),
             "checksum": checksum,
@@ -453,11 +513,10 @@ class ImportPipeline:
                     DatasetVersion.dataset_id == dataset.id, DatasetVersion.checksum == checksum
                 )
             )
-            imp_row = await s.get(DatasetImport, self.import_id)
-            assert imp_row is not None
+            final_id = version.id
             if existing is not None:
                 await s.execute(delete(DatasetVersion).where(DatasetVersion.id == version.id))
-                imp_row.dataset_version_id = existing.id
+                final_id = existing.id
                 report["identical_to_version"] = existing.version
             else:
                 dv = await s.get(DatasetVersion, version.id)
@@ -468,26 +527,21 @@ class ImportPipeline:
                 dv.num_samples = written
                 dv.splits = dict(splits)
                 dv.subsets = subsets
-                dv.source_revision = (source_revision or "")[:100] or None
+                dv.source_revision = (source_info.get("source_revision") or "")[:100] or None
                 dv.import_options = provenance
                 ds = await s.get(Dataset, dataset.id)
                 if ds is not None:
                     ds.modality = modality
                     ds.task_type = spec.task_type.value
-            imp_row.status = ImportStatus.COMPLETED
-            imp_row.report = report
-            imp_row.finished_at = utcnow()
-            imp_row.lease_owner = None
-            imp_row.error = imp_row.error_code = None
-            imp_row.sampling = {**(imp_row.sampling or {}), "seed_used": seed}
-            imp_row.progress = {**self.progress, "stage": "completed", "rows_written": written}
+            await on_finalize(s, report, final_id)
         log.info(
-            "import.completed",
+            "import.version_built",
             import_id=str(self.import_id),
             dataset=dataset.slug,
             version=version.version,
             samples=written,
         )
+        return {"dataset_id": dataset.id, "version_id": final_id, "report": report, "written": written}
 
     def _check_assets(self, rec: NormalizedRecord, resolver: AssetResolver) -> list[Issue]:
         problems = []
