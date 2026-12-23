@@ -55,8 +55,15 @@ class DatasetVersion(UUIDPrimaryKey, CreatedAt, Base):
     num_samples: Mapped[int] = mapped_column(Integer, default=0)
     splits: Mapped[dict[str, Any]] = mapped_column(default=dict)  # {"test": 14042, ...}
     subsets: Mapped[dict[str, Any]] = mapped_column(default=dict)  # {"anatomy": {"category":..}}
-    import_options: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    import_options: Mapped[dict[str, Any]] = mapped_column(default=dict)  # full provenance
     error: Mapped[str | None] = mapped_column(Text)
+    task_type: Mapped[str | None] = mapped_column(String(50))
+    import_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("dataset_imports.id", ondelete="SET NULL", use_alter=True)
+    )
+    parent_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("dataset_versions.id", ondelete="SET NULL")
+    )
 
     dataset: Mapped[Dataset] = relationship(back_populates="versions")
 
@@ -81,3 +88,6 @@ class DatasetSample(UUIDPrimaryKey, Base):
     input: Mapped[dict[str, Any]] = mapped_column()
     reference: Mapped[dict[str, Any]] = mapped_column()
     metadata_: Mapped[dict[str, Any]] = mapped_column("metadata", default=dict)
+    task_type: Mapped[str | None] = mapped_column(String(50))
+    # [{asset_id, sha256, kind, mime, role, size}] — files live in object storage (dataset_assets)
+    assets: Mapped[list[Any]] = mapped_column(default=list, server_default="[]")
