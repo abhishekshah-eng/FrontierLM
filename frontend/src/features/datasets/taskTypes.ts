@@ -5,6 +5,7 @@ export const TASK_LABEL: Record<string, string> = {
   classification: "Classification",
   generation: "Generation",
   multimodal_qa: "Multimodal QA",
+  chat: "Chat",
 };
 
 export const MODALITY_LABEL: Record<string, string> = {
