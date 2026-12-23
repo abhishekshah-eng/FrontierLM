@@ -1,0 +1,146 @@
+/** React Query hooks — the only place components touch the API layer. */
+
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import {
+  datasetsApi,
+  evaluationApi,
+  experimentsApi,
+  leaderboardApi,
+  promptsApi,
+  registryApi,
+  runsApi,
+} from "@/lib/api/endpoints";
+import type { ExperimentCreate, ExperimentStatus, RunStatus, ScoreOutcome, UUID } from "@/lib/api/types";
+
+export const queryKeys = {
+  overview: ["overview"] as const,
+  benchmarks: ["benchmarks"] as const,
+  leaderboard: (slug: string, all: boolean) => ["leaderboard", slug, all] as const,
+  modelScores: (slug: string) => ["model-scores", slug] as const,
+  datasets: ["datasets"] as const,
+  dataset: (slug: string) => ["datasets", slug] as const,
+  loaders: ["loaders"] as const,
+  samples: (slug: string, v: number, q: object) => ["samples", slug, v, q] as const,
+  prompts: ["prompts"] as const,
+  models: ["models"] as const,
+  model: (slug: string) => ["models", slug] as const,
+  configs: ["inference-configs"] as const,
+  evaluators: ["evaluators"] as const,
+  experiments: ["experiments"] as const,
+  experiment: (id: UUID) => ["experiments", id] as const,
+  progress: (id: UUID) => ["experiments", id, "progress"] as const,
+  run: (id: UUID) => ["runs", id] as const,
+  runSamples: (id: UUID, q: object) => ["runs", id, "samples", q] as const,
+  runSample: (id: UUID, jobId: UUID) => ["runs", id, "samples", jobId] as const,
+};
+
+const ACTIVE_EXPERIMENT: ExperimentStatus[] = ["running"];
+const ACTIVE_RUN: RunStatus[] = ["pending", "running", "evaluating"];
+
+export const useOverview = () => useQuery({ queryKey: queryKeys.overview, queryFn: leaderboardApi.overview });
+export const useBenchmarks = () => useQuery({ queryKey: queryKeys.benchmarks, queryFn: leaderboardApi.benchmarks });
+export const useLeaderboard = (slug: string | undefined, allRuns = false) =>
+  useQuery({
+    queryKey: queryKeys.leaderboard(slug ?? "", allRuns),
+    queryFn: () => leaderboardApi.leaderboard(slug!, allRuns),
+    enabled: !!slug,
+  });
+export const useModelScores = (slug: string) =>
+  useQuery({ queryKey: queryKeys.modelScores(slug), queryFn: () => leaderboardApi.modelScores(slug) });
+
+export const useDatasets = () =>
+  useQuery({
+    queryKey: queryKeys.datasets,
+    queryFn: datasetsApi.list,
+    refetchInterval: (q) => (q.state.data?.some((d) => d.versions.some((v) => v.status === "importing")) ? 2000 : false),
+  });
+export const useLoaders = () => useQuery({ queryKey: queryKeys.loaders, queryFn: datasetsApi.loaders });
+export const useDatasetSamples = (
+  slug: string,
+  version: number | undefined,
+  q: { split?: string; subset?: string; limit?: number; offset?: number },
+) =>
+  useQuery({
+    queryKey: queryKeys.samples(slug, version ?? 0, q),
+    queryFn: () => datasetsApi.samples(slug, version!, q),
+    enabled: version !== undefined,
+    placeholderData: keepPreviousData,
+  });
+export function useImportDataset() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (loader: string) => datasetsApi.import(loader),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.datasets }),
+  });
+}
+
+export const usePrompts = () => useQuery({ queryKey: queryKeys.prompts, queryFn: promptsApi.list });
+export const useModels = () => useQuery({ queryKey: queryKeys.models, queryFn: registryApi.models });
+export const useModel = (slug: string) =>
+  useQuery({ queryKey: queryKeys.model(slug), queryFn: () => registryApi.model(slug) });
+export const useInferenceConfigs = () =>
+  useQuery({ queryKey: queryKeys.configs, queryFn: registryApi.inferenceConfigs });
+export const useEvaluators = () => useQuery({ queryKey: queryKeys.evaluators, queryFn: evaluationApi.evaluators });
+
+export const useExperiments = () =>
+  useQuery({
+    queryKey: queryKeys.experiments,
+    queryFn: experimentsApi.list,
+    refetchInterval: (q) => (q.state.data?.some((e) => ACTIVE_EXPERIMENT.includes(e.status)) ? 3000 : false),
+  });
+export const useExperiment = (id: UUID) =>
+  useQuery({
+    queryKey: queryKeys.experiment(id),
+    queryFn: () => experimentsApi.get(id),
+    refetchInterval: (q) => (q.state.data?.runs.some((r) => ACTIVE_RUN.includes(r.status)) ? 2000 : false),
+  });
+export const useExperimentProgress = (id: UUID, live: boolean) =>
+  useQuery({
+    queryKey: queryKeys.progress(id),
+    queryFn: () => experimentsApi.progress(id),
+    refetchInterval: live ? 2000 : false,
+  });
+export function useCreateExperiment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ExperimentCreate) => experimentsApi.create(body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.experiments }),
+  });
+}
+export function useExperimentAction(id: UUID) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (action: "start" | "pause" | "resume" | "cancel") => experimentsApi.action(id, action),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.experiments }),
+  });
+}
+
+export const useRun = (id: UUID) =>
+  useQuery({
+    queryKey: queryKeys.run(id),
+    queryFn: () => runsApi.get(id),
+    refetchInterval: (q) => (q.state.data && ACTIVE_RUN.includes(q.state.data.run.status) ? 3000 : false),
+  });
+export const useRunSamples = (
+  id: UUID,
+  q: { subset?: string; outcome?: ScoreOutcome | ""; search?: string; limit?: number; offset?: number },
+) =>
+  useQuery({
+    queryKey: queryKeys.runSamples(id, q),
+    queryFn: () => runsApi.samples(id, q),
+    placeholderData: keepPreviousData,
+  });
+export const useRunSample = (id: UUID, jobId: UUID | null) =>
+  useQuery({
+    queryKey: queryKeys.runSample(id, jobId ?? ""),
+    queryFn: () => runsApi.sample(id, jobId!),
+    enabled: !!jobId,
+  });
+export function useRescore(runId: UUID) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (evaluator?: string) => runsApi.rescore(runId, evaluator),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["runs", runId] }),
+  });
+}
