@@ -230,3 +230,21 @@ def extract_to(fh: BinaryIO, entry: ZipEntry, target: Path) -> None:
     with target.open("wb") as out:
         for part in iter_member(fh, entry):
             out.write(part)
+
+
+def decompress_bytes(data: bytes, entry: ZipEntry, max_bytes: int) -> bytes:
+    """Decompress one member's raw bytes (fetched by range read), with size and CRC checks."""
+    if entry.encrypted or entry.method not in SUPPORTED_METHODS:
+        raise ZipFormatError(f"{entry.name}: can't be read")
+    if entry.size > max_bytes:
+        raise ZipFormatError(f"{entry.name} is too large to preview")
+    if entry.method == STORED:
+        out = data
+    elif entry.method == DEFLATED:
+        d = zlib.decompressobj(-15)
+        out = d.decompress(data, max_bytes + 1) + d.flush()
+    else:
+        out = bz2.BZ2Decompressor().decompress(data, max_bytes + 1)
+    if len(out) != entry.size or zlib.crc32(out) != entry.crc:
+        raise ZipFormatError(f"{entry.name}: corrupt data")
+    return out
