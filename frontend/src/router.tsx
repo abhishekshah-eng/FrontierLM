@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter, Navigate } from "react-router-dom";
 
 import { AppLayout } from "@/components/layout/AppLayout";
 import { EmptyState } from "@/components/ui/States";
@@ -6,10 +6,13 @@ import { BenchmarkDetailPage } from "@/features/benchmarks/BenchmarkDetailPage";
 import { BenchmarksPage } from "@/features/benchmarks/BenchmarksPage";
 import { ComparePage } from "@/features/compare/ComparePage";
 import { ConfigsPage } from "@/features/configs/ConfigsPage";
+import { DatasetDetailPage } from "@/features/datasets/DatasetDetailPage";
 import { DatasetsPage } from "@/features/datasets/DatasetsPage";
 import { ExperimentDetailPage } from "@/features/experiments/ExperimentDetailPage";
 import { ExperimentsPage } from "@/features/experiments/ExperimentsPage";
 import { NewExperimentPage } from "@/features/experiments/NewExperimentPage";
+import { ImportPage } from "@/features/imports/ImportPage";
+import { NewImportPage } from "@/features/imports/NewImportPage";
 import { LeaderboardPage } from "@/features/leaderboard/LeaderboardPage";
 import { MethodologyPage } from "@/features/methodology/MethodologyPage";
 import { ModelDetailPage } from "@/features/models/ModelDetailPage";
@@ -32,6 +35,10 @@ export const router = createBrowserRouter([
       { path: "/experiments/:id", element: <ExperimentDetailPage /> },
       { path: "/runs/:id", element: <RunPage /> },
       { path: "/datasets", element: <DatasetsPage /> },
+      { path: "/datasets/import", element: <NewImportPage /> },
+      { path: "/datasets/:slug", element: <DatasetDetailPage /> },
+      { path: "/imports", element: <Navigate to="/datasets?tab=imports" replace /> },
+      { path: "/imports/:id", element: <ImportPage /> },
       { path: "/methodology", element: <MethodologyPage /> },
       { path: "*", element: <EmptyState title="Page not found" description="This page does not exist." /> },
     ],

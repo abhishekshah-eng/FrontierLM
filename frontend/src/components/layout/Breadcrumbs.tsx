@@ -11,7 +11,8 @@ export function Breadcrumbs() {
   if (!parts.length) crumbs.push({ label: "Leaderboard" });
   parts.forEach((p, i) => {
     const to = "/" + parts.slice(0, i + 1).join("/");
-    const label = i === 0 ? (SECTION_LABELS[p] ?? p) : p === "new" ? "New" : /^[0-9a-f-]{36}$/.test(p) ? p.slice(0, 8) : p;
+    const label =
+      i === 0 ? (SECTION_LABELS[p] ?? p) : p === "new" ? "New" : p === "import" && parts[0] === "datasets" ? "Import" : /^[0-9a-f-]{36}$/.test(p) ? p.slice(0, 8) : p;
     crumbs.push({ label, to: i < parts.length - 1 && !(parts[0] === "runs" && i === 0) ? to : undefined });
   });
   return (

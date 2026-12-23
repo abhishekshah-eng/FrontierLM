@@ -23,4 +23,5 @@ export const SECTION_LABELS: Record<string, string> = {
   datasets: "Datasets",
   methodology: "Methodology",
   runs: "Runs",
+  imports: "Imports",
 };
