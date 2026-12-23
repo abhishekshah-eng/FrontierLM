@@ -110,6 +110,16 @@ export interface Deployment {
   settings: Record<string, unknown>;
 }
 
+export interface ModelCapabilities {
+  thinking?: "none" | "optional" | "required";
+  thinking_control?: "budget" | "level" | null;
+  thinking_budget_range?: [number, number] | null;
+  thinking_levels?: string[] | null;
+  max_output_tokens?: number | null;
+  supports_temperature?: boolean;
+  supports_seed?: boolean;
+}
+
 export interface Model {
   id: UUID;
   slug: string;
@@ -122,9 +132,11 @@ export interface Model {
   output_price_per_mtok: string | null;
   release_date: string | null;
   description: string;
+  capabilities: ModelCapabilities;
   deployments: Deployment[];
 }
 
+/** Common generation settings of a YAML inference config (`generation:` block). */
 export interface GenerationParams {
   temperature?: number | null;
   top_p?: number | null;
@@ -132,15 +144,42 @@ export interface GenerationParams {
   max_output_tokens: number;
   stop_sequences?: string[];
   seed?: number | null;
-  thinking_budget?: number | null;
+  thinking_budget?: number | null; // legacy configs only
 }
 
+export type ProviderOptions = Record<string, Record<string, unknown>>;
+
+/** One version of a YAML inference config, id `<model-id>--<variant>`. */
 export interface InferenceConfig {
   id: UUID;
+  config_key: string;
+  version: number;
   name: string;
-  params: GenerationParams;
-  checksum: string;
   description: string;
+  tags: string[];
+  model: { id: UUID; slug: string; display_name: string; provider: string } | null;
+  params: GenerationParams;
+  provider_options: ProviderOptions;
+  yaml_source: string;
+  source: string;
+  checksum: string;
+  created_at: string;
+  num_versions: number;
+}
+
+export interface InferenceConfigDetail {
+  latest: InferenceConfig;
+  versions: InferenceConfig[];
+}
+
+export interface ConfigValidation {
+  valid: boolean;
+  errors: string[];
+  config_key: string | null;
+  model: string | null;
+  normalized: Record<string, unknown> | null;
+  current_version: number | null;
+  changed: boolean | null;
 }
 
 // ---- experiments ------------------------------------------------------------------------------
@@ -197,7 +236,16 @@ export interface Run {
 export interface ManifestRunEntry {
   model: { slug: string; display_name: string; provider: string; model_type: string };
   deployment: { name: string; adapter: string; provider_model_id: string; pathway: string; rate_limit_rpm: number | null };
-  inference_config: { name: string; params: GenerationParams; checksum: string };
+  inference_config: {
+    name: string;
+    config_key?: string;
+    version?: number;
+    params: GenerationParams;
+    provider_options?: ProviderOptions;
+    checksum: string;
+    source?: string;
+    yaml?: string;
+  };
 }
 
 export interface Manifest {

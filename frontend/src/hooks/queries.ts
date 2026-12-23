@@ -3,6 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
+  configsApi,
   datasetsApi,
   evaluationApi,
   experimentsApi,
@@ -25,7 +26,8 @@ export const queryKeys = {
   prompts: ["prompts"] as const,
   models: ["models"] as const,
   model: (slug: string) => ["models", slug] as const,
-  configs: ["inference-configs"] as const,
+  configs: (q: object = {}) => ["inference-configs", q] as const,
+  config: (key: string) => ["inference-configs", "detail", key] as const,
   evaluators: ["evaluators"] as const,
   experiments: ["experiments"] as const,
   experiment: (id: UUID) => ["experiments", id] as const,
@@ -79,8 +81,18 @@ export const usePrompts = () => useQuery({ queryKey: queryKeys.prompts, queryFn:
 export const useModels = () => useQuery({ queryKey: queryKeys.models, queryFn: registryApi.models });
 export const useModel = (slug: string) =>
   useQuery({ queryKey: queryKeys.model(slug), queryFn: () => registryApi.model(slug) });
-export const useInferenceConfigs = () =>
-  useQuery({ queryKey: queryKeys.configs, queryFn: registryApi.inferenceConfigs });
+export const useInferenceConfigs = (q: { model?: string; provider?: string } = {}) =>
+  useQuery({ queryKey: queryKeys.configs(q), queryFn: () => configsApi.list(q) });
+export const useInferenceConfig = (key: string | null) =>
+  useQuery({ queryKey: queryKeys.config(key ?? ""), queryFn: () => configsApi.get(key!), enabled: !!key });
+export const useValidateConfig = () => useMutation({ mutationFn: (yaml: string) => configsApi.validate(yaml) });
+export function useCreateConfig() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (yaml: string) => configsApi.create(yaml),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["inference-configs"] }),
+  });
+}
 export const useEvaluators = () => useQuery({ queryKey: queryKeys.evaluators, queryFn: evaluationApi.evaluators });
 
 export const useExperiments = () =>

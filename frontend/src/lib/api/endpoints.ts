@@ -13,7 +13,9 @@ import type {
   ExperimentCreate,
   ExperimentProgress,
   ExperimentSummary,
+  ConfigValidation,
   InferenceConfig,
+  InferenceConfigDetail,
   Leaderboard,
   Model,
   ModelScore,
@@ -52,7 +54,15 @@ export const promptsApi = {
 export const registryApi = {
   models: () => apiFetch<Model[]>("/models"),
   model: (slug: string) => apiFetch<Model>(`/models/${slug}`),
-  inferenceConfigs: () => apiFetch<InferenceConfig[]>("/inference-configs"),
+};
+
+export const configsApi = {
+  list: (q: { model?: string; provider?: string } = {}) =>
+    apiFetch<InferenceConfig[]>("/inference-configs", { query: q }),
+  get: (key: string) => apiFetch<InferenceConfigDetail>(`/inference-configs/${key}`),
+  validate: (yaml: string) =>
+    apiFetch<ConfigValidation>("/inference-configs/validate", { method: "POST", body: { yaml } }),
+  create: (yaml: string) => apiFetch<InferenceConfig>("/inference-configs", { method: "POST", body: { yaml } }),
 };
 
 export const experimentsApi = {
