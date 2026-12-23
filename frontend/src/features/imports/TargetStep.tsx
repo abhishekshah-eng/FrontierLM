@@ -106,47 +106,7 @@ export function TargetStep({
           )}
         </div>
 
-        <div className="rounded-lg border border-line bg-white p-5">
-          <h2 className="mb-4 text-base font-semibold tracking-tight">Validation</h2>
-          <div className="grid gap-5 sm:grid-cols-3">
-            <Field label="Invalid rows">
-              <select className={`${inputClass} w-full`} value={validation.on_invalid} onChange={(e) => onValidation({ ...validation, on_invalid: e.target.value as ValidationPolicy["on_invalid"] })}>
-                <option value="skip">Skip and report</option>
-                <option value="fail">Fail the import</option>
-              </select>
-            </Field>
-            <Field label="Fail above" hint="Share of invalid rows that aborts the import.">
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  className={`${inputClass} w-24 tabular-nums`}
-                  value={validation.max_invalid_percent}
-                  disabled={validation.on_invalid === "fail"}
-                  onChange={(e) => onValidation({ ...validation, max_invalid_percent: Number(e.target.value) })}
-                />
-                <span className="text-sm text-stone-500">%</span>
-              </div>
-            </Field>
-            <Field label="Duplicate content">
-              <select className={`${inputClass} w-full`} value={validation.dedupe} onChange={(e) => onValidation({ ...validation, dedupe: e.target.value as ValidationPolicy["dedupe"] })}>
-                <option value="skip_duplicates">Skip duplicates</option>
-                <option value="keep">Keep duplicates</option>
-                <option value="fail">Fail the import</option>
-              </select>
-            </Field>
-          </div>
-          <p className="mt-3 text-xs text-stone-500">Duplicate IDs are always rejected, because every sample needs a unique ID.</p>
-          {previewInvalidPercent !== null && previewInvalidPercent > 0 && (validation.on_invalid === "fail" || previewInvalidPercent > validation.max_invalid_percent) && (
-            <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              {previewInvalidPercent.toFixed(0)}% of preview rows are invalid —{" "}
-              {validation.on_invalid === "fail"
-                ? "with “Fail the import” the import will stop at the first invalid row."
-                : `above the ${validation.max_invalid_percent}% limit, so the import will likely fail. Fix the mapping or raise the limit.`}
-            </p>
-          )}
-        </div>
+        <ValidationCard validation={validation} onValidation={onValidation} previewInvalidPercent={previewInvalidPercent} />
       </div>
 
       <div className="rounded-lg border border-line bg-white">
@@ -171,6 +131,64 @@ export function TargetStep({
           <Row label="Destination">{target.existing_slug ? `${target.existing_slug} (new version)` : target.name || "—"}</Row>
         </dl>
       </div>
+    </div>
+  );
+}
+
+/** Invalid-row and duplicate policy, shared by the single-file and collection wizards. */
+export function ValidationCard({
+  validation,
+  onValidation,
+  previewInvalidPercent,
+  invalidLabel = "of preview rows are invalid",
+}: {
+  validation: ValidationPolicy;
+  onValidation: (v: ValidationPolicy) => void;
+  previewInvalidPercent: number | null;
+  /** What the percentage measures, e.g. rows with unresolved asset references. */
+  invalidLabel?: string;
+}) {
+  return (
+    <div className="rounded-lg border border-line bg-white p-5">
+      <h2 className="mb-4 text-base font-semibold tracking-tight">Validation</h2>
+      <div className="grid gap-5 sm:grid-cols-3">
+        <Field label="Invalid rows">
+          <select className={`${inputClass} w-full`} value={validation.on_invalid} onChange={(e) => onValidation({ ...validation, on_invalid: e.target.value as ValidationPolicy["on_invalid"] })}>
+            <option value="skip">Skip and report</option>
+            <option value="fail">Fail the import</option>
+          </select>
+        </Field>
+        <Field label="Fail above" hint="Share of invalid rows that aborts the import.">
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              min={0}
+              max={100}
+              className={`${inputClass} w-24 tabular-nums`}
+              value={validation.max_invalid_percent}
+              disabled={validation.on_invalid === "fail"}
+              onChange={(e) => onValidation({ ...validation, max_invalid_percent: Number(e.target.value) })}
+            />
+            <span className="text-sm text-stone-500">%</span>
+          </div>
+        </Field>
+        <Field label="Duplicate content">
+          <select className={`${inputClass} w-full`} value={validation.dedupe} onChange={(e) => onValidation({ ...validation, dedupe: e.target.value as ValidationPolicy["dedupe"] })}>
+            <option value="skip_duplicates">Skip duplicates</option>
+            <option value="keep">Keep duplicates</option>
+            <option value="fail">Fail the import</option>
+          </select>
+        </Field>
+      </div>
+      <p className="mt-3 text-xs text-stone-500">Duplicate IDs are always rejected, because every sample needs a unique ID.</p>
+      {previewInvalidPercent !== null && previewInvalidPercent > 0 && (validation.on_invalid === "fail" || previewInvalidPercent > validation.max_invalid_percent) && (
+        <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          {previewInvalidPercent.toFixed(0)}% {invalidLabel} —{" "}
+          {validation.on_invalid === "fail"
+            ? "with “Fail the import” the import will stop at the first invalid row."
+            : `above the ${validation.max_invalid_percent}% limit, so the import will likely fail. Fix the mapping or references, or raise the limit.`}
+        </p>
+      )}
     </div>
   );
 }
