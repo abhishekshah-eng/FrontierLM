@@ -118,3 +118,30 @@ frontierlm configs sync              # into Postgres: new/changed → new versio
 `docker compose up` syncs the folder automatically. Configs can also be created from the **Configs** page
 (YAML editor with live validation) or `POST /api/v1/inference-configs`. See `configs/inference/README.md`
 for the format and every provider option.
+
+## Dataset imports
+
+**Datasets → Import dataset** brings in any dataset. Sources: uploaded files (CSV, TSV, JSON, JSONL, Parquet, XLSX, or a ZIP with data files plus media), Hugging Face (searchable, pinned to a commit SHA), a public URL, or a sample of an existing dataset version.
+
+1. **Inspect.** The source is profiled: nested fields, types, null rates and examples. A mapping is suggested, covering task type, ID, question, choices (including `A`–`D` columns), answer, split from file or sheet names, and media fields.
+2. **Map.** Each canonical field (`external_id`, `split`, `subset`, `category`, `input.*`, `reference.*`, `metadata.*`) gets a source: a field path, several fields combined, a template, or a constant. Whitelisted transforms (`strip`, `index_to_letter`, `regex_extract`, `map_values`, …) can be applied, and defaults can be set. Unmapped fields are kept in `metadata` or dropped.
+3. **Preview.** The recipe runs on sample rows, showing the exact canonical records and validation issues.
+4. **Sample (optional).** Choose a count or a percentage, random or deterministic sampling, and optional stratification by split, subset or category.
+   - **Deterministic:** each row is ranked by `sha256(seed:external_id)` (default seed `42`). The same file with the same settings always yields the same rows.
+   - **Random:** draws a fresh seed and records it, so the sample stays reproducible.
+5. **Create.** A worker on the `ingest` queue streams the source in two passes (validate → spool, then write the selected rows) and stores:
+   - samples in Postgres;
+   - Parquet shards, `manifest.json` (source, revision, file hashes, recipe, sampling and seed, validation policy), `selected_ids` and the report in object storage;
+   - media content-addressed under `assets/`.
+
+   Each import creates an immutable, checksummed dataset version; identical content reuses the existing version. Imports report live progress. They can be cancelled, are retried on transient errors, and are recovered if a worker dies.
+
+Every task type has a generic prompt (`generic-*`) and a default evaluator:
+
+| Task type | Default evaluator |
+|---|---|
+| `multiple_choice` | `mcq_letter` |
+| `math` | `numeric_match` |
+| Other task types | `exact_match` (final-answer extraction plus normalization) |
+
+So any imported dataset can be benchmarked immediately. API reference: `/api/v1/imports` (see `/docs`).
