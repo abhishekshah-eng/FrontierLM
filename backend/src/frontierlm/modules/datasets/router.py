@@ -50,13 +50,14 @@ async def list_samples(
     version: int,
     split: str | None = None,
     subset: str | None = None,
+    q: str | None = Query(None, max_length=200, description="Search ID, input or reference text"),
     limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
     session: AsyncSession = Depends(get_session),
 ):
     dv = await DatasetService(session).get_version(slug, version)
     rows, total = await DatasetRepository(session).list_samples(
-        dv.id, split=split, subset=subset, limit=limit, offset=offset
+        dv.id, split=split, subset=subset, q=q, limit=limit, offset=offset
     )
     return Page[DatasetSampleOut](
         items=[DatasetSampleOut.model_validate(r) for r in rows], total=total, limit=limit, offset=offset

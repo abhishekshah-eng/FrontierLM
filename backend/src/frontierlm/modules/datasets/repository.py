@@ -4,7 +4,7 @@ import uuid
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import delete, func, insert, select
+from sqlalchemy import Text, cast, delete, func, insert, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -68,7 +68,11 @@ class DatasetRepository:
         return int(current or 0) + 1
 
     async def insert_samples(
-        self, version_id: uuid.UUID, records: list[dict[str, Any]], chunk: int = 2000
+        self,
+        version_id: uuid.UUID,
+        records: list[dict[str, Any]],
+        chunk: int = 2000,
+        task_type: str | None = None,
     ) -> None:
         for start in range(0, len(records), chunk):
             rows = [
@@ -83,6 +87,7 @@ class DatasetRepository:
                     "input": r["input"],
                     "reference": r["reference"],
                     "metadata": r["metadata"],
+                    "task_type": task_type,
                 }
                 for r in records[start : start + chunk]
             ]
@@ -99,10 +104,20 @@ class DatasetRepository:
         *,
         split: str | None = None,
         subset: str | None = None,
+        q: str | None = None,
         limit: int = 50,
         offset: int = 0,
     ) -> tuple[Sequence[DatasetSample], int]:
         conds = [DatasetSample.dataset_version_id == version_id]
+        if q:
+            like = f"%{q}%"
+            conds.append(
+                or_(
+                    DatasetSample.external_id.ilike(like),
+                    cast(DatasetSample.input, Text).ilike(like),
+                    cast(DatasetSample.reference, Text).ilike(like),
+                )
+            )
         if split:
             conds.append(DatasetSample.split == split)
         if subset:

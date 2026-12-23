@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 from frontierlm.core.schemas import ORMModel
 from frontierlm.modules.datasets.models import DatasetVersionStatus
@@ -22,6 +22,10 @@ class DatasetVersionOut(ORMModel):
     subsets: dict[str, Any]
     error: str | None
     created_at: datetime
+    task_type: str | None = None
+    import_id: uuid.UUID | None = None
+    parent_version_id: uuid.UUID | None = None
+    import_options: dict[str, Any] = {}  # provenance: source, revision, mapping, sampling, seed…
 
 
 class DatasetOut(ORMModel):
@@ -56,6 +60,13 @@ class DatasetSampleOut(ORMModel):
     input: dict[str, Any]
     reference: dict[str, Any]
     metadata: dict[str, Any] = Field(validation_alias="metadata_")
+    task_type: str | None = None
+    assets: list[Any] = []
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def sample_id(self) -> uuid.UUID:
+        return self.id
 
 
 class LoaderOut(BaseModel):

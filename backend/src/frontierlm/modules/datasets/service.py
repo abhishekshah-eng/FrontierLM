@@ -154,7 +154,10 @@ class DatasetService:
             )
 
             await self.repo.delete_samples(dv.id)  # idempotent on retry
-            await self.repo.insert_samples(dv.id, [s.to_record() for s in loaded.samples])
+            await self.repo.insert_samples(
+                dv.id, [s.to_record() for s in loaded.samples], task_type=ds.task_type
+            )
+            dv.task_type = ds.task_type
 
             splits: dict[str, int] = {}
             for s in loaded.samples:
