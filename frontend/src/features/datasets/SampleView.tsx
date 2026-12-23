@@ -1,7 +1,7 @@
 import clsx from "clsx";
-import { FileAudio, FileText, FileVideo } from "lucide-react";
 
 import { Badge } from "@/components/ui/Badge";
+import { FileIcon } from "@/components/ui/FileIcon";
 import { assetUrl } from "@/lib/api/endpoints";
 import type { SampleAsset } from "@/lib/api/types";
 
@@ -12,20 +12,21 @@ function str(v: unknown): string {
   return typeof v === "string" ? v : JSON.stringify(v);
 }
 
+/** An asset as a link with its type icon. Files are opened in a new tab, never rendered inline. */
 export function AssetThumb({ asset }: { asset: SampleAsset }) {
   const src = asset.asset_id ? assetUrl(asset.asset_id) : asset.url;
+  const label = asset.name ?? asset.kind;
   if (!src) return <Badge>{asset.kind}</Badge>;
-  if (asset.kind === "image")
-    return (
-      <a href={src} target="_blank" rel="noreferrer" className="block">
-        <img src={src} alt={asset.name ?? "image"} loading="lazy" className="h-24 w-24 rounded-md border border-line bg-stone-50 object-contain" />
-      </a>
-    );
-  if (asset.kind === "audio") return <audio src={src} controls preload="none" className="h-9 w-64" />;
-  const Icon = asset.kind === "video" ? FileVideo : asset.kind === "audio" ? FileAudio : FileText;
   return (
-    <a href={src} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-700 hover:underline">
-      <Icon className="h-4 w-4" /> {asset.name ?? asset.kind}
+    <a
+      href={src}
+      target="_blank"
+      rel="noreferrer"
+      title={label}
+      className="inline-flex max-w-[16rem] items-center gap-1.5 rounded border border-line bg-[#faf9f6] px-2 py-1 font-mono text-xs text-stone-700 hover:border-stone-300 hover:text-brand-700"
+    >
+      <FileIcon name={asset.name} kind={asset.kind} />
+      <span className="truncate">{label}</span>
     </a>
   );
 }
