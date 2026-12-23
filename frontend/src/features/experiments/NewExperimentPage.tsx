@@ -1,0 +1,222 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+
+import { Button } from "@/components/ui/Button";
+import { Card, CardHeader } from "@/components/ui/Card";
+import { Field, inputClass } from "@/components/ui/Field";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { ErrorState, Spinner } from "@/components/ui/States";
+import {
+  useCreateExperiment,
+  useDatasets,
+  useEvaluators,
+  useInferenceConfigs,
+  useModels,
+  usePrompts,
+} from "@/hooks/queries";
+import { fmtInt, humanize } from "@/lib/format";
+
+type Scope = "smoke" | "per_subject" | "full";
+
+export function NewExperimentPage() {
+  const navigate = useNavigate();
+  const datasets = useDatasets();
+  const prompts = usePrompts();
+  const models = useModels();
+  const configs = useInferenceConfigs();
+  const evaluators = useEvaluators();
+  const create = useCreateExperiment();
+
+  const [name, setName] = useState("");
+  const [datasetSlug, setDatasetSlug] = useState("");
+  const [promptVersionId, setPromptVersionId] = useState("");
+  const [scope, setScope] = useState<Scope>("per_subject");
+  const [perSubject, setPerSubject] = useState(10);
+  const [seed, setSeed] = useState(0);
+  const [evaluator, setEvaluator] = useState("mcq_letter");
+  const [targets, setTargets] = useState<Record<string, string>>({}); // deployment_id → config_id
+
+  const dataset = datasets.data?.find((d) => d.slug === datasetSlug);
+  const version = dataset?.versions.find((v) => v.status === "ready");
+  const prompt = prompts.data?.find((p) => p.versions.some((v) => v.id === promptVersionId));
+  const promptVersion = prompt?.versions.find((v) => v.id === promptVersionId);
+  const numShots = promptVersion?.default_num_shots ?? 0;
+
+  useEffect(() => {
+    if (!datasetSlug && datasets.data?.length) setDatasetSlug(datasets.data[0].slug);
+  }, [datasets.data, datasetSlug]);
+  useEffect(() => {
+    if (!promptVersionId && prompts.data?.length) setPromptVersionId(prompts.data[0].versions[0]?.id ?? "");
+  }, [prompts.data, promptVersionId]);
+
+  const numSubjects = version ? Object.keys(version.subsets).length : 0;
+  const testSize = version?.splits?.test ?? 0;
+  const samplesPerRun = scope === "full" ? testSize : scope === "smoke" ? Math.min(numSubjects * 2, testSize) : Math.min(numSubjects * perSubject, testSize);
+
+  const deployments = useMemo(
+    () => (models.data ?? []).flatMap((m) => m.deployments.filter((d) => d.is_active).map((d) => ({ model: m, d }))),
+    [models.data],
+  );
+  const defaultConfig = configs.data?.find((c) => c.params.thinking_budget === 0)?.id ?? configs.data?.[0]?.id ?? "";
+
+  const toggleTarget = (depId: string) =>
+    setTargets((t) => {
+      const next = { ...t };
+      if (next[depId]) delete next[depId];
+      else next[depId] = defaultConfig;
+      return next;
+    });
+
+  const submit = () => {
+    create.mutate(
+      {
+        name: name || `${dataset?.name ?? datasetSlug} · ${new Date().toLocaleString()}`,
+        dataset_slug: datasetSlug,
+        prompt_version_id: promptVersionId,
+        protocol: {
+          split: "test",
+          num_shots: numShots,
+          fewshot_split: numShots ? "dev" : null,
+          max_samples_per_subset: scope === "full" ? null : scope === "smoke" ? 2 : perSubject,
+          sample_seed: seed,
+          evaluator,
+        },
+        targets: Object.entries(targets).map(([deployment_id, inference_config_id]) => ({ deployment_id, inference_config_id })),
+        start: true,
+      },
+      { onSuccess: (exp) => navigate(`/experiments/${exp.id}`) },
+    );
+  };
+
+  if (datasets.isLoading || prompts.isLoading || models.isLoading || configs.isLoading) return <Spinner />;
+  if (!datasets.data?.some((d) => d.versions.some((v) => v.status === "ready"))) {
+    return (
+      <Card className="p-8 text-center text-sm text-slate-600">
+        No dataset is ready yet. <Link className="link" to="/datasets">Import MMLU first →</Link>
+      </Card>
+    );
+  }
+
+  const selectedTargets = Object.keys(targets).length;
+  const missingCreds = deployments.filter(({ d }) => targets[d.id] && !d.credential_configured);
+
+  return (
+    <>
+      <PageHeader eyebrow={<Link to="/experiments">Experiments</Link>} title="Run a benchmark" description="Everything you choose here is frozen into the experiment manifest, so the result is reproducible." />
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="space-y-6 lg:col-span-2">
+          <Card>
+            <CardHeader title="1 · Benchmark & prompt" />
+            <div className="grid gap-4 p-5 sm:grid-cols-2">
+              <Field label="Experiment name">
+                <input className={`${inputClass} w-full`} placeholder="e.g. MMLU baseline — Gemini 2.5" value={name} onChange={(e) => setName(e.target.value)} />
+              </Field>
+              <Field label="Dataset" hint={version && `v${version.version} · ${fmtInt(testSize)} test questions · ${numSubjects} subjects`}>
+                <select className={`${inputClass} w-full`} value={datasetSlug} onChange={(e) => setDatasetSlug(e.target.value)}>
+                  {datasets.data!.map((d) => <option key={d.slug} value={d.slug}>{d.name}</option>)}
+                </select>
+              </Field>
+              <Field label="Prompt" hint={promptVersion && `${numShots}-shot${numShots ? " (exemplars from the dev split)" : ""}`}>
+                <select className={`${inputClass} w-full`} value={promptVersionId} onChange={(e) => setPromptVersionId(e.target.value)}>
+                  {prompts.data!.flatMap((p) => p.versions.map((v) => <option key={v.id} value={v.id}>{p.name} · v{v.version}</option>))}
+                </select>
+              </Field>
+              <Field label="Evaluator">
+                <select className={`${inputClass} w-full`} value={evaluator} onChange={(e) => setEvaluator(e.target.value)}>
+                  {evaluators.data?.map((ev) => <option key={ev.name} value={ev.name}>{ev.name} v{ev.version}</option>)}
+                </select>
+              </Field>
+            </div>
+          </Card>
+
+          <Card>
+            <CardHeader title="2 · Sample scope" subtitle="Free-tier API keys have low rate limits — start small, then run the full set." />
+            <div className="space-y-3 p-5">
+              {([
+                ["smoke", "Smoke test", `2 per subject (~${numSubjects * 2} questions)`],
+                ["per_subject", "Stratified sample", "N questions per subject, seeded and reproducible"],
+                ["full", "Full test set", `All ${fmtInt(testSize)} questions`],
+              ] as [Scope, string, string][]).map(([value, label, hint]) => (
+                <label key={value} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${scope === value ? "border-brand-400 bg-brand-50/50" : "border-slate-200"}`}>
+                  <input type="radio" className="mt-1" checked={scope === value} onChange={() => setScope(value)} />
+                  <div className="flex-1">
+                    <div className="text-sm font-medium text-slate-900">{label}</div>
+                    <div className="text-xs text-slate-500">{hint}</div>
+                    {value === "per_subject" && scope === "per_subject" && (
+                      <div className="mt-2 flex gap-3">
+                        <Field label="Per subject">
+                          <input type="number" min={1} max={500} className={`${inputClass} w-28`} value={perSubject} onChange={(e) => setPerSubject(Math.max(1, Number(e.target.value)))} />
+                        </Field>
+                        <Field label="Seed">
+                          <input type="number" className={`${inputClass} w-28`} value={seed} onChange={(e) => setSeed(Number(e.target.value))} />
+                        </Field>
+                      </div>
+                    )}
+                  </div>
+                </label>
+              ))}
+            </div>
+          </Card>
+
+          <Card>
+            <CardHeader title="3 · Models" subtitle="Each selected deployment becomes one run." />
+            <div className="divide-y divide-slate-100">
+              {deployments.map(({ model, d }) => (
+                <div key={d.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
+                  <label className="flex min-w-[14rem] flex-1 cursor-pointer items-center gap-3">
+                    <input type="checkbox" checked={!!targets[d.id]} onChange={() => toggleTarget(d.id)} />
+                    <div>
+                      <div className="text-sm font-medium text-slate-900">{model.display_name}</div>
+                      <div className="text-xs text-slate-500">
+                        {d.adapter} · {d.rate_limit_rpm ? `${d.rate_limit_rpm} RPM` : "no rate limit"}
+                        {!d.credential_configured && <span className="ml-1 text-amber-700">· {d.credential_ref} not set</span>}
+                      </div>
+                    </div>
+                  </label>
+                  {targets[d.id] !== undefined && (
+                    <select className={`${inputClass} w-72`} value={targets[d.id]} onChange={(e) => setTargets((t) => ({ ...t, [d.id]: e.target.value }))}>
+                      {configs.data!.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                  )}
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
+
+        <div>
+          <Card className="sticky top-20">
+            <CardHeader title="Summary" />
+            <dl className="space-y-2 p-5 text-sm">
+              <div className="flex justify-between"><dt className="text-slate-500">Benchmark</dt><dd className="font-medium">{dataset?.name}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">Prompt</dt><dd className="font-medium">{prompt?.slug}@v{promptVersion?.version}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">Shots</dt><dd className="font-medium">{numShots}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">Questions / run</dt><dd className="font-medium tabular-nums">{fmtInt(samplesPerRun)}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">Runs</dt><dd className="font-medium">{selectedTargets}</dd></div>
+              <div className="flex justify-between border-t border-slate-100 pt-2"><dt className="text-slate-500">Total API calls</dt><dd className="font-semibold tabular-nums">{fmtInt(samplesPerRun * selectedTargets)}</dd></div>
+              {deployments.filter(({ d }) => targets[d.id] && d.rate_limit_rpm).map(({ model, d }) => (
+                <div key={d.id} className="flex justify-between text-xs text-slate-500">
+                  <dt>~time for {model.display_name}</dt>
+                  <dd>{Math.ceil(samplesPerRun / d.rate_limit_rpm!)} min</dd>
+                </div>
+              ))}
+            </dl>
+            {missingCreds.length > 0 && (
+              <div className="mx-5 mb-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-800">
+                {missingCreds.map(({ d }) => d.credential_ref).filter((v, i, a) => a.indexOf(v) === i).join(", ")} not set — those runs will
+                auto-pause until you add the key to <code>.env</code> and restart the workers, then press Resume.
+              </div>
+            )}
+            {create.error && <ErrorState error={create.error} />}
+            <div className="p-5 pt-0">
+              <Button className="w-full" disabled={!selectedTargets || !promptVersionId} loading={create.isPending} onClick={submit}>
+                Start benchmark
+              </Button>
+              <p className="mt-2 text-center text-xs text-slate-500">{humanize(scope)} · seed {seed}</p>
+            </div>
+          </Card>
+        </div>
+      </div>
+    </>
+  );
+}
