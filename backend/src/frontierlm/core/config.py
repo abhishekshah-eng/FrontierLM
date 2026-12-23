@@ -1,0 +1,62 @@
+"""Application settings, loaded from environment variables (and a local .env file)."""
+
+from __future__ import annotations
+
+import os
+from functools import lru_cache
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=(".env", "../.env"), env_file_encoding="utf-8", extra="ignore")
+
+    app_env: str = "local"
+    log_level: str = "INFO"
+    log_json: bool = True
+
+    database_url: str = "postgresql+asyncpg://frontierlm:frontierlm@localhost:5432/frontierlm"
+    database_pool_size: int = 10
+    redis_url: str = "redis://localhost:6379/0"
+
+    s3_endpoint_url: str | None = "http://localhost:9000"
+    s3_access_key: str = "minioadmin"
+    s3_secret_key: SecretStr = SecretStr("minioadmin")
+    s3_region: str = "us-east-1"
+    s3_bucket: str = "frontierlm"
+
+    cors_origins: list[str] = Field(
+        default_factory=lambda: ["http://localhost:5173", "http://localhost:3000"]
+    )
+
+    # Workers
+    worker_concurrency: int = 8
+    job_lease_seconds: int = 300
+    job_max_attempts: int = 6
+    stream_reclaim_idle_ms: int = 10 * 60 * 1000
+    reconcile_interval_seconds: int = 60
+
+    # Providers
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
+    provider_timeout_seconds: float = 120.0
+
+    huggingface_endpoint: str = "https://huggingface.co"
+
+    def resolve_secret(self, ref: str | None) -> str | None:
+        """Resolve a credential reference (an env var name) to its value.
+
+        Deployments store only the *name* of the secret, never the secret itself.
+        """
+        if not ref:
+            return None
+        value = os.environ.get(ref)
+        if value is None:
+            # Fall back to keys defined in .env that pydantic loaded but did not map.
+            value = (self.model_extra or {}).get(ref.lower())
+        return value or None
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
