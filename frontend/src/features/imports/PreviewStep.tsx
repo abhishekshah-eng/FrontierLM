@@ -12,7 +12,17 @@ import { SampleBody } from "../datasets/SampleView";
 
 type Show = "all" | "valid" | "invalid";
 
-export function PreviewStep({ preview, loading, error }: { preview: PreviewResult | undefined; loading: boolean; error: unknown }) {
+export function PreviewStep({
+  preview,
+  loading,
+  error,
+  rawRows,
+}: {
+  preview: PreviewResult | undefined;
+  loading: boolean;
+  error: unknown;
+  rawRows: { row: Record<string, unknown> }[];
+}) {
   const [q, setQ] = useState("");
   const [show, setShow] = useState<Show>("all");
   const [open, setOpen] = useState<number | null>(null);
@@ -124,7 +134,10 @@ export function PreviewStep({ preview, loading, error }: { preview: PreviewResul
                           <SampleBody input={s.sample.input} reference={s.sample.reference} compact={open !== s.row} />
                         </>
                       ) : (
-                        <span className="text-stone-400">Could not build a sample</span>
+                        <div>
+                          <div className="mb-1 text-xs text-stone-500">Source row (could not be normalized)</div>
+                          <code className="line-clamp-3 break-all font-mono text-xs text-stone-700">{JSON.stringify(rawRows[s.row - 1]?.row ?? {})}</code>
+                        </div>
                       )}
                     </td>
                     <td className="whitespace-normal align-top">
@@ -143,12 +156,18 @@ export function PreviewStep({ preview, loading, error }: { preview: PreviewResul
                       )}
                     </td>
                   </tr>
-                  {open === s.row && s.sample && (
+                  {open === s.row && (
                     <tr>
                       <td />
                       <td colSpan={3} className="whitespace-normal bg-stone-50/60">
                         <pre className="code-block max-h-72 overflow-auto">
-                          {JSON.stringify({ input: s.sample.input, reference: s.sample.reference, metadata: s.sample.metadata }, null, 2)}
+                          {JSON.stringify(
+                            s.sample
+                              ? { source: rawRows[s.row - 1]?.row, input: s.sample.input, reference: s.sample.reference, metadata: s.sample.metadata }
+                              : { source: rawRows[s.row - 1]?.row },
+                            null,
+                            2,
+                          )}
                         </pre>
                       </td>
                     </tr>

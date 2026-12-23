@@ -148,7 +148,9 @@ function Wizard({ imp }: { imp: DatasetImport }) {
       {step === "mapping" && (
         <MappingStep mapping={mapping} onChange={setMapping} inspection={imp.inspection} notes={imp.suggestion.notes ?? []} options={options.data} onResetSuggestion={resetSuggestion} />
       )}
-      {step === "preview" && <PreviewStep preview={preview.data} loading={preview.isFetching} error={preview.error} />}
+      {step === "preview" && (
+        <PreviewStep preview={preview.data} loading={preview.isFetching} error={preview.error} rawRows={imp.inspection.preview_rows ?? []} />
+      )}
       {step === "sampling" && (
         <SamplingStep
           sampling={sampling}
@@ -171,12 +173,13 @@ function Wizard({ imp }: { imp: DatasetImport }) {
           sampling={sampling}
           totalRows={imp.inspection.total_rows}
           previewPassRate={passRate}
+          previewInvalidPercent={preview.data?.rows ? (preview.data.invalid / preview.data.rows) * 100 : null}
         />
       )}
 
       {!!error && <ErrorDetails error={error} />}
 
-      <div className="sticky bottom-0 -mx-1 flex items-center justify-between gap-3 border-t border-line bg-canvas/95 px-1 py-4 backdrop-blur">
+      <div className="sticky bottom-4 z-10 flex items-center justify-between gap-3 rounded-lg border border-line bg-white/95 px-4 py-3 shadow-[0_4px_16px_rgba(28,25,23,0.06)] backdrop-blur">
         <Button variant="secondary" onClick={() => setStep(STEPS[stepIndex - 1].value)} disabled={stepIndex === 0}>
           <ArrowLeft className="h-4 w-4" /> Back
         </Button>

@@ -96,9 +96,9 @@ function SchemaPanel({ inspection }: { inspection: Partial<Inspection> }) {
 
 function SourceEditor({ source, paths, onChange }: { source: FieldSource; paths: string[]; onChange: (s: FieldSource) => void }) {
   return (
-    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+    <div className="flex min-w-0 flex-1 items-center gap-2">
       <select
-        className={clsx(inputClass, "h-9 w-28")}
+        className={clsx(inputClass, "h-9 w-28 shrink-0")}
         value={source.kind}
         onChange={(e) => {
           const kind = e.target.value as FieldSource["kind"];
@@ -121,14 +121,14 @@ function SourceEditor({ source, paths, onChange }: { source: FieldSource; paths:
       {source.kind === "path" && (
         <input
           list="schema-paths"
-          className={clsx(inputClass, "h-9 min-w-[10rem] flex-1 font-mono text-xs")}
+          className={clsx(inputClass, "h-9 min-w-0 flex-1 font-mono text-xs")}
           value={source.path ?? ""}
           onChange={(e) => onChange({ ...source, path: e.target.value })}
           placeholder="field.path"
         />
       )}
       {source.kind === "combine" && (
-        <div className="flex min-w-[10rem] flex-1 flex-wrap items-center gap-1">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
           {(source.paths ?? []).map((p, i) => (
             <span key={i} className="inline-flex items-center gap-1 rounded border border-line bg-stone-50 px-1.5 py-0.5 font-mono text-xs">
               {p}
@@ -149,7 +149,7 @@ function SourceEditor({ source, paths, onChange }: { source: FieldSource; paths:
       )}
       {source.kind === "template" && (
         <input
-          className={clsx(inputClass, "h-9 min-w-[12rem] flex-1 font-mono text-xs")}
+          className={clsx(inputClass, "h-9 min-w-0 flex-1 font-mono text-xs")}
           value={source.template ?? ""}
           onChange={(e) => onChange({ ...source, template: e.target.value })}
           placeholder="{title}: {body}"
@@ -157,7 +157,7 @@ function SourceEditor({ source, paths, onChange }: { source: FieldSource; paths:
       )}
       {source.kind === "constant" && (
         <input
-          className={clsx(inputClass, "h-9 min-w-[10rem] flex-1 text-xs")}
+          className={clsx(inputClass, "h-9 min-w-0 flex-1 text-xs")}
           value={String(source.value ?? "")}
           onChange={(e) => onChange({ ...source, value: e.target.value })}
           placeholder="value"
@@ -201,7 +201,7 @@ function TransformsEditor({ steps, options, onChange }: { steps: TransformStep[]
         </span>
       ))}
       <select
-        className="h-7 rounded border border-dashed border-stone-300 bg-white px-1.5 text-xs text-stone-600 hover:border-stone-400"
+        className="h-7 w-28 rounded border border-dashed border-stone-300 bg-white px-1.5 text-xs text-stone-600 hover:border-stone-400"
         value=""
         onChange={(e) => e.target.value && onChange([...steps, { op: e.target.value, args: {} }])}
         title="Add a transform"
@@ -319,52 +319,41 @@ export function MappingStep({
               <option key={p} value={p} />
             ))}
           </datalist>
-          <div className="overflow-x-auto">
-            <table className="table-base">
-              <thead>
-                <tr>
-                  <th className="w-44">Canonical field</th>
-                  <th>Source</th>
-                  <th>Transforms</th>
-                  <th className="w-28">Default</th>
-                  <th className="w-8" />
-                </tr>
-              </thead>
-              <tbody>
-                {mapping.fields.map((f, i) => (
-                  <tr key={i}>
-                    <td className="align-top">
-                      <span className={clsx("font-mono text-xs", required.includes(f.target) ? "font-semibold text-stone-900" : "text-stone-700")}>{f.target}</span>
-                      {required.includes(f.target) && <span className="ml-1 text-rose-600">*</span>}
-                    </td>
-                    <td className="align-top">
-                      <SourceEditor source={f.source} paths={paths} onChange={(source) => setField(i, { ...f, source })} />
-                    </td>
-                    <td className="whitespace-normal align-top">
-                      <TransformsEditor steps={f.transforms ?? []} options={options.transforms} onChange={(transforms) => setField(i, { ...f, transforms })} />
-                    </td>
-                    <td className="align-top">
-                      <input
-                        className={clsx(inputClass, "h-9 w-24 text-xs")}
-                        value={f.default === null || f.default === undefined ? "" : String(f.default)}
-                        onChange={(e) => setField(i, { ...f, default: e.target.value === "" ? null : e.target.value })}
-                        placeholder="—"
-                      />
-                    </td>
-                    <td className="align-top">
-                      <button
-                        className="mt-2 text-stone-400 hover:text-rose-600"
-                        onClick={() => onChange({ ...mapping, fields: mapping.fields.filter((_, j) => j !== i) })}
-                        aria-label="Remove field"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="grid grid-cols-[10rem_minmax(0,1fr)_2rem] gap-x-4 border-b border-line bg-[#f1efe9] px-5 py-2.5 text-xs font-medium text-stone-600">
+            <span>Canonical field</span>
+            <span>Source · transforms · default</span>
+            <span />
           </div>
+          <ul className="divide-y divide-line">
+            {mapping.fields.map((f, i) => (
+              <li key={i} className="grid grid-cols-[10rem_minmax(0,1fr)_2rem] items-start gap-x-4 px-5 py-3">
+                <div className="pt-2">
+                  <span className={clsx("break-all font-mono text-xs", required.includes(f.target) ? "font-semibold text-stone-900" : "text-stone-700")}>{f.target}</span>
+                  {required.includes(f.target) && <span className="ml-1 text-rose-600">*</span>}
+                </div>
+                <div className="min-w-0 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <SourceEditor source={f.source} paths={paths} onChange={(source) => setField(i, { ...f, source })} />
+                    <input
+                      className={clsx(inputClass, "h-9 w-28 text-xs")}
+                      title="Default when the value is missing"
+                      value={f.default === null || f.default === undefined ? "" : String(f.default)}
+                      onChange={(e) => setField(i, { ...f, default: e.target.value === "" ? null : e.target.value })}
+                      placeholder="default"
+                    />
+                  </div>
+                  <TransformsEditor steps={f.transforms ?? []} options={options.transforms} onChange={(transforms) => setField(i, { ...f, transforms })} />
+                </div>
+                <button
+                  className="mt-2 text-stone-400 hover:text-rose-600"
+                  onClick={() => onChange({ ...mapping, fields: mapping.fields.filter((_, j) => j !== i) })}
+                  aria-label="Remove field"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
           <div className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-3">
             <input
               list="target-suggestions"

@@ -34,6 +34,7 @@ export function TargetStep({
   sampling,
   totalRows,
   previewPassRate,
+  previewInvalidPercent,
 }: {
   target: DatasetTarget;
   onTarget: (t: DatasetTarget) => void;
@@ -44,6 +45,7 @@ export function TargetStep({
   sampling: SamplingSpec;
   totalRows: number | null | undefined;
   previewPassRate: number | null;
+  previewInvalidPercent: number | null;
 }) {
   const mode = target.existing_slug ? "existing" : "new";
   const custom = datasets.filter((d) => d.loader === "custom");
@@ -136,6 +138,14 @@ export function TargetStep({
             </Field>
           </div>
           <p className="mt-3 text-xs text-stone-500">Duplicate IDs are always rejected, because every sample needs a unique ID.</p>
+          {previewInvalidPercent !== null && previewInvalidPercent > 0 && (validation.on_invalid === "fail" || previewInvalidPercent > validation.max_invalid_percent) && (
+            <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              {previewInvalidPercent.toFixed(0)}% of preview rows are invalid —{" "}
+              {validation.on_invalid === "fail"
+                ? "with “Fail the import” the import will stop at the first invalid row."
+                : `above the ${validation.max_invalid_percent}% limit, so the import will likely fail. Fix the mapping or raise the limit.`}
+            </p>
+          )}
         </div>
       </div>
 
