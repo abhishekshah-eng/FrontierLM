@@ -64,6 +64,11 @@ class DatasetImport(UUIDPrimaryKey, Timestamps, Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
+    collection: Mapped[dict[str, Any]] = mapped_column(default=dict)  # ZIP collection plan (editable)
+    checkpoint: Mapped[dict[str, Any]] = mapped_column(default=dict)  # completed stages, for resuming
+    collection_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("dataset_collections.id", ondelete="SET NULL", use_alter=True)
+    )
     dataset_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("datasets.id", ondelete="SET NULL"))
     dataset_version_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("dataset_versions.id", ondelete="SET NULL")
