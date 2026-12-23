@@ -26,7 +26,14 @@ from frontierlm.modules.dataset_imports.domain import (
 )
 from frontierlm.modules.dataset_imports.formats.base import DATA_EXTENSIONS, UNSUPPORTED_HINTS
 from frontierlm.modules.dataset_imports.models import ACTIVE_STATUSES, DatasetImport, ImportStatus, SourceType
-from frontierlm.modules.dataset_imports.normalizer import ISSUE_LABELS, DuplicateTracker, RawRecord, normalize
+from frontierlm.modules.dataset_imports.normalizer import (
+    ISSUE_LABELS,
+    DuplicateTracker,
+    Issue,
+    IssueCode,
+    RawRecord,
+    normalize,
+)
 from frontierlm.modules.dataset_imports.repository import ImportRepository
 from frontierlm.modules.dataset_imports.sampling import target_size
 from frontierlm.modules.dataset_imports.schemas import ImportCreate
@@ -409,6 +416,8 @@ class ImportService:
             raise InvalidStateError("The source has not been inspected yet")
         rows_source = imp.inspection.get("preview_rows", [])
         default_mapping = imp.mapping
+        unresolved: dict[str, dict[str, Any]] = {}  # reference → problem, for collection datasets
+        asset_fields: list[str] = []
         if dataset is not None:
             ds = (imp.inspection.get("datasets") or {}).get(dataset)
             if ds is None:
@@ -418,6 +427,9 @@ class ImportService:
                 (d for d in imp.collection.get("datasets", []) if d["key"] == dataset), {}
             )
             default_mapping = plan.get("mapping") or ds.get("suggested_mapping") or {}
+            asset_fields = plan.get("asset_fields") or []
+            check = (imp.inspection.get("checks") or {}).get(dataset) or {}
+            unresolved = {i["reference"]: i for i in check.get("issues", [])}
             split_of = {f["path"]: f for f in plan.get("files", [])}
             rows_source = [
                 {**r, "split_hint": split_of.get(r["file"], {}).get("split", r.get("split_hint"))}
@@ -443,6 +455,8 @@ class ImportService:
         for i, p in enumerate(rows_source):
             raw = RawRecord(data=p["row"], file=p["file"], row=i + 1, split_hint=p.get("split_hint"))
             rec, issues = normalize(raw, spec)
+            if unresolved:  # the import rejects rows whose asset reference matched no file
+                issues = issues + _unresolved_issues(p["row"], asset_fields, unresolved)
             if rec is not None:
                 rec.external_id = rec.external_id or f"{rec.split}:{i + 1:06d}"
                 dup = dups.check(rec)
@@ -610,3 +624,19 @@ class ImportService:
             raise InvalidStateError("Completed imports are kept for provenance")
         await self.store.delete_prefix(f"raw/{imp.id}/")
         await self.session.delete(imp)
+
+
+def _unresolved_issues(
+    row: dict[str, Any], fields: list[str], unresolved: dict[str, dict[str, Any]]
+) -> list[Issue]:
+    from frontierlm.modules.dataset_imports.collection.refs import iter_refs
+
+    out = []
+    for where, ref, _ in iter_refs(row, fields):
+        problem = unresolved.get(ref)
+        if problem is not None:
+            why = problem.get("hint") or str(problem.get("status", "")).replace("_", " ")
+            out.append(
+                Issue(IssueCode.MISSING_ASSET, f"'{ref}' matches no file in this dataset ({why})", where)
+            )
+    return out
