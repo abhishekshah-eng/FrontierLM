@@ -20,6 +20,7 @@ class TaskType(StrEnum):
     CLASSIFICATION = "classification"
     GENERATION = "generation"
     MULTIMODAL_QA = "multimodal_qa"
+    CHAT = "chat"
 
 
 class TaskSpec(BaseModel):
@@ -73,6 +74,13 @@ TASKS: dict[TaskType, TaskSpec] = {
         required_input=["question"],
         required_reference=["answer"],
         requires_assets=True,
+        default_evaluator="exact_match",
+    ),
+    TaskType.CHAT: TaskSpec(
+        label="Chat / messages",
+        description="A conversation (role + content messages); the reference is the expected reply.",
+        required_input=["messages"],
+        required_reference=[],
         default_evaluator="exact_match",
     ),
 }

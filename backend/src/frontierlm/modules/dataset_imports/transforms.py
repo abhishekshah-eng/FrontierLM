@@ -139,6 +139,27 @@ def _prefix(v: Any, args: dict) -> str:
     return f"{args.get('value', '')}{_to_str(v, {})}"
 
 
+def _is_assistant(m: Any) -> bool:
+    return isinstance(m, dict) and str(m.get("role", "")).lower() in ("assistant", "model", "gpt", "bot")
+
+
+def _drop_final_assistant(v: Any, _: dict) -> Any:
+    """Chat messages without the trailing assistant turn (that turn is the reference)."""
+    if isinstance(v, list) and v and _is_assistant(v[-1]):
+        return v[:-1]
+    return v
+
+
+def _final_assistant_text(v: Any, _: dict) -> Any:
+    """Text of the trailing assistant turn ('' when the conversation doesn't end with one)."""
+    if not (isinstance(v, list) and v and _is_assistant(v[-1])):
+        return None
+    content = v[-1].get("content", v[-1].get("value"))
+    if isinstance(content, list):  # [{"type": "text", "text": ...}, ...]
+        return "".join(c.get("text", "") for c in content if isinstance(c, dict))
+    return content
+
+
 TRANSFORMS: dict[str, Callable[[Any, dict], Any]] = {
     "strip": _strip,
     "lower": _case(str.lower),
@@ -157,6 +178,8 @@ TRANSFORMS: dict[str, Callable[[Any, dict], Any]] = {
     "first": _first,
     "drop_empty": _drop_empty,
     "prefix": _prefix,
+    "drop_final_assistant": _drop_final_assistant,
+    "final_assistant_text": _final_assistant_text,
 }
 
 TRANSFORM_DOCS: dict[str, str] = {
@@ -177,6 +200,8 @@ TRANSFORM_DOCS: dict[str, str] = {
     "first": "First element of a list",
     "drop_empty": "Remove empty items from a list",
     "prefix": "Prepend text (args: value)",
+    "drop_final_assistant": "Chat: remove the trailing assistant message",
+    "final_assistant_text": "Chat: text of the trailing assistant message",
 }
 
 
