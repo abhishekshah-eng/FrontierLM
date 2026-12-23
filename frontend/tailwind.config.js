@@ -4,9 +4,12 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
-        mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
+        // BenchLM type: Geist for UI/data/display, Geist Mono for code. Self-hosted (fontsource).
+        sans: ["Geist Variable", "Geist", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        mono: ["Geist Mono Variable", "Geist Mono", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
+      // BenchLM radii: chips 3px, controls 4px, cards/panels 6px.
+      borderRadius: { sm: "2px", DEFAULT: "3px", md: "4px", lg: "6px", xl: "8px" },
       colors: {
         // Warm paper canvas + deep indigo accent. Neutrals use Tailwind's warm `stone` scale.
         canvas: "#f7f6f2",

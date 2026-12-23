@@ -4,7 +4,8 @@
 
 @layer base {
   html {
-    font-feature-settings: "cv11", "ss01";
+    font-feature-settings: "ss01", "tnum" 0;
+    -webkit-font-smoothing: antialiased;
   }
   body {
     @apply bg-canvas text-stone-900 antialiased;
