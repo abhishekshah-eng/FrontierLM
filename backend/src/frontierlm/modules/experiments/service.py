@@ -40,6 +40,7 @@ from frontierlm.modules.inference.models import (
     InferenceResult,
     JobStatus,
 )
+from frontierlm.modules.inference_configs.service import InferenceConfigService
 from frontierlm.modules.prompts.service import PromptService
 from frontierlm.modules.registry.service import RegistryService
 
@@ -166,7 +167,13 @@ class ExperimentService:
             deployment = await registry.get_deployment(target.deployment_id)
             if not deployment.is_active:
                 raise ValidationError(f"Deployment '{deployment.name}' is inactive")
-            config = await registry.get_inference_config(target.inference_config_id)
+            config = await InferenceConfigService(self.session).get(target.inference_config_id)
+            if config.model_id is not None and config.model_id != deployment.model_id:
+                config_model = config.model.slug if config.model else "?"
+                raise ValidationError(
+                    f"Config '{config.config_key}' is for model '{config_model}', "
+                    f"not '{deployment.model.slug}'"
+                )
             run = Run(
                 experiment_id=exp.id,
                 model_id=deployment.model_id,

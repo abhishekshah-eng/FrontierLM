@@ -7,10 +7,11 @@ from typing import Any
 import frontierlm
 from frontierlm.modules.datasets.models import DatasetVersion
 from frontierlm.modules.evaluation.evaluators import get_evaluator
+from frontierlm.modules.inference_configs.models import InferenceConfig
 from frontierlm.modules.prompts.models import PromptVersion
-from frontierlm.modules.registry.models import Deployment, InferenceConfig, Model
+from frontierlm.modules.registry.models import Deployment, Model
 
-MANIFEST_SCHEMA_VERSION = 1
+MANIFEST_SCHEMA_VERSION = 2  # v2: YAML inference configs (config_key, version, provider_options)
 
 
 def run_entry(model: Model, deployment: Deployment, config: InferenceConfig) -> dict[str, Any]:
@@ -40,9 +41,14 @@ def run_entry(model: Model, deployment: Deployment, config: InferenceConfig) -> 
         },
         "inference_config": {
             "id": str(config.id),
+            "config_key": config.config_key,
+            "version": config.version,
             "name": config.name,
             "checksum": config.checksum,
             "params": config.params,
+            "provider_options": config.provider_options,
+            "source": config.source,
+            "yaml": config.yaml_source,
         },
     }
 
