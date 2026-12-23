@@ -1,13 +1,13 @@
 import clsx from "clsx";
-import { BookOpen, FlaskConical, Menu, Search } from "lucide-react";
-import { useEffect, useState } from "react";
+import { BookOpen, ChevronDown, FlaskConical, Menu, Search } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 
 import { CompareTray } from "@/features/compare/CompareTray";
 
 import { Breadcrumbs } from "./Breadcrumbs";
 import { CommandPalette } from "./CommandPalette";
-import { NAV } from "./nav";
+import { MORE_NAV, NAV } from "./nav";
 
 function Logo() {
   return (
@@ -25,6 +25,36 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
     "whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm transition-colors",
     isActive ? "bg-stone-900 font-medium text-white" : "text-stone-600 hover:bg-stone-200/60 hover:text-stone-900",
   );
+
+function MoreMenu() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const { pathname } = useLocation();
+  const active = MORE_NAV.some((n) => pathname.startsWith(n.to));
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, []);
+  return (
+    <div className="relative" ref={ref}>
+      <button onClick={() => setOpen((o) => !o)} className={clsx(navClass({ isActive: active }), "flex items-center gap-1")}>
+        More <ChevronDown className="h-3.5 w-3.5" />
+      </button>
+      {open && (
+        <div className="absolute left-0 top-full z-50 mt-1.5 w-64 rounded-lg border border-line bg-white p-1.5 shadow-lg">
+          {MORE_NAV.map((n) => (
+            <Link key={n.to} to={n.to} className="block rounded-md px-3 py-2 hover:bg-stone-100">
+              <div className="text-sm font-medium text-stone-900">{n.label}</div>
+              <div className="text-xs text-stone-500">{n.hint}</div>
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function AppLayout() {
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -53,6 +83,7 @@ export function AppLayout() {
                 {item.label}
               </NavLink>
             ))}
+            <MoreMenu />
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <button
@@ -65,7 +96,7 @@ export function AppLayout() {
             </button>
             <Link
               to="/experiments/new"
-              className="flex h-10 items-center gap-2 rounded-md bg-brand-700 px-4 text-sm font-medium text-white hover:bg-brand-800"
+              className="flex h-10 items-center gap-2 whitespace-nowrap rounded-md bg-brand-700 px-4 text-sm font-medium text-white hover:bg-brand-800"
             >
               <FlaskConical className="h-4 w-4" /> Run benchmark
             </Link>
@@ -76,8 +107,8 @@ export function AppLayout() {
         </div>
         {mobileOpen && (
           <nav className="flex flex-wrap gap-1 border-t border-line px-5 py-2 lg:hidden">
-            {NAV.map((item) => (
-              <NavLink key={item.to} to={item.to} end={item.end} className={navClass}>
+            {[...NAV, ...MORE_NAV].map((item) => (
+              <NavLink key={item.to} to={item.to} end={"end" in item ? item.end : undefined} className={navClass}>
                 {item.label}
               </NavLink>
             ))}

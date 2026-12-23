@@ -5,8 +5,12 @@ export const NAV = [
   { to: "/compare", label: "Compare" },
   { to: "/configs", label: "Configs" },
   { to: "/experiments", label: "Experiments" },
-  { to: "/datasets", label: "Datasets" },
-  { to: "/methodology", label: "Methodology" },
+];
+
+/** Secondary pages, under "More". */
+export const MORE_NAV = [
+  { to: "/datasets", label: "Datasets", hint: "Import and browse benchmark data" },
+  { to: "/methodology", label: "Methodology", hint: "How scores are produced" },
 ];
 
 /** Breadcrumb label for the first path segment. */

@@ -5,7 +5,7 @@ import { useNavigate } from "react-router-dom";
 
 import { useBenchmarks, useInferenceConfigs, useModels } from "@/hooks/queries";
 
-import { NAV } from "./nav";
+import { MORE_NAV, NAV } from "./nav";
 
 type Item = { label: string; sub: string; to: string; icon: typeof Search };
 
@@ -29,7 +29,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
   const items = useMemo<Item[]>(() => {
     const all: Item[] = [
-      ...NAV.map((n) => ({ label: n.label, sub: "Page", to: n.to, icon: LayoutList })),
+      ...[...NAV, ...MORE_NAV].map((n) => ({ label: n.label, sub: "Page", to: n.to, icon: LayoutList })),
       { label: "Run benchmark", sub: "Action", to: "/experiments/new", icon: FlaskConical },
       ...(models.data ?? []).map((m) => ({ label: m.display_name, sub: `Model · ${m.provider}`, to: `/models/${m.slug}`, icon: Boxes })),
       ...(benchmarks.data ?? []).map((b) => ({ label: b.name, sub: "Benchmark", to: `/benchmarks/${b.slug}`, icon: Trophy })),
