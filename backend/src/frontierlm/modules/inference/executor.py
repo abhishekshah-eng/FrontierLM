@@ -51,6 +51,7 @@ class RunContext:
     fewshot_split: str | None
     deployment: DeploymentSpec
     params: dict[str, Any]
+    options: dict[str, Any]  # provider_options for this deployment's adapter
     max_attempts: int
     input_price_per_mtok: float | None
     output_price_per_mtok: float | None
@@ -114,6 +115,7 @@ class JobExecutor:
                 settings=dep.get("settings") or {},
             ),
             params=entry["inference_config"]["params"],
+            options=(entry["inference_config"].get("provider_options") or {}).get(dep["adapter"], {}),
             max_attempts=int(manifest["protocol"].get("max_attempts", self.settings.job_max_attempts)),
             input_price_per_mtok=entry["model"].get("input_price_per_mtok"),
             output_price_per_mtok=entry["model"].get("output_price_per_mtok"),
@@ -264,7 +266,11 @@ class JobExecutor:
                     run_id=job.run_id,
                     sample_id=job.sample_id,
                     generation_index=job.generation_index,
-                    request={"messages": request.messages, "params": request.params},
+                    request={
+                        "messages": request.messages,
+                        "params": request.params,
+                        "options": request.options,
+                    },
                     output_text=resp.text,
                     finish_reason=resp.finish_reason.value,
                     input_tokens=resp.usage.input_tokens,
@@ -315,7 +321,10 @@ class JobExecutor:
                 examples=await self._examples(ctx, sample),
             )
             request = InferenceRequest(
-                messages=[m.to_dict() for m in messages], params=ctx.params, trace_id=job.trace_id
+                messages=[m.to_dict() for m in messages],
+                params=ctx.params,
+                options=ctx.options,
+                trace_id=job.trace_id,
             )
             adapter = self._adapter(ctx.deployment)
         except ValidationError as exc:
