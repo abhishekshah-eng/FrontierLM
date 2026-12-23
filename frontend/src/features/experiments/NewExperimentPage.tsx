@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
@@ -22,8 +22,19 @@ import { fmtInt, humanize } from "@/lib/format";
 
 type Scope = "smoke" | "per_subject" | "full";
 
+// Default scoring per canonical task type (mirrors backend dataset_imports.domain.TASKS).
+const EVALUATOR_FOR_TASK: Record<string, string> = {
+  multiple_choice: "mcq_letter",
+  math: "numeric_match",
+  short_answer: "exact_match",
+  classification: "exact_match",
+  multimodal_qa: "exact_match",
+  generation: "exact_match",
+};
+
 export function NewExperimentPage() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const datasets = useDatasets();
   const prompts = usePrompts();
   const models = useModels();
@@ -32,7 +43,8 @@ export function NewExperimentPage() {
   const create = useCreateExperiment();
 
   const [name, setName] = useState("");
-  const [datasetSlug, setDatasetSlug] = useState("");
+  const [datasetSlug, setDatasetSlug] = useState(params.get("dataset") ?? "");
+  const [split, setSplit] = useState("");
   const [promptVersionId, setPromptVersionId] = useState("");
   const [scope, setScope] = useState<Scope>("per_subject");
   const [perSubject, setPerSubject] = useState(10);
@@ -41,22 +53,41 @@ export function NewExperimentPage() {
   const [targets, setTargets] = useState<Record<string, string>>({}); // deployment_id → config_id
   const [provider, setProvider] = useState("all");
 
-  const dataset = datasets.data?.find((d) => d.slug === datasetSlug);
-  const version = dataset?.versions.find((v) => v.status === "ready");
+  const readyDatasets = useMemo(() => (datasets.data ?? []).filter((d) => d.versions.some((v) => v.status === "ready")), [datasets.data]);
+  const dataset = readyDatasets.find((d) => d.slug === datasetSlug);
+  const version = dataset?.versions.filter((v) => v.status === "ready").sort((a, b) => b.version - a.version)[0];
+  const splits = useMemo(() => Object.keys(version?.splits ?? {}), [version]);
   const prompt = prompts.data?.find((p) => p.versions.some((v) => v.id === promptVersionId));
   const promptVersion = prompt?.versions.find((v) => v.id === promptVersionId);
-  const numShots = promptVersion?.default_num_shots ?? 0;
+  // Few-shot exemplars come from another split (dev for MMLU); without one the prompt runs zero-shot.
+  const fewshotSplit = splits.includes("dev") && split !== "dev" ? "dev" : (splits.find((s) => s !== split && s !== "test") ?? null);
+  const wantedShots = promptVersion?.default_num_shots ?? 0;
+  const numShots = fewshotSplit ? wantedShots : 0;
+  const matchingPrompts = useMemo(
+    () => (prompts.data ?? []).filter((p) => !dataset || p.task_type === dataset.task_type),
+    [prompts.data, dataset],
+  );
 
   useEffect(() => {
-    if (!datasetSlug && datasets.data?.length) setDatasetSlug(datasets.data[0].slug);
-  }, [datasets.data, datasetSlug]);
+    if (!dataset && readyDatasets.length) setDatasetSlug(readyDatasets[0].slug);
+  }, [readyDatasets, dataset]);
+  // When the dataset changes: pick its eval split, a prompt for its task type and the default evaluator.
   useEffect(() => {
-    if (!promptVersionId && prompts.data?.length) setPromptVersionId(prompts.data[0].versions[0]?.id ?? "");
-  }, [prompts.data, promptVersionId]);
+    if (!dataset) return;
+    setSplit((cur) => (splits.includes(cur) ? cur : splits.includes("test") ? "test" : (splits[0] ?? "test")));
+    setEvaluator(EVALUATOR_FOR_TASK[dataset.task_type] ?? "exact_match");
+    const own = matchingPrompts.find((p) => p.slug.startsWith(`${dataset.slug}-`));
+    const generic = matchingPrompts.find((p) => p.slug.startsWith("generic-"));
+    const chosen = own ?? generic ?? matchingPrompts[0] ?? prompts.data?.[0];
+    setPromptVersionId(chosen?.versions[0]?.id ?? "");
+  }, [dataset?.slug]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const numSubjects = version ? Object.keys(version.subsets).length : 0;
-  const testSize = version?.splits?.test ?? 0;
-  const samplesPerRun = scope === "full" ? testSize : scope === "smoke" ? Math.min(numSubjects * 2, testSize) : Math.min(numSubjects * perSubject, testSize);
+  const hasSubjects = numSubjects > 0;
+  const testSize = version?.splits?.[split] ?? 0;
+  const smokeSize = hasSubjects ? numSubjects * 2 : 10;
+  const samplesPerRun =
+    scope === "full" ? testSize : scope === "smoke" ? Math.min(smokeSize, testSize) : Math.min(hasSubjects ? numSubjects * perSubject : perSubject, testSize);
 
   const deployments = useMemo(
     () => (models.data ?? []).flatMap((m) => m.deployments.filter((d) => d.is_active).map((d) => ({ model: m, d }))),
@@ -90,10 +121,11 @@ export function NewExperimentPage() {
         dataset_slug: datasetSlug,
         prompt_version_id: promptVersionId,
         protocol: {
-          split: "test",
+          split,
           num_shots: numShots,
-          fewshot_split: numShots ? "dev" : null,
-          max_samples_per_subset: scope === "full" ? null : scope === "smoke" ? 2 : perSubject,
+          fewshot_split: numShots ? fewshotSplit : null,
+          max_samples_per_subset: !hasSubjects || scope === "full" ? null : scope === "smoke" ? 2 : perSubject,
+          max_samples: hasSubjects || scope === "full" ? null : scope === "smoke" ? smokeSize : perSubject,
           sample_seed: seed,
           evaluator,
         },
@@ -105,10 +137,10 @@ export function NewExperimentPage() {
   };
 
   if (datasets.isLoading || prompts.isLoading || models.isLoading || configs.isLoading) return <Spinner />;
-  if (!datasets.data?.some((d) => d.versions.some((v) => v.status === "ready"))) {
+  if (!readyDatasets.length) {
     return (
       <Card className="p-8 text-center text-sm text-stone-600">
-        No dataset is ready yet. <Link className="link" to="/datasets">Import MMLU first →</Link>
+        No dataset is ready yet. <Link className="link" to="/datasets/import">Import a dataset first →</Link>
       </Card>
     );
   }
@@ -127,14 +159,32 @@ export function NewExperimentPage() {
               <Field label="Experiment name">
                 <input className={`${inputClass} w-full`} placeholder="e.g. MMLU baseline — Gemini 2.5" value={name} onChange={(e) => setName(e.target.value)} />
               </Field>
-              <Field label="Dataset" hint={version && `v${version.version} · ${fmtInt(testSize)} test questions · ${numSubjects} subjects`}>
+              <Field
+                label="Dataset"
+                hint={version && `v${version.version} · ${humanize(dataset?.task_type ?? "")} · ${fmtInt(version.num_samples)} samples${hasSubjects ? ` · ${numSubjects} subjects` : ""}`}
+              >
                 <select className={`${inputClass} w-full`} value={datasetSlug} onChange={(e) => setDatasetSlug(e.target.value)}>
-                  {datasets.data!.map((d) => <option key={d.slug} value={d.slug}>{d.name}</option>)}
+                  {readyDatasets.map((d) => <option key={d.slug} value={d.slug}>{d.name}</option>)}
                 </select>
               </Field>
-              <Field label="Prompt" hint={promptVersion && `${numShots}-shot${numShots ? " (exemplars from the dev split)" : ""}`}>
+              <Field label="Evaluation split" hint={`${fmtInt(testSize)} samples`}>
+                <select className={`${inputClass} w-full`} value={split} onChange={(e) => setSplit(e.target.value)}>
+                  {splits.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </Field>
+              <Field
+                label="Prompt"
+                hint={
+                  promptVersion &&
+                  (wantedShots && !fewshotSplit
+                    ? `Needs ${wantedShots} exemplars but the dataset has no second split — runs 0-shot`
+                    : `${numShots}-shot${numShots ? ` (exemplars from the ${fewshotSplit} split)` : ""}`)
+                }
+              >
                 <select className={`${inputClass} w-full`} value={promptVersionId} onChange={(e) => setPromptVersionId(e.target.value)}>
-                  {prompts.data!.flatMap((p) => p.versions.map((v) => <option key={v.id} value={v.id}>{p.name} · v{v.version}</option>))}
+                  {(matchingPrompts.length ? matchingPrompts : prompts.data!).flatMap((p) =>
+                    p.versions.map((v) => <option key={v.id} value={v.id}>{p.name} · v{v.version}</option>),
+                  )}
                 </select>
               </Field>
               <Field label="Evaluator">
@@ -149,9 +199,9 @@ export function NewExperimentPage() {
             <CardHeader title="2 · Sample scope" subtitle="Free-tier API keys have low rate limits — start small, then run the full set." />
             <div className="space-y-3 p-5">
               {([
-                ["smoke", "Smoke test", `2 per subject (~${numSubjects * 2} questions)`],
-                ["per_subject", "Stratified sample", "N questions per subject, seeded and reproducible"],
-                ["full", "Full test set", `All ${fmtInt(testSize)} questions`],
+                ["smoke", "Smoke test", hasSubjects ? `2 per subject (~${smokeSize} questions)` : `${smokeSize} samples`],
+                ["per_subject", hasSubjects ? "Stratified sample" : "Sample", hasSubjects ? "N questions per subject, seeded and reproducible" : "N samples, seeded and reproducible"],
+                ["full", `Full ${split} split`, `All ${fmtInt(testSize)} samples`],
               ] as [Scope, string, string][]).map(([value, label, hint]) => (
                 <label key={value} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${scope === value ? "border-brand-400 bg-brand-50/50" : "border-stone-200"}`}>
                   <input type="radio" className="mt-1" checked={scope === value} onChange={() => setScope(value)} />
