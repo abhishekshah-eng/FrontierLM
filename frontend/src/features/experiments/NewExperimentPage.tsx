@@ -210,7 +210,7 @@ export function NewExperimentPage() {
                     <div className="text-xs text-stone-500">{hint}</div>
                     {value === "per_subject" && scope === "per_subject" && (
                       <div className="mt-2 flex gap-3">
-                        <Field label="Per subject">
+                        <Field label={hasSubjects ? "Per subject" : "Samples"}>
                           <input type="number" min={1} max={500} className={`${inputClass} w-28`} value={perSubject} onChange={(e) => setPerSubject(Math.max(1, Number(e.target.value)))} />
                         </Field>
                         <Field label="Seed">
@@ -310,7 +310,7 @@ export function NewExperimentPage() {
               <Button className="w-full" disabled={!selectedTargets || !promptVersionId} loading={create.isPending} onClick={submit}>
                 Start benchmark
               </Button>
-              <p className="mt-2 text-center text-xs text-stone-500">{humanize(scope)} · seed {seed}</p>
+              <p className="mt-2 text-center text-xs text-stone-500">{scope === "full" ? `Full ${split} split` : scope === "smoke" ? "Smoke test" : hasSubjects ? `${perSubject} per subject` : `${perSubject} samples`} · seed {seed}</p>
             </div>
           </Card>
         </div>
