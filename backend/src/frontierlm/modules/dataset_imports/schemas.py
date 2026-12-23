@@ -66,6 +66,7 @@ class ImportConfigIn(BaseModel):
     sampling: dict[str, Any] | None = None
     validation: dict[str, Any] | None = None
     target: dict[str, Any] | None = None
+    collection: dict[str, Any] | None = None  # ZIP collection plan
 
 
 class ImportOut(ORMModel):
@@ -96,6 +97,10 @@ class ImportOut(ORMModel):
     finished_at: datetime | None
     dataset_slug: str | None = None
     dataset_version: int | None = None
+    collection: dict[str, Any] = {}
+    checkpoint: dict[str, Any] = {}
+    collection_id: uuid.UUID | None = None
+    collection_slug: str | None = None
 
 
 class ImportSummary(ORMModel):
