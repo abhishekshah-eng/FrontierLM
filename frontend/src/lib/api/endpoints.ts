@@ -77,7 +77,8 @@ export const importsApi = {
   list: (q: { q?: string; status?: string; limit?: number; offset?: number } = {}) =>
     apiFetch<Page<DatasetImportSummary>>("/imports", { query: q }),
   get: (id: UUID) => apiFetch<DatasetImport>(`/imports/${id}`),
-  create: (source: ImportSourceIn) => apiFetch<DatasetImport>("/imports", { method: "POST", body: { source } }),
+  create: (source: ImportSourceIn, target?: DatasetTarget) =>
+    apiFetch<DatasetImport>("/imports", { method: "POST", body: { source, target } }),
   remove: (id: UUID) => apiFetch<void>(`/imports/${id}`, { method: "DELETE" }),
   addFile: (id: UUID, file: { name: string; size: number; content_type?: string }) =>
     apiFetch<ImportFile>(`/imports/${id}/files`, { method: "POST", body: file }),

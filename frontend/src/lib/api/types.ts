@@ -93,7 +93,7 @@ export type TaskType = "multiple_choice" | "short_answer" | "math" | "classifica
 
 export interface TransformStep {
   op: string;
-  [arg: string]: unknown;
+  args?: Record<string, unknown>;
 }
 export interface FieldSource {
   kind: "path" | "combine" | "template" | "constant";
@@ -145,15 +145,17 @@ export interface DatasetTarget {
 }
 export interface SchemaField {
   path: string;
-  types: string[];
-  present: number;
-  nulls: number;
-  distinct: number;
-  examples: unknown[];
   role: string | null;
-  avg_len?: number | null;
-  children?: SchemaField[];
-  [k: string]: unknown;
+  type: string;
+  depth: number;
+  types: Record<string, number>;
+  distinct: number;
+  distinct_capped: boolean;
+  examples: unknown[];
+  item_type: string | null;
+  avg_length: number | null;
+  list_length: number | null;
+  null_percent: number;
 }
 export interface DataFileInfo {
   name: string;
