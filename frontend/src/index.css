@@ -17,10 +17,10 @@
     @apply min-w-full text-sm;
   }
   .table-base thead th {
-    @apply whitespace-nowrap border-y border-line bg-[#f1efe9] px-4 py-2.5 text-left text-xs font-medium text-stone-600;
+    @apply whitespace-nowrap border-y border-line bg-[#f1efe9] px-3 py-2.5 text-left text-xs font-medium text-stone-600 first:pl-5 last:pr-5;
   }
   .table-base tbody td {
-    @apply whitespace-nowrap border-b border-line px-4 py-3.5 align-middle text-stone-800;
+    @apply whitespace-nowrap border-b border-line px-3 py-3.5 align-middle text-stone-800 first:pl-5 last:pr-5;
   }
   .table-base tbody tr {
     @apply transition-colors hover:bg-[#faf9f6];
