@@ -265,16 +265,18 @@ export function DatasetDetailPage() {
             ) : (
               <>
                 <div className="overflow-x-auto">
-                  <table className="table-base">
+                  <table className="table-base table-grid">
                     <thead>
                       <tr>
+                        <th className="rownum">#</th>
                         <th className="w-40">ID</th>
                         <th>Sample</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {samples.data!.items.map((s) => (
+                      {samples.data!.items.map((s, i) => (
                         <tr key={s.id}>
+                          <td className="rownum align-top">{offset + i + 1}</td>
                           <td className="align-top">
                             <div className="max-w-[10rem] truncate font-mono text-xs text-stone-700" title={s.external_id}>
                               {s.external_id}
@@ -296,7 +298,7 @@ export function DatasetDetailPage() {
                       ))}
                       {!samples.data!.items.length && (
                         <tr>
-                          <td colSpan={2} className="py-12 text-center text-sm text-stone-500">
+                          <td colSpan={3} className="py-12 text-center text-sm text-stone-500">
                             No samples match.
                           </td>
                         </tr>
@@ -316,7 +318,7 @@ export function DatasetDetailPage() {
             </div>
             <TableToolbar q={versionQ} onQ={setVersionQ} placeholder="Search versions by number, checksum or revision" />
             <div className="overflow-x-auto">
-              <table className="table-base">
+              <table className="table-base table-grid">
                 <thead>
                   <tr>
                     <th>Version</th>
