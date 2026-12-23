@@ -8,6 +8,7 @@ import { inputClass } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState, ErrorState, Spinner } from "@/components/ui/States";
 import { Tabs } from "@/components/ui/Tabs";
+import { ModelLogo } from "@/components/ui/ModelLogo";
 import { useInferenceConfigs, useModels } from "@/hooks/queries";
 import type { InferenceConfig } from "@/lib/api/types";
 
@@ -101,7 +102,10 @@ export function ConfigsPage() {
               <CardHeader
                 title={
                   <Link to={`/models/${slug}`} className="hover:text-brand-700">
-                    {items[0].model?.display_name ?? slug}
+                    <span className="flex items-center gap-2.5">
+                      <ModelLogo provider={items[0].model?.provider ?? ""} model={slug} size="sm" />
+                      {items[0].model?.display_name ?? slug}
+                    </span>
                   </Link>
                 }
                 subtitle={`${items[0].model?.provider} · ${items.length} config${items.length === 1 ? "" : "s"}`}

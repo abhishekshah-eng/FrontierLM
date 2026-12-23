@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { ScoreBar } from "@/components/ui/ScoreBar";
 import { StatTile } from "@/components/ui/StatTile";
 import { EmptyState, ErrorState, Spinner } from "@/components/ui/States";
+import { ModelLogo } from "@/components/ui/ModelLogo";
 import { ConfigSummary } from "@/features/configs/ConfigSummary";
 import { ConditionsBadge } from "@/features/leaderboard/ConditionsBadge";
 import { useInferenceConfigs, useModel, useModelScores } from "@/hooks/queries";
@@ -23,7 +24,14 @@ export function ModelDetailPage() {
 
   return (
     <>
-      <PageHeader title={m.display_name} description={m.description || undefined}>
+      <PageHeader
+        title={
+          <span className="flex items-center gap-3">
+            <ModelLogo provider={m.provider} model={`${m.slug} ${m.display_name}`} />
+            {m.display_name}
+          </span>
+        }
+        description={m.description || undefined}>
         <div className="mt-3 flex flex-wrap gap-2">
           <Badge>{m.provider}</Badge>
           {m.model_type === "open_weight" ? <Badge tone="violet">Open weight</Badge> : <Badge tone="sky">Proprietary</Badge>}

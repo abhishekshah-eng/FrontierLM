@@ -7,6 +7,7 @@ import { Field, inputClass } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { ErrorState, Spinner } from "@/components/ui/States";
 import { Tabs } from "@/components/ui/Tabs";
+import { ModelLogo } from "@/components/ui/ModelLogo";
 import { ConfigSummary } from "@/features/configs/ConfigSummary";
 import {
   useCreateExperiment,
@@ -196,6 +197,7 @@ export function NewExperimentPage() {
                     <div className="flex flex-wrap items-center gap-3">
                       <label className={`flex min-w-[14rem] flex-1 items-center gap-3 ${options.length ? "cursor-pointer" : "opacity-60"}`}>
                         <input type="checkbox" disabled={!options.length} checked={!!targets[d.id]} onChange={() => toggleTarget(d.id, model.id)} />
+                        <ModelLogo provider={model.provider} model={`${model.slug} ${model.display_name}`} />
                         <div>
                           <div className="text-sm font-medium text-stone-900">{model.display_name}</div>
                           <div className="text-xs text-stone-500">
