@@ -104,7 +104,7 @@ def api(host: str = "0.0.0.0", port: int = 8000, reload: bool = False) -> None:
 
 @app.command()
 def worker(
-    queues: str = typer.Option("control,inference,evaluation", help="Comma-separated queues"),
+    queues: str = typer.Option("control,inference,evaluation,ingest", help="Comma-separated queues"),
     concurrency: int | None = typer.Option(None, help="Concurrent jobs (default WORKER_CONCURRENCY)"),
     metrics_port: int | None = typer.Option(None, envvar="WORKER_METRICS_PORT"),
 ) -> None:

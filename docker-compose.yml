@@ -82,7 +82,7 @@ services:
 
   worker-control:
     <<: *backend
-    command: ["frontierlm", "worker", "--queues", "control,evaluation"]
+    command: ["frontierlm", "worker", "--queues", "control,evaluation,ingest"]
     depends_on:
       migrate: { condition: service_completed_successfully }
 

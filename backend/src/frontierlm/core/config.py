@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     import_workdir: str = "/tmp/frontierlm-imports"
     import_lease_seconds: int = 300
     import_max_attempts: int = 3
+    import_concurrency: int = 2  # imports processed at once per worker
     import_allow_private_urls: bool = False  # SSRF guard for URL imports
     huggingface_token: SecretStr | None = Field(  # for gated datasets
         None, validation_alias=AliasChoices("HF_TOKEN", "HUGGINGFACE_TOKEN")

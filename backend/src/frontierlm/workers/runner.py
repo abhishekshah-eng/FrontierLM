@@ -23,6 +23,9 @@ from frontierlm.core.logging import configure_logging, get_logger
 from frontierlm.db.session import get_engine, session_scope
 from frontierlm.infra import metrics
 from frontierlm.infra.queue import Message, Queue, StreamQueue, get_queue
+from frontierlm.modules.dataset_imports.inspector import inspect_import
+from frontierlm.modules.dataset_imports.pipeline import ImportPipeline
+from frontierlm.modules.dataset_imports.reconcile import reconcile_imports
 from frontierlm.modules.datasets.service import DatasetService
 from frontierlm.modules.evaluation.service import run_evaluation
 from frontierlm.modules.inference.executor import JobExecutor
@@ -64,11 +67,21 @@ class Worker:
     async def _handle_evaluation(self, payload: dict[str, Any]) -> None:
         await run_evaluation(uuid.UUID(payload["evaluation_run_id"]))
 
+    async def _handle_ingest(self, payload: dict[str, Any]) -> None:
+        import_id = uuid.UUID(payload["import_id"])
+        if payload.get("type") == "inspect_import":
+            await inspect_import(import_id)
+        elif payload.get("type") == "run_import":
+            await ImportPipeline(import_id, self.consumer).run()
+        else:
+            log.warning("worker.unknown_ingest_message", payload=payload)
+
     def _handler(self, queue: Queue) -> Handler:
         return {
             Queue.CONTROL: self._handle_control,
             Queue.INFERENCE: self._handle_inference,
             Queue.EVALUATION: self._handle_evaluation,
+            Queue.INGEST: self._handle_ingest,
         }[queue]
 
     # ---- loops ---------------------------------------------------------------------------
@@ -88,7 +101,13 @@ class Worker:
     async def _consume(self, queue: Queue) -> None:
         q = get_queue(queue)
         handler = self._handler(queue)
-        limit = self.concurrency if queue == Queue.INFERENCE else max(2, self.concurrency // 4)
+        limit = (
+            self.concurrency
+            if queue == Queue.INFERENCE
+            else self.settings.import_concurrency
+            if queue == Queue.INGEST
+            else max(2, self.concurrency // 4)
+        )
         sem = asyncio.Semaphore(limit)
         tasks: set[asyncio.Task[None]] = set()
         last_reclaim = 0.0
@@ -121,10 +140,16 @@ class Worker:
 
     async def _reconcile_loop(self) -> None:
         while not self._stop.is_set():
-            try:
-                await reconcile()
-            except Exception:
-                log.exception("worker.reconcile_failed")
+            if Queue.CONTROL in self.queues:
+                try:
+                    await reconcile()
+                except Exception:
+                    log.exception("worker.reconcile_failed")
+            if Queue.INGEST in self.queues:
+                try:
+                    await reconcile_imports()
+                except Exception:
+                    log.exception("worker.reconcile_imports_failed")
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(self._stop.wait(), timeout=self.settings.reconcile_interval_seconds)
 
@@ -133,7 +158,7 @@ class Worker:
         for sig in (signal.SIGINT, signal.SIGTERM):
             loop.add_signal_handler(sig, self._stop.set)
         coros = [self._consume(q) for q in self.queues]
-        if Queue.CONTROL in self.queues:
+        if Queue.CONTROL in self.queues or Queue.INGEST in self.queues:
             coros.append(self._reconcile_loop())
         try:
             await asyncio.gather(*coros)
