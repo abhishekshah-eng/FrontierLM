@@ -6,6 +6,8 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { Field, inputClass } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { ErrorState, Spinner } from "@/components/ui/States";
+import { Tabs } from "@/components/ui/Tabs";
+import { ConfigSummary } from "@/features/configs/ConfigSummary";
 import {
   useCreateExperiment,
   useDatasets,
@@ -14,6 +16,7 @@ import {
   useModels,
   usePrompts,
 } from "@/hooks/queries";
+import type { InferenceConfig } from "@/lib/api/types";
 import { fmtInt, humanize } from "@/lib/format";
 
 type Scope = "smoke" | "per_subject" | "full";
@@ -35,6 +38,7 @@ export function NewExperimentPage() {
   const [seed, setSeed] = useState(0);
   const [evaluator, setEvaluator] = useState("mcq_letter");
   const [targets, setTargets] = useState<Record<string, string>>({}); // deployment_id → config_id
+  const [provider, setProvider] = useState("all");
 
   const dataset = datasets.data?.find((d) => d.slug === datasetSlug);
   const version = dataset?.versions.find((v) => v.status === "ready");
@@ -57,13 +61,24 @@ export function NewExperimentPage() {
     () => (models.data ?? []).flatMap((m) => m.deployments.filter((d) => d.is_active).map((d) => ({ model: m, d }))),
     [models.data],
   );
-  const defaultConfig = configs.data?.find((c) => c.params.thinking_budget === 0)?.id ?? configs.data?.[0]?.id ?? "";
+  const providers = useMemo(() => [...new Set(deployments.map(({ model }) => model.provider))].sort(), [deployments]);
+  const configsByModel = useMemo(() => {
+    const map = new Map<string, InferenceConfig[]>();
+    (configs.data ?? []).forEach((c) => c.model && map.set(c.model.id, [...(map.get(c.model.id) ?? []), c]));
+    return map;
+  }, [configs.data]);
+  const configById = useMemo(() => new Map((configs.data ?? []).map((c) => [c.id, c])), [configs.data]);
+  const visible = deployments.filter(({ model }) => provider === "all" || model.provider === provider);
 
-  const toggleTarget = (depId: string) =>
+  const toggleTarget = (depId: string, modelId: string) =>
     setTargets((t) => {
       const next = { ...t };
       if (next[depId]) delete next[depId];
-      else next[depId] = defaultConfig;
+      else {
+        const options = configsByModel.get(modelId) ?? [];
+        const preferred = options.find((c) => c.config_key.endsWith("--default")) ?? options[0];
+        if (preferred) next[depId] = preferred.id;
+      }
       return next;
     });
 
@@ -159,27 +174,58 @@ export function NewExperimentPage() {
           </Card>
 
           <Card>
-            <CardHeader title="3 · Models" subtitle="Each selected deployment becomes one run." />
+            <CardHeader
+              title="3 · Models & inference configs"
+              subtitle="Each selected deployment becomes one run. Configs are the YAML files for that model."
+              actions={
+                providers.length > 1 && (
+                  <Tabs
+                    tabs={[{ value: "all", label: "All" }, ...providers.map((p) => ({ value: p, label: p }))]}
+                    value={provider}
+                    onChange={setProvider}
+                  />
+                )
+              }
+            />
             <div className="divide-y divide-slate-100">
-              {deployments.map(({ model, d }) => (
-                <div key={d.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
-                  <label className="flex min-w-[14rem] flex-1 cursor-pointer items-center gap-3">
-                    <input type="checkbox" checked={!!targets[d.id]} onChange={() => toggleTarget(d.id)} />
-                    <div>
-                      <div className="text-sm font-medium text-slate-900">{model.display_name}</div>
-                      <div className="text-xs text-slate-500">
-                        {d.adapter} · {d.rate_limit_rpm ? `${d.rate_limit_rpm} RPM` : "no rate limit"}
-                        {!d.credential_configured && <span className="ml-1 text-amber-700">· {d.credential_ref} not set</span>}
-                      </div>
+              {visible.map(({ model, d }) => {
+                const options = configsByModel.get(model.id) ?? [];
+                const selected = targets[d.id] ? configById.get(targets[d.id]) : undefined;
+                return (
+                  <div key={d.id} className="px-5 py-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <label className={`flex min-w-[14rem] flex-1 items-center gap-3 ${options.length ? "cursor-pointer" : "opacity-60"}`}>
+                        <input type="checkbox" disabled={!options.length} checked={!!targets[d.id]} onChange={() => toggleTarget(d.id, model.id)} />
+                        <div>
+                          <div className="text-sm font-medium text-slate-900">{model.display_name}</div>
+                          <div className="text-xs text-slate-500">
+                            {model.provider} · {d.adapter} · {d.rate_limit_rpm ? `${d.rate_limit_rpm} RPM` : "no rate limit"}
+                            {!d.credential_configured && <span className="ml-1 text-amber-700">· {d.credential_ref} not set</span>}
+                          </div>
+                        </div>
+                      </label>
+                      {!options.length ? (
+                        <Link to={`/configs?model=${model.slug}`} className="link text-xs">No configs — add one →</Link>
+                      ) : (
+                        targets[d.id] !== undefined && (
+                          <select className={`${inputClass} w-80`} value={targets[d.id]} onChange={(e) => setTargets((t) => ({ ...t, [d.id]: e.target.value }))}>
+                            {options.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.name} · {c.config_key.slice(model.slug.length + 2)}@v{c.version}
+                              </option>
+                            ))}
+                          </select>
+                        )
+                      )}
                     </div>
-                  </label>
-                  {targets[d.id] !== undefined && (
-                    <select className={`${inputClass} w-72`} value={targets[d.id]} onChange={(e) => setTargets((t) => ({ ...t, [d.id]: e.target.value }))}>
-                      {configs.data!.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                    </select>
-                  )}
-                </div>
-              ))}
+                    {selected && (
+                      <div className="mt-2 pl-7">
+                        <ConfigSummary params={selected.params} options={selected.provider_options} />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </Card>
         </div>
