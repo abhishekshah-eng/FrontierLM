@@ -28,11 +28,11 @@
   }
   /* Let per-cell utilities win over the table defaults (higher specificity than plain utilities). */
   .table-base td.align-top {
-    @apply align-top;
+    vertical-align: top;
   }
   .table-base td.whitespace-normal,
   .table-base th.whitespace-normal {
-    @apply whitespace-normal;
+    white-space: normal;
   }
   .table-base tbody tr:last-child td {
     @apply border-b-0;
