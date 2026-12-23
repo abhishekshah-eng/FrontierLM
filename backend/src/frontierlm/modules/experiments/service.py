@@ -62,6 +62,7 @@ def derive_experiment_status(run_statuses: Sequence[RunStatus]) -> ExperimentSta
 
 async def refresh_experiment_status(session: AsyncSession, experiment_id: uuid.UUID) -> ExperimentStatus:
     """Recompute an experiment's status from its runs (called after every run transition)."""
+    await session.flush()  # autoflush is off: make pending run status changes visible to the query
     exp = await session.get(Experiment, experiment_id)
     if exp is None or exp.status == ExperimentStatus.DRAFT:
         return ExperimentStatus.DRAFT
