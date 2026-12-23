@@ -1,8 +1,7 @@
 import { Download, FlaskConical, GitBranch, Shuffle, Upload } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
-import { Badge } from "@/components/ui/Badge";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { MetaLine, PageHeader } from "@/components/ui/PageHeader";
@@ -22,6 +21,13 @@ import { FilesTab } from "./explorer/FilesTab";
 import { SampleBody } from "./SampleView";
 import { SOURCE_LABEL, SourceLogo, sourceDetail, sourceKind } from "./SourceLogo";
 import { MODALITY_LABEL, taskLabel } from "./taskTypes";
+
+/** One-line text for a JSON value in a table cell (the full record opens on click). */
+const cell = (v: Record<string, unknown>) => {
+  const vals = Object.values(v ?? {});
+  const one = vals.length === 1 ? vals[0] : v;
+  return typeof one === "string" ? one : JSON.stringify(one);
+};
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -116,6 +122,7 @@ export function DatasetDetailPage() {
   const current = versions.find((v) => v.version === vParam) ?? ready[0] ?? versions[0];
 
   const [q, setQ] = useState("");
+  const [openRow, setOpenRow] = useState<string | null>(null);
   const [split, setSplit] = useState("");
   const [subset, setSubset] = useState("");
   const [offset, setOffset] = useState(0);
@@ -137,6 +144,7 @@ export function DatasetDetailPage() {
   if (dataset.error) return <ErrorState error={dataset.error} />;
   const d = dataset.data!;
   const kind = sourceKind(d.source);
+  const hasSubsets = !!current && Object.keys(current.subsets).length > 0;
   const collection = d.collection_id ? collections.data?.find((c) => c.id === d.collection_id) : undefined;
 
   const derive = async () => {
@@ -269,36 +277,52 @@ export function DatasetDetailPage() {
                     <thead>
                       <tr>
                         <th className="rownum">#</th>
-                        <th className="w-40">ID</th>
-                        <th>Sample</th>
+                        <th>ID</th>
+                        <th>Split</th>
+                        {hasSubsets && <th>Subset</th>}
+                        <th>Input</th>
+                        <th>Reference</th>
+                        <th className="text-right">Assets</th>
+                        <th>Source</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {samples.data!.items.map((s, i) => (
-                        <tr key={s.id}>
-                          <td className="rownum align-top">{offset + i + 1}</td>
-                          <td className="align-top">
-                            <div className="max-w-[10rem] truncate font-mono text-xs text-stone-700" title={s.external_id}>
-                              {s.external_id}
-                            </div>
-                            <div className="mt-1 flex flex-wrap gap-1">
-                              <Badge>{s.split}</Badge>
-                              {s.subset && <Badge tone="brand">{humanize(s.subset)}</Badge>}
-                            </div>
-                            {s.source_file && (
-                              <div className="mt-1 max-w-[10rem] truncate font-mono text-xs text-stone-400" title={`${s.source_file}:${s.source_line ?? ""}`}>
-                                {s.source_file.split("/").pop()}:{s.source_line}
-                              </div>
+                      {samples.data!.items.map((s, i) => {
+                        const isOpen = openRow === s.id;
+                        return (
+                          <Fragment key={s.id}>
+                            <tr className="cursor-pointer" onClick={() => setOpenRow(isOpen ? null : s.id)}>
+                              <td className="rownum">{offset + i + 1}</td>
+                              <td className="max-w-[10rem] truncate font-mono text-xs text-stone-800" title={s.external_id}>
+                                {s.external_id}
+                              </td>
+                              <td className="font-mono text-xs text-stone-600">{s.split}</td>
+                              {hasSubsets && <td className="max-w-[8rem] truncate text-xs text-stone-600">{s.subset ?? "—"}</td>}
+                              <td className="max-w-[18rem] truncate font-mono text-xs text-stone-700" title={cell(s.input)}>
+                                {cell(s.input)}
+                              </td>
+                              <td className="max-w-[12rem] truncate font-mono text-xs text-stone-700" title={cell(s.reference)}>
+                                {cell(s.reference)}
+                              </td>
+                              <td className="text-right font-mono text-xs tabular-nums text-stone-600">{s.assets?.length ?? 0}</td>
+                              <td className="max-w-[9rem] truncate font-mono text-xs text-stone-500" title={s.source_file ? `${s.source_file}:${s.source_line ?? ""}` : ""}>
+                                {s.source_file ? `${s.source_file.split("/").pop()}:${s.source_line}` : "—"}
+                              </td>
+                            </tr>
+                            {isOpen && (
+                              <tr className="hover:bg-transparent">
+                                <td className="rownum" />
+                                <td colSpan={hasSubsets ? 7 : 6} className="whitespace-normal bg-[#faf9f6] text-sm">
+                                  <SampleBody input={s.input} reference={s.reference} assets={s.assets} />
+                                </td>
+                              </tr>
                             )}
-                          </td>
-                          <td className="whitespace-normal align-top text-sm">
-                            <SampleBody input={s.input} reference={s.reference} assets={s.assets} />
-                          </td>
-                        </tr>
-                      ))}
+                          </Fragment>
+                        );
+                      })}
                       {!samples.data!.items.length && (
                         <tr>
-                          <td colSpan={3} className="py-12 text-center text-sm text-stone-500">
+                          <td colSpan={8} className="py-12 text-center text-sm text-stone-500">
                             No samples match.
                           </td>
                         </tr>
