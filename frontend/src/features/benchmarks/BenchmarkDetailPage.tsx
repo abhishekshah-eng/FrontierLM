@@ -25,7 +25,6 @@ export function BenchmarkDetailPage() {
   return (
     <>
       <PageHeader
-        eyebrow={<Link to="/benchmarks">Benchmarks</Link>}
         title={b.name}
         description={b.description}
         actions={

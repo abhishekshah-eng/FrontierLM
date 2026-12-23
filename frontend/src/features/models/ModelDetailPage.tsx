@@ -23,7 +23,7 @@ export function ModelDetailPage() {
 
   return (
     <>
-      <PageHeader eyebrow={<Link to="/models">Models</Link>} title={m.display_name} description={m.description || undefined}>
+      <PageHeader title={m.display_name} description={m.description || undefined}>
         <div className="mt-3 flex flex-wrap gap-2">
           <Badge>{m.provider}</Badge>
           {m.model_type === "open_weight" ? <Badge tone="violet">Open weight</Badge> : <Badge tone="sky">Proprietary</Badge>}

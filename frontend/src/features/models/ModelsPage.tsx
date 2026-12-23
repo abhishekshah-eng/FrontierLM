@@ -28,7 +28,6 @@ export function ModelsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Models directory"
         title="Models"
         description="Every model in the registry. A model's identity is separate from where it runs (deployment) and how it is sampled (inference config)."
         actions={<input className={`${inputClass} w-64`} placeholder="Filter models…" value={q} onChange={(e) => setQ(e.target.value)} />}

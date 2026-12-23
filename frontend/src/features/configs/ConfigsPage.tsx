@@ -60,7 +60,6 @@ export function ConfigsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Inference configuration"
         title="Inference configs"
         description={
           <>

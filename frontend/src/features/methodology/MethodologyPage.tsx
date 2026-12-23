@@ -47,7 +47,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
 export function MethodologyPage() {
   return (
     <>
-      <PageHeader eyebrow="Methodology" title="How FrontierLM scores models" description="The rules behind every number on this site." />
+      <PageHeader title="How FrontierLM scores models" description="The rules behind every number on this site." />
       <div className="grid gap-4 md:grid-cols-2">
         {SECTIONS.map((s) => (
           <Card key={s.title} className="p-6">

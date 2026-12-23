@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
@@ -33,7 +33,6 @@ export function ExperimentDetailPage() {
   return (
     <>
       <PageHeader
-        eyebrow={<Link to="/experiments">Experiments</Link>}
         title={e.name}
         actions={
           <>

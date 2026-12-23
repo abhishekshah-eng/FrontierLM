@@ -12,7 +12,6 @@ export function ExperimentsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Experiments"
         title="Benchmark experiments"
         description="An experiment freezes one dataset version, one prompt version and a protocol, and runs it against one or more model targets."
         actions={

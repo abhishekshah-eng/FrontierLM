@@ -85,7 +85,6 @@ export function DatasetsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Dataset management"
         title="Datasets"
         description="Public benchmarks are imported from their source, normalized, checksummed and stored as immutable versions (Parquet in object storage, samples in Postgres). Re-importing identical content reuses the existing version."
       />

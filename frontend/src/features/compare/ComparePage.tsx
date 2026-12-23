@@ -54,7 +54,6 @@ export function ComparePage() {
   return (
     <>
       <PageHeader
-        eyebrow="Compare"
         title="Compare models"
         description={`Pick up to ${MAX} models to compare overall, per category and per subject on the same benchmark.`}
       />

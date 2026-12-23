@@ -12,7 +12,6 @@ export function BenchmarksPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Benchmarks directory"
         title="Benchmarks"
         description="Every benchmark we run, with its task type, category and current leader. More public benchmarks (GSM8K, GPQA, HumanEval…) plug in as new dataset loaders."
       />

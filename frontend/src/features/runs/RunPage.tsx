@@ -42,7 +42,7 @@ export function RunPage() {
   return (
     <>
       <PageHeader
-        eyebrow={<Link to={`/experiments/${d.run.experiment_id}`}>{d.experiment_name}</Link>}
+        meta={<Link className="link" to={`/experiments/${d.run.experiment_id}`}>← {d.experiment_name}</Link>}
         title={
           <span className="flex flex-wrap items-center gap-3">
             <Link to={`/models/${d.manifest_entry.model.slug}`} className="hover:text-brand-700">{d.run.model.display_name}</Link>
