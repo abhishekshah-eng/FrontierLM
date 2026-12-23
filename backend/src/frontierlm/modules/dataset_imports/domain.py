@@ -51,7 +51,7 @@ TASKS: dict[TaskType, TaskSpec] = {
         description="Word or competition problem with a final numeric/expression answer.",
         required_input=["question"],
         required_reference=["answer"],
-        default_evaluator="exact_match",
+        default_evaluator="numeric_match",
     ),
     TaskType.CLASSIFICATION: TaskSpec(
         label="Classification",
