@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "frontierlm",
+      "credentials": [{ "accessKey": "frontierlm", "secretKey": "frontierlm-secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}
