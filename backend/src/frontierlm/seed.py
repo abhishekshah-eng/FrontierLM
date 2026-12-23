@@ -59,6 +59,7 @@ MMLU_FIVE_SHOT = PromptTemplateCreate(
 # the sample's ``input`` fields at the top level (question, choices, text, prompt, labels…).
 GENERIC_TEMPLATES = [
     PromptTemplateCreate(
+        default_num_shots=0,
         slug="generic-mcq-0shot",
         name="Multiple choice (generic)",
         description="Any multiple-choice dataset: question + lettered options; reply 'Answer: X'.",
@@ -72,6 +73,7 @@ GENERIC_TEMPLATES = [
         notes="Pair with evaluator mcq_letter.",
     ),
     PromptTemplateCreate(
+        default_num_shots=0,
         slug="generic-short-answer",
         name="Short answer (generic)",
         description="Question → concise answer on a final 'Answer:' line.",
@@ -83,6 +85,7 @@ GENERIC_TEMPLATES = [
         notes="Pair with evaluator exact_match.",
     ),
     PromptTemplateCreate(
+        default_num_shots=0,
         slug="generic-math-cot",
         name="Math, step by step (generic)",
         description="Reason step by step, then give the final answer on an 'Answer:' line.",
@@ -94,6 +97,7 @@ GENERIC_TEMPLATES = [
         notes="Pair with evaluator numeric_match (or exact_match for symbolic answers).",
     ),
     PromptTemplateCreate(
+        default_num_shots=0,
         slug="generic-classification",
         name="Classification (generic)",
         description="Assign one label to a text; uses input.labels when the dataset provides them.",
@@ -107,6 +111,7 @@ GENERIC_TEMPLATES = [
         notes="Pair with evaluator exact_match.",
     ),
     PromptTemplateCreate(
+        default_num_shots=0,
         slug="generic-generation",
         name="Open generation (generic)",
         description="Passes input.prompt through unchanged (no automatic scoring yet).",
@@ -114,6 +119,7 @@ GENERIC_TEMPLATES = [
         user_template="{{ prompt }}",
     ),
     PromptTemplateCreate(
+        default_num_shots=0,
         slug="generic-multimodal-qa",
         name="Visual question answering (generic)",
         description="Question about attached media; short answer on an 'Answer:' line.",
