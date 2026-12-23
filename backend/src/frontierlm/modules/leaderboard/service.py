@@ -35,7 +35,10 @@ def _pct(x: float | None) -> float | None:
 
 def conditions_from_manifest(manifest: dict[str, Any], run_id: str) -> Conditions:
     p = manifest["protocol"]
-    params = manifest["runs"][run_id]["inference_config"]["params"]
+    cfg = manifest["runs"][run_id]["inference_config"]
+    params = cfg["params"]
+    adapter = manifest["runs"][run_id]["deployment"]["adapter"]
+    options = (cfg.get("provider_options") or {}).get(adapter, {})
     scope_parts = []
     if p.get("subsets"):
         scope_parts.append(f"{len(p['subsets'])} subsets")
@@ -46,11 +49,13 @@ def conditions_from_manifest(manifest: dict[str, Any], run_id: str) -> Condition
     scope = ", ".join(scope_parts) or "full"
     if scope != "full":
         scope += f" (seed {p.get('sample_seed', 0)})"
-    generation = {
+    generation: dict[str, Any] = {"config": f"{cfg.get('config_key', cfg['name'])}@v{cfg.get('version', 1)}"}
+    generation |= {
         k: params.get(k)
         for k in ("temperature", "top_p", "max_output_tokens", "thinking_budget")
         if params.get(k) is not None
     }
+    generation |= options
     body = {
         "dataset_version": manifest["dataset"]["version"],
         "split": p["split"],
