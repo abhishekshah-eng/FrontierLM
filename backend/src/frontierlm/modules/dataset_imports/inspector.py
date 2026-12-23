@@ -229,6 +229,9 @@ async def _inspect(
             ]
             extra = {"files": files}
         else:
+            collection = await _maybe_collection(import_id, files, workdir, store)
+            if collection is not None:
+                return collection
             m = await materialize_upload(files, store, workdir, settings.import_max_archive_bytes)
             sha = {f["name"]: f["sha256"] for f in m.files_meta}
             extra = {"files": [{**f, "sha256": sha.get(f["name"])} for f in files]}
@@ -252,6 +255,82 @@ async def _inspect(
     }
     out.update(extra)
     return out
+
+
+async def _maybe_collection(
+    import_id: uuid.UUID, files: list[dict[str, Any]], workdir: Path, store: ObjectStore
+) -> dict[str, Any] | None:
+    """A single uploaded ZIP that contains JSONL files is imported as a collection of datasets."""
+    from frontierlm.modules.dataset_imports.collection.prepare import archive_has_jsonl, inspect_collection
+    from frontierlm.modules.dataset_imports.collection.zipreader import ZipFormatError
+    from frontierlm.modules.dataset_imports.sources.base import sha256_file
+
+    done = [f for f in files if f.get("status") == "uploaded"]
+    if len(done) != 1 or not done[0]["name"].lower().endswith(".zip"):
+        return None
+    f = done[0]
+    local = workdir / "archive.zip"
+    try:
+        await store.download_file(f["key"], str(local))
+    except Exception as exc:
+        raise SourceError(f"could not read uploaded file {f['name']}: {exc}", retryable=True) from exc
+    try:
+        if not await asyncio.to_thread(archive_has_jsonl, local):
+            return None
+    except ZipFormatError as exc:
+        raise FormatError(f"{f['name']}: {exc}") from exc
+    sha = await asyncio.to_thread(sha256_file, local)
+    archive = {**f, "sha256": sha, "size": local.stat().st_size}
+    from frontierlm.modules.dataset_imports.service import default_name
+
+    out = await inspect_collection(
+        import_id,
+        archive,
+        default_name(f["name"]),
+        local,
+        workdir / "c",
+        store,
+        get_settings().import_max_archive_bytes,
+    )
+    out["files"] = [{**x, "sha256": sha} if x["file_id"] == f["file_id"] else x for x in files]
+    return out
+
+
+async def recheck_collection(import_id: uuid.UUID, store: ObjectStore | None = None) -> None:
+    """Worker job: re-run the reference check after the user edited the collection plan."""
+    from frontierlm.modules.dataset_imports.collection.config import CollectionConfig
+    from frontierlm.modules.dataset_imports.collection.prepare import recheck
+
+    settings = get_settings()
+    store = store or get_object_store()
+    async with session_scope() as s:
+        imp = await s.get(DatasetImport, import_id)
+        if imp is None or imp.status != ImportStatus.INSPECTING or imp.inspection.get("mode") != "collection":
+            return
+        inspection, config = dict(imp.inspection), CollectionConfig.model_validate(imp.collection)
+    workdir = Path(settings.import_workdir) / f"recheck-{import_id}"
+    shutil.rmtree(workdir, ignore_errors=True)
+    workdir.mkdir(parents=True, exist_ok=True)
+    try:
+        updated = await recheck(import_id, inspection, config, workdir, store)
+        async with session_scope() as s:
+            imp = await s.get(DatasetImport, import_id)
+            if imp is None or imp.status != ImportStatus.INSPECTING:
+                return
+            imp.inspection = updated
+            cfg = dict(imp.collection)
+            for d in cfg["datasets"]:  # new datasets get the suggested mapping
+                if not d.get("mapping"):
+                    d["mapping"] = updated["datasets"].get(d["key"], {}).get("suggested_mapping")
+            imp.collection = cfg
+            imp.status = ImportStatus.CONFIGURING
+            imp.progress = {}
+        log.info("import.rechecked", import_id=str(import_id))
+    except Exception as exc:
+        log.exception("import.recheck_crashed", import_id=str(import_id))
+        await _fail(import_id, f"{type(exc).__name__}: {exc}", "internal_error")
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
 
 
 def _summary(
