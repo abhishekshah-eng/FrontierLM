@@ -39,6 +39,9 @@ class ImportCreate(BaseModel):
     source: UploadSourceIn | UrlSourceIn | HuggingFaceSourceIn | DatasetVersionSourceIn = Field(
         ..., discriminator="type"
     )
+    target: dict[str, Any] | None = Field(
+        None, description="Destination, e.g. {'existing_slug': 'my-dataset'} to add a new version"
+    )
 
 
 class FileCreate(BaseModel):
