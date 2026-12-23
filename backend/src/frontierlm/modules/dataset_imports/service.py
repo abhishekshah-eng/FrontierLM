@@ -157,6 +157,14 @@ class ImportService:
         imp.sampling = {"enabled": src.type == "dataset_version"}
         imp.validation = ValidationPolicy().model_dump()
         imp.target = {"name": imp.name}
+        if body.target:
+            errors = self._validate_config(None, None, None, body.target)
+            if errors:
+                raise ValidationError("Invalid target", details={"errors": errors})
+            existing = body.target.get("existing_slug")
+            if existing and not await self.session.scalar(select(Dataset.id).where(Dataset.slug == existing)):
+                raise NotFoundError(f"Dataset '{existing}' not found")
+            imp.target = {**imp.target, **body.target}
         self.session.add(imp)
         await self.session.flush()
         if imp.status == ImportStatus.INSPECTING:
