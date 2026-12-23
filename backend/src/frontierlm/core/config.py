@@ -43,6 +43,14 @@ class Settings(BaseSettings):
 
     huggingface_endpoint: str = "https://huggingface.co"
 
+    # YAML inference configs (<model-id>--<variant>.yaml), synced into Postgres.
+    inference_configs_dir: str | None = None
+
+    def resolve_configs_dir(self) -> str | None:
+        candidates = [self.inference_configs_dir] if self.inference_configs_dir else []
+        candidates += ["configs/inference", "../configs/inference"]
+        return next((c for c in candidates if os.path.isdir(c)), None)
+
     def resolve_secret(self, ref: str | None) -> str | None:
         """Resolve a credential reference (an env var name) to its value.
 
