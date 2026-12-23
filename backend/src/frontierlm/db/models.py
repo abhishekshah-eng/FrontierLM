@@ -1,0 +1,28 @@
+"""Import every ORM model so that Base.metadata is complete (used by Alembic)."""
+
+from frontierlm.db.base import Base
+from frontierlm.modules.datasets.models import Dataset, DatasetSample, DatasetVersion
+from frontierlm.modules.evaluation.models import EvaluationRun, SampleScore
+from frontierlm.modules.experiments.models import Experiment, Run
+from frontierlm.modules.inference.models import InferenceAttempt, InferenceJob, InferenceResult
+from frontierlm.modules.prompts.models import PromptTemplate, PromptVersion
+from frontierlm.modules.registry.models import Deployment, InferenceConfig, Model
+
+__all__ = [
+    "Base",
+    "Dataset",
+    "DatasetSample",
+    "DatasetVersion",
+    "Deployment",
+    "EvaluationRun",
+    "Experiment",
+    "InferenceAttempt",
+    "InferenceConfig",
+    "InferenceJob",
+    "InferenceResult",
+    "Model",
+    "PromptTemplate",
+    "PromptVersion",
+    "Run",
+    "SampleScore",
+]
