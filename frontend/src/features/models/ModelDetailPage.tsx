@@ -6,14 +6,16 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { ScoreBar } from "@/components/ui/ScoreBar";
 import { StatTile } from "@/components/ui/StatTile";
 import { EmptyState, ErrorState, Spinner } from "@/components/ui/States";
+import { ConfigSummary } from "@/features/configs/ConfigSummary";
 import { ConditionsBadge } from "@/features/leaderboard/ConditionsBadge";
-import { useModel, useModelScores } from "@/hooks/queries";
+import { useInferenceConfigs, useModel, useModelScores } from "@/hooks/queries";
 import { fmtContext, fmtDate, fmtPct, fmtUsd } from "@/lib/format";
 
 export function ModelDetailPage() {
   const { slug = "" } = useParams();
   const model = useModel(slug);
   const scores = useModelScores(slug);
+  const configs = useInferenceConfigs({ model: slug });
 
   if (model.isLoading) return <Spinner />;
   if (model.error) return <ErrorState error={model.error} />;
@@ -100,6 +102,46 @@ export function ModelDetailPage() {
               </li>
             ))}
           </ul>
+        </Card>
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+        <Card>
+          <CardHeader title="Capabilities" subtitle="Configs are validated against these" />
+          <dl className="grid grid-cols-2 gap-x-3 gap-y-2 p-5 text-sm">
+            <dt className="text-slate-500">Thinking</dt>
+            <dd className="font-medium">{m.capabilities.thinking ?? "none"}</dd>
+            <dt className="text-slate-500">Controlled by</dt>
+            <dd className="font-medium">{m.capabilities.thinking_control ?? "—"}</dd>
+            <dt className="text-slate-500">Budget range</dt>
+            <dd className="font-medium">{m.capabilities.thinking_budget_range?.join("–") ?? "—"}</dd>
+            <dt className="text-slate-500">Max output</dt>
+            <dd className="font-medium">{m.capabilities.max_output_tokens?.toLocaleString() ?? "—"}</dd>
+          </dl>
+        </Card>
+        <Card className="lg:col-span-2">
+          <CardHeader
+            title="Inference configs"
+            subtitle={<code>{m.slug}--&lt;variant&gt;.yaml</code>}
+            actions={<Link className="link text-sm" to={`/configs?model=${m.slug}`}>Manage →</Link>}
+          />
+          {!configs.data?.length ? (
+            <EmptyState title="No configs for this model" action={<Link className="link" to={`/configs?model=${m.slug}`}>Add one →</Link>} />
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {configs.data.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3">
+                  <div>
+                    <div className="text-sm font-medium text-slate-900">
+                      {c.name} <Badge tone="brand">v{c.version}</Badge>
+                    </div>
+                    <div className="font-mono text-xs text-slate-500">{c.config_key}</div>
+                  </div>
+                  <div className="max-w-md"><ConfigSummary params={c.params} options={c.provider_options} /></div>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
       </div>
     </>
