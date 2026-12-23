@@ -15,7 +15,7 @@ export function Pagination({
   const page = Math.floor(offset / limit) + 1;
   const pages = Math.ceil(total / limit);
   return (
-    <div className="flex items-center justify-between border-t border-stone-100 px-4 py-3 text-sm text-stone-600">
+    <div className="flex items-center justify-between border-t border-line px-5 py-3 text-sm text-stone-600">
       <span>
         {offset + 1}–{Math.min(offset + limit, total)} of {total.toLocaleString()}
       </span>

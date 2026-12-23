@@ -46,3 +46,33 @@ export function scoreTone(score: number | null | undefined): "high" | "mid" | "l
   if (score >= 60) return "mid";
   return "low";
 }
+
+export const fmtBytes = (v: number | null | undefined) => {
+  if (v === null || v === undefined) return "—";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let n = v;
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) {
+    n /= 1024;
+    i++;
+  }
+  return `${n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)} ${units[i]}`;
+};
+
+export const fmtAgo = (iso: string | null | undefined) => {
+  if (!iso) return "—";
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  if (s < 86400 * 30) return `${Math.floor(s / 86400)}d ago`;
+  return fmtDate(iso);
+};
+
+/** Case-insensitive "all words appear somewhere in these fields" match for table search bars. */
+export function matchesQuery(q: string, ...fields: (string | number | null | undefined)[]): boolean {
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const hay = fields.filter((f) => f !== null && f !== undefined).join(" ").toLowerCase();
+  return words.every((w) => hay.includes(w));
+}

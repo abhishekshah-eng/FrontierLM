@@ -26,6 +26,14 @@
   .table-base tbody tr {
     @apply transition-colors hover:bg-[#faf9f6];
   }
+  /* Let per-cell utilities win over the table defaults (higher specificity than plain utilities). */
+  .table-base td.align-top {
+    @apply align-top;
+  }
+  .table-base td.whitespace-normal,
+  .table-base th.whitespace-normal {
+    @apply whitespace-normal;
+  }
   .table-base tbody tr:last-child td {
     @apply border-b-0;
   }
