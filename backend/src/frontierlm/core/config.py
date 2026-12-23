@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from functools import lru_cache
 
-from pydantic import Field, SecretStr
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -42,6 +42,19 @@ class Settings(BaseSettings):
     provider_timeout_seconds: float = 120.0
 
     huggingface_endpoint: str = "https://huggingface.co"
+
+    # Dataset imports
+    import_max_file_bytes: int = 5 * 1024**3  # per uploaded file
+    import_max_archive_bytes: int = 20 * 1024**3  # total uncompressed size of a ZIP
+    import_part_bytes: int = 8 * 1024**2  # upload chunk size (S3 multipart part)
+    import_max_asset_bytes: int = 100 * 1024**2
+    import_workdir: str = "/tmp/frontierlm-imports"
+    import_lease_seconds: int = 300
+    import_max_attempts: int = 3
+    import_allow_private_urls: bool = False  # SSRF guard for URL imports
+    huggingface_token: SecretStr | None = Field(  # for gated datasets
+        None, validation_alias=AliasChoices("HF_TOKEN", "HUGGINGFACE_TOKEN")
+    )
 
     # YAML inference configs (<model-id>--<variant>.yaml), synced into Postgres.
     inference_configs_dir: str | None = None
