@@ -7,7 +7,7 @@ import uuid
 from collections.abc import AsyncIterator
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, tuple_
 
 from frontierlm.db.session import session_scope
 from frontierlm.modules.dataset_imports.normalizer import RawRecord
@@ -37,7 +37,7 @@ async def version_batches(
         async with session_scope() as session:
             stmt = select(DatasetSample).where(DatasetSample.dataset_version_id == version_id)
             if last is not None:
-                stmt = stmt.where((DatasetSample.split, DatasetSample.ordinal) > last)
+                stmt = stmt.where(tuple_(DatasetSample.split, DatasetSample.ordinal) > tuple_(*last))
             stmt = stmt.order_by(DatasetSample.split, DatasetSample.ordinal).limit(size)
             rows = (await session.scalars(stmt)).all()
         if not rows:
