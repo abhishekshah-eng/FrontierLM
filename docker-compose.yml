@@ -13,7 +13,10 @@ x-backend: &backend
     S3_ACCESS_KEY: ${S3_ACCESS_KEY:-frontierlm}
     S3_SECRET_KEY: ${S3_SECRET_KEY:-frontierlm-secret}
     S3_BUCKET: ${S3_BUCKET:-frontierlm}
+    INFERENCE_CONFIGS_DIR: /app/configs/inference
     LOG_JSON: "true"
+  volumes:
+    - ./configs:/app/configs:ro
   depends_on:
     postgres: { condition: service_healthy }
     redis: { condition: service_healthy }
@@ -62,7 +65,7 @@ services:
 
   migrate:
     <<: *backend
-    command: ["sh", "-c", "alembic upgrade head && frontierlm seed"]
+    command: ["sh", "-c", "alembic upgrade head && frontierlm seed && frontierlm configs sync"]
     restart: "no"
 
   api:
