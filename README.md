@@ -1,0 +1,105 @@
+# FrontierLM
+
+A benchmarking platform for frontier AI models — **API models** (Gemini today; OpenAI / Anthropic next) and
+**GPU-hosted open-weight models** (vLLM / SGLang through the OpenAI-compatible adapter).
+The UI follows the [BenchLM.ai](https://benchlm.ai) model: leaderboards, benchmark and model directories,
+compare and methodology — but every score comes from our own reproducible runs.
+
+**MVP scope:** MMLU (57 subjects, 14,042 test questions) on the Gemini API, end to end.
+
+```
+Dataset version ─► Prompt version ─► Experiment (frozen manifest) ─► Jobs (sample × model)
+      │                                                                  │  Redis Streams
+      ▼                                                                  ▼
+ S3 (Parquet)                                         Inference workers ─► Adapter (Gemini / vLLM / mock)
+ Postgres (samples)                                          │ results (stored once)
+                                                             ▼
+                              Evaluation workers ─► scores + metrics ─► Leaderboard / Compare / Inspector
+```
+
+## Quick start (Docker)
+
+```bash
+cp .env.example .env          # then set GEMINI_API_KEY=... in .env (never commit it)
+make up                       # postgres, redis, object store, migrations+seed, api, workers, web
+docker compose exec api frontierlm dataset import mmlu    # or use the Datasets page
+```
+
+Open **http://localhost:3000** → *Run benchmark* → pick MMLU, a sample scope (start with the smoke test or 10 per
+subject — the Gemini free tier allows only 5–15 requests/minute) and the Gemini models → *Start*.
+
+API docs: http://localhost:8000/api/v1/docs · Health: `/ready` · Queues: `/queues` · Prometheus: `/metrics`
+
+> No key yet? Select **Mock (random baseline)** after creating it (see *Offline smoke test* below) — it exercises
+> the entire pipeline with no network calls and should score ≈25% on MMLU.
+
+## Local development
+
+```bash
+make setup        # .venv + backend deps, frontend deps, .env
+make infra        # postgres, redis, object store in Docker
+make migrate seed import-mmlu
+make api          # http://localhost:8000
+make worker       # all queues
+make web          # http://localhost:5173 (proxies /api to :8000)
+make check        # ruff + pytest + tsc
+```
+
+## Repository layout
+
+```
+backend/src/frontierlm/
+  core/          settings, logging, errors, hashing, shared schemas
+  db/            SQLAlchemy base + async sessions          migrations/ (Alembic)
+  infra/         object store (S3), Redis Streams queue, GCRA rate limiter, Prometheus metrics
+  modules/       one package per domain, each with models · schemas · service · router
+    datasets/      loaders (MMLU), versioned import, sample browsing
+    prompts/       versioned Jinja templates, sandboxed renderer, few-shot selection
+    registry/      models · deployments (API/GPU, credential *ref*, RPM) · inference configs
+    experiments/   protocol, frozen manifest, lifecycle, progress, sample inspector
+    inference/     adapters (gemini, openai_compatible, mock), orchestrator, job executor
+    evaluation/    evaluators (mcq_letter, exact_match), metrics (Wilson CI), re-scoring
+    leaderboard/   rankings, comparable-conditions check, model scores, overview
+  workers/       queue consumers (control, inference, evaluation) + reconciler
+  cli.py         frontierlm api | worker | seed | dataset import
+frontend/src/
+  lib/api/       typed client, types, endpoints        hooks/  React Query hooks
+  components/    ui primitives + app layout            features/  one folder per page area
+```
+
+## Design decisions
+
+| Concern | Decision |
+|---|---|
+| Reproducibility | Dataset, prompt and inference config are immutable + content-addressed. An experiment freezes them (and the protocol and evaluator version) into a checksummed manifest. |
+| Source of truth | Postgres owns job state; Redis Streams messages carry only IDs (at-least-once, idempotent consumers, `XAUTOCLAIM` for crashed workers, periodic reconciler). |
+| Idempotency | `job_key = sha256(run, sample, generation)` with `ON CONFLICT DO NOTHING`; jobs are claimed with a lease. |
+| Rate limits | Redis GCRA limiter shared by all workers, per deployment RPM; retries use exponential backoff + jitter and honour provider `RetryInfo`. |
+| Failures | Standard error codes. Transient → retry. Run-fatal (bad key, daily quota, unknown model) → **auto-pause** the run, keep jobs queued, resume later. Every failed attempt is recorded. |
+| Evaluation | Independent of inference: outputs are stored once and can be re-scored with a newer evaluator at zero API cost. |
+| Honest metrics | Accuracy over answered questions, coverage shown separately, Wilson 95% CI, conditions badge when rows are not apples-to-apples, no interpolation. |
+| Secrets | Deployments store the *name* of an env var (`GEMINI_API_KEY`), never the key. `.env` is git-ignored. |
+| Object storage | Any S3 API. Docker uses SeaweedFS (MinIO no longer publishes images); point `S3_*` at AWS S3 in production. |
+
+## Offline smoke test (no API key)
+
+```bash
+curl -X POST localhost:8000/api/v1/models -H 'content-type: application/json' \
+  -d '{"slug":"mock-random","display_name":"Mock (random baseline)","provider":"FrontierLM","model_type":"open_weight"}'
+curl -X POST localhost:8000/api/v1/deployments -H 'content-type: application/json' \
+  -d '{"model_slug":"mock-random","name":"mock-random (local)","adapter":"mock","provider_model_id":"mock","max_concurrency":16,"settings":{"failure_rate":0.1}}'
+```
+
+`failure_rate` injects retryable provider errors so you can watch retries and the failure-analysis panel.
+
+## Adding things
+
+- **A benchmark:** add a `DatasetLoader` in `modules/datasets/loaders/` and register it; add a prompt (seed or API) and, if needed, an evaluator.
+- **A provider:** add an `InferenceAdapter` in `modules/inference/adapters/` mapping to/from the standard request/response and error codes.
+- **A GPU model:** create a deployment with `adapter: openai_compatible`, `pathway: gpu`, `endpoint_url: http://<vllm-host>:8000/v1`.
+
+## Roadmap
+
+1. More benchmarks (GSM8K, GPQA, HumanEval with sandboxed execution, MMLU-Pro) → BenchLM-style weighted overall score.
+2. OpenAI and Anthropic adapters; vLLM deployment automation.
+3. gRPC API alongside REST; auth/RBAC; Grafana dashboards on the existing Prometheus metrics.
