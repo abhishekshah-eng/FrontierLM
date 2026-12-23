@@ -3,12 +3,14 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { Card, CardHeader } from "@/components/ui/Card";
+import { SearchInput } from "@/components/ui/SearchInput";
+import { TableToolbar } from "@/components/ui/TableToolbar";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { ScoreBar } from "@/components/ui/ScoreBar";
 import { EmptyState, Spinner } from "@/components/ui/States";
 import { queryKeys, useBenchmarks, useLeaderboard } from "@/hooks/queries";
 import { runsApi } from "@/lib/api/endpoints";
-import { fmtScore, humanize } from "@/lib/format";
+import { fmtScore, humanize, matchesQuery } from "@/lib/format";
 
 const MAX = 4;
 const COLORS = ["text-brand-700", "text-emerald-700", "text-violet-700", "text-amber-700"];
@@ -20,6 +22,7 @@ export function ComparePage() {
   const board = useLeaderboard(benchmark);
   const selected = (params.get("runs") ?? "").split(",").filter(Boolean);
   const [filter, setFilter] = useState("");
+  const [subjectQ, setSubjectQ] = useState("");
 
   useEffect(() => {
     // Default: compare the top two models.
@@ -61,10 +64,10 @@ export function ComparePage() {
         <Card className="lg:col-span-1">
           <CardHeader title="Models" subtitle={board.data?.benchmark.name} />
           <div className="p-3">
-            <input className="mb-2 w-full rounded-md border border-stone-200 px-2 py-1.5 text-sm" placeholder="Filter…" value={filter} onChange={(e) => setFilter(e.target.value)} />
+            <SearchInput className="mb-2" size="md" value={filter} onChange={setFilter} placeholder="Search models" shortcut={false} />
             <ul className="space-y-1">
               {(board.data?.rows ?? [])
-                .filter((r) => r.model.display_name.toLowerCase().includes(filter.toLowerCase()))
+                .filter((r) => matchesQuery(filter, r.model.display_name, r.model.provider, r.experiment_name))
                 .map((r) => (
                   <li key={r.run_id}>
                     <label className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-stone-50">
@@ -127,6 +130,7 @@ export function ComparePage() {
 
               <Card>
                 <CardHeader title="Per subject" subtitle="Largest spread first" />
+                <TableToolbar q={subjectQ} onQ={setSubjectQ} placeholder="Search subjects" />
                 <div className="max-h-[36rem] overflow-auto">
                   <table className="table-base">
                     <thead className="sticky top-0">
@@ -138,6 +142,7 @@ export function ComparePage() {
                     </thead>
                     <tbody className="divide-y divide-stone-100">
                       {subsets
+                        .filter((s) => matchesQuery(subjectQ, s, humanize(s)))
                         .map((s) => {
                           const vals = details.map((d) => pct(d!.evaluation?.metrics.by_subset[s]?.accuracy));
                           const nums = vals.filter((v): v is number => v !== null);
