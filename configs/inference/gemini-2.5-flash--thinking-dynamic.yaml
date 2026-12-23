@@ -1,0 +1,11 @@
+id: gemini-2.5-flash--thinking-dynamic
+model: gemini-2.5-flash
+name: Thinking dynamic
+description: The model decides how much to think (thinking_budget -1). Use for hard reasoning benchmarks.
+tags: [greedy, thinking]
+generation:
+  temperature: 0
+  max_output_tokens: 16384
+provider_options:
+  gemini:
+    thinking_budget: -1

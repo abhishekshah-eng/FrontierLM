@@ -1,0 +1,11 @@
+id: gemini-2.5-flash--default
+model: gemini-2.5-flash
+name: Default (no thinking)
+description: Greedy decoding with thinking disabled. Fast and cheap baseline for multiple-choice benchmarks.
+tags: [greedy, no-thinking]
+generation:
+  temperature: 0
+  max_output_tokens: 256
+provider_options:
+  gemini:
+    thinking_budget: 0

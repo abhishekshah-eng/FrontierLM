@@ -1,0 +1,11 @@
+id: gemini-2.5-pro--thinking-dynamic
+model: gemini-2.5-pro
+name: Thinking dynamic
+description: The model decides how much to think. Highest quality, highest cost.
+tags: [greedy, thinking]
+generation:
+  temperature: 0
+  max_output_tokens: 32768
+provider_options:
+  gemini:
+    thinking_budget: -1

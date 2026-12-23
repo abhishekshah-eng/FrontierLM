@@ -1,0 +1,8 @@
+id: mock-random--default
+model: mock-random
+name: Default
+description: Offline random baseline — no options.
+tags: [baseline]
+generation:
+  temperature: 0
+  max_output_tokens: 16

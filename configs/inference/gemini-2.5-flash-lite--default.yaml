@@ -1,0 +1,11 @@
+id: gemini-2.5-flash-lite--default
+model: gemini-2.5-flash-lite
+name: Default (no thinking)
+description: Greedy decoding with thinking disabled (Flash-Lite's default behaviour, stated explicitly).
+tags: [greedy, no-thinking]
+generation:
+  temperature: 0
+  max_output_tokens: 256
+provider_options:
+  gemini:
+    thinking_budget: 0
