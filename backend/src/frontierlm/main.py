@@ -17,6 +17,7 @@ from frontierlm.db.session import get_engine
 from frontierlm.modules.datasets.router import router as datasets_router
 from frontierlm.modules.evaluation.router import router as evaluation_router
 from frontierlm.modules.experiments.router import router as experiments_router
+from frontierlm.modules.inference_configs.router import router as inference_configs_router
 from frontierlm.modules.leaderboard.router import router as leaderboard_router
 from frontierlm.modules.prompts.router import router as prompts_router
 from frontierlm.modules.registry.router import router as registry_router
@@ -57,6 +58,7 @@ def create_app() -> FastAPI:
         datasets_router,
         prompts_router,
         registry_router,
+        inference_configs_router,
         experiments_router,
         evaluation_router,
     ):
