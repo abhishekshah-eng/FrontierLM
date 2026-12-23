@@ -3,6 +3,8 @@ name: frontierlm
 x-backend: &backend
   build:
     context: ./backend
+    additional_contexts:
+      configs: ./configs   # YAML inference configs are baked into the image
   env_file:
     - path: .env
       required: false
@@ -15,8 +17,6 @@ x-backend: &backend
     S3_BUCKET: ${S3_BUCKET:-frontierlm}
     INFERENCE_CONFIGS_DIR: /app/configs/inference
     LOG_JSON: "true"
-  volumes:
-    - ./configs:/app/configs:ro
   depends_on:
     postgres: { condition: service_healthy }
     redis: { condition: service_healthy }
