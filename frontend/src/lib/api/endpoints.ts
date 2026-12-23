@@ -1,10 +1,21 @@
 /** One function per backend endpoint, grouped by resource. */
 
-import { apiFetch } from "./client";
+import { API_BASE, apiFetch } from "./client";
 import type {
   BenchmarkInfo,
   Dataset,
+  DatasetImport,
+  DatasetImportSummary,
   DatasetLoader,
+  DatasetTarget,
+  HfDescribe,
+  HfSearchResult,
+  ImportFile,
+  ImportOptions,
+  MappingSpec,
+  PreviewResult,
+  SamplingSpec,
+  ValidationPolicy,
   DatasetSample,
   DatasetVersion,
   EvaluationRun,
@@ -43,8 +54,50 @@ export const datasetsApi = {
   loaders: () => apiFetch<DatasetLoader[]>("/datasets/loaders"),
   import: (loader: string, options: Record<string, unknown> = {}) =>
     apiFetch<DatasetVersion>("/datasets/import", { method: "POST", body: { loader, options } }),
-  samples: (slug: string, version: number, q: { split?: string; subset?: string; limit?: number; offset?: number }) =>
+  samples: (slug: string, version: number, q: { split?: string; subset?: string; q?: string; limit?: number; offset?: number }) =>
     apiFetch<Page<DatasetSample>>(`/datasets/${slug}/versions/${version}/samples`, { query: q }),
+};
+
+export const assetUrl = (assetId: string) => `${API_BASE}/assets/${assetId}`;
+
+type ImportConfig = {
+  mapping?: Partial<MappingSpec>;
+  sampling?: Partial<SamplingSpec>;
+  validation?: Partial<ValidationPolicy>;
+  target?: DatasetTarget;
+};
+export type ImportSourceIn =
+  | { type: "upload"; name?: string }
+  | { type: "url"; url: string; name?: string }
+  | { type: "huggingface"; repo: string; config?: string | null; splits?: string[] | null; name?: string }
+  | { type: "dataset_version"; dataset_slug: string; version: number; name?: string };
+
+export const importsApi = {
+  options: () => apiFetch<ImportOptions>("/imports/options"),
+  list: (q: { q?: string; status?: string; limit?: number; offset?: number } = {}) =>
+    apiFetch<Page<DatasetImportSummary>>("/imports", { query: q }),
+  get: (id: UUID) => apiFetch<DatasetImport>(`/imports/${id}`),
+  create: (source: ImportSourceIn) => apiFetch<DatasetImport>("/imports", { method: "POST", body: { source } }),
+  remove: (id: UUID) => apiFetch<void>(`/imports/${id}`, { method: "DELETE" }),
+  addFile: (id: UUID, file: { name: string; size: number; content_type?: string }) =>
+    apiFetch<ImportFile>(`/imports/${id}/files`, { method: "POST", body: file }),
+  completeFile: (id: UUID, fileId: string) =>
+    apiFetch<ImportFile>(`/imports/${id}/files/${fileId}/complete`, { method: "POST" }),
+  removeFile: (id: UUID, fileId: string) => apiFetch<void>(`/imports/${id}/files/${fileId}`, { method: "DELETE" }),
+  inspect: (id: UUID) => apiFetch<DatasetImport>(`/imports/${id}/inspect`, { method: "POST" }),
+  configure: (id: UUID, body: ImportConfig) => apiFetch<DatasetImport>(`/imports/${id}/config`, { method: "PUT", body }),
+  preview: (id: UUID, mapping: Partial<MappingSpec>) =>
+    apiFetch<PreviewResult>(`/imports/${id}/preview`, { method: "POST", body: { mapping } }),
+  estimate: (id: UUID, sampling: Partial<SamplingSpec>) =>
+    apiFetch<{ population: number | null; selected: number | null; seed: number | null }>(`/imports/${id}/estimate`, {
+      method: "POST",
+      body: { sampling },
+    }),
+  start: (id: UUID, body: ImportConfig) => apiFetch<DatasetImport>(`/imports/${id}/start`, { method: "POST", body }),
+  retry: (id: UUID) => apiFetch<DatasetImport>(`/imports/${id}/retry`, { method: "POST" }),
+  cancel: (id: UUID) => apiFetch<DatasetImport>(`/imports/${id}/cancel`, { method: "POST" }),
+  hfSearch: (q: string) => apiFetch<HfSearchResult[]>("/imports/huggingface/search", { query: { q } }),
+  hfDescribe: (repo: string) => apiFetch<HfDescribe>("/imports/huggingface/describe", { query: { repo } }),
 };
 
 export const promptsApi = {

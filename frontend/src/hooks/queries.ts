@@ -6,6 +6,7 @@ import {
   configsApi,
   datasetsApi,
   evaluationApi,
+  importsApi,
   experimentsApi,
   leaderboardApi,
   promptsApi,
@@ -23,6 +24,11 @@ export const queryKeys = {
   dataset: (slug: string) => ["datasets", slug] as const,
   loaders: ["loaders"] as const,
   samples: (slug: string, v: number, q: object) => ["samples", slug, v, q] as const,
+  imports: (q: object = {}) => ["imports", q] as const,
+  importItem: (id: UUID) => ["imports", "detail", id] as const,
+  importOptions: ["imports", "options"] as const,
+  hfSearch: (q: string) => ["hf", "search", q] as const,
+  hfDescribe: (repo: string) => ["hf", "describe", repo] as const,
   prompts: ["prompts"] as const,
   models: ["models"] as const,
   model: (slug: string) => ["models", slug] as const,
@@ -61,7 +67,7 @@ export const useLoaders = () => useQuery({ queryKey: queryKeys.loaders, queryFn:
 export const useDatasetSamples = (
   slug: string,
   version: number | undefined,
-  q: { split?: string; subset?: string; limit?: number; offset?: number },
+  q: { split?: string; subset?: string; q?: string; limit?: number; offset?: number },
 ) =>
   useQuery({
     queryKey: queryKeys.samples(slug, version ?? 0, q),
@@ -76,6 +82,38 @@ export function useImportDataset() {
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.datasets }),
   });
 }
+
+export const useDataset = (slug: string) =>
+  useQuery({ queryKey: queryKeys.dataset(slug), queryFn: () => datasetsApi.get(slug) });
+
+// ---- dataset imports ----------------------------------------------------------------------------
+const ACTIVE_IMPORT = ["inspecting", "queued", "processing"];
+export const useImportOptions = () =>
+  useQuery({ queryKey: queryKeys.importOptions, queryFn: importsApi.options, staleTime: Infinity });
+export const useImports = (q: { q?: string; status?: string; limit?: number; offset?: number } = {}) =>
+  useQuery({
+    queryKey: queryKeys.imports(q),
+    queryFn: () => importsApi.list(q),
+    placeholderData: keepPreviousData,
+    refetchInterval: (query) => (query.state.data?.items.some((i) => ACTIVE_IMPORT.includes(i.status)) ? 2000 : false),
+  });
+export const useImport = (id: UUID | undefined) =>
+  useQuery({
+    queryKey: queryKeys.importItem(id ?? ""),
+    queryFn: () => importsApi.get(id!),
+    enabled: !!id,
+    refetchInterval: (query) => (query.state.data && ACTIVE_IMPORT.includes(query.state.data.status) ? 1000 : false),
+  });
+export const useHfSearch = (q: string) =>
+  useQuery({
+    queryKey: queryKeys.hfSearch(q),
+    queryFn: () => importsApi.hfSearch(q),
+    enabled: q.trim().length >= 2,
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  });
+export const useHfDescribe = (repo: string | null) =>
+  useQuery({ queryKey: queryKeys.hfDescribe(repo ?? ""), queryFn: () => importsApi.hfDescribe(repo!), enabled: !!repo, staleTime: 300_000 });
 
 export const usePrompts = () => useQuery({ queryKey: queryKeys.prompts, queryFn: promptsApi.list });
 export const useModels = () => useQuery({ queryKey: queryKeys.models, queryFn: registryApi.models });

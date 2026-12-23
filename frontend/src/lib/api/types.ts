@@ -30,6 +30,10 @@ export interface DatasetVersion {
   subsets: Record<string, SubsetInfo>;
   error: string | null;
   created_at: string;
+  task_type?: string | null;
+  import_id?: UUID | null;
+  parent_version_id?: UUID | null;
+  import_options?: Record<string, unknown>;
 }
 
 export interface Dataset {
@@ -67,6 +71,251 @@ export interface DatasetSample {
   input: { question?: string; choices?: string[]; subject_name?: string; [k: string]: unknown };
   reference: { answer?: string; [k: string]: unknown };
   metadata: Record<string, unknown>;
+  task_type?: string | null;
+  assets?: SampleAsset[];
+}
+
+export interface SampleAsset {
+  asset_id?: UUID;
+  sha256?: string;
+  kind: string;
+  mime?: string;
+  size?: number;
+  name?: string;
+  role?: string;
+  url?: string;
+}
+
+// ---- dataset imports --------------------------------------------------------------------------
+export type ImportStatus = "uploading" | "inspecting" | "configuring" | "queued" | "processing" | "completed" | "failed" | "cancelled";
+export type ImportSourceType = "upload" | "url" | "huggingface" | "dataset_version";
+export type TaskType = "multiple_choice" | "short_answer" | "math" | "classification" | "generation" | "multimodal_qa";
+
+export interface TransformStep {
+  op: string;
+  [arg: string]: unknown;
+}
+export interface FieldSource {
+  kind: "path" | "combine" | "template" | "constant";
+  path?: string;
+  paths?: string[];
+  template?: string;
+  value?: unknown;
+}
+export interface FieldMapping {
+  target: string;
+  source: FieldSource;
+  transforms?: TransformStep[];
+  default?: unknown;
+}
+export interface AssetMapping {
+  path: string;
+  kind?: "auto" | "image" | "audio" | "video" | "document";
+  role?: string;
+  resolve?: "auto" | "bytes" | "archive_path" | "url";
+}
+export interface MappingSpec {
+  task_type: TaskType;
+  fields: FieldMapping[];
+  assets: AssetMapping[];
+  unmapped: "metadata" | "drop";
+  default_split: string;
+}
+export interface SamplingSpec {
+  enabled: boolean;
+  size_mode: "count" | "percent";
+  size: number;
+  method: "deterministic" | "random";
+  seed?: number | null;
+  stratify_by: ("split" | "category" | "subset")[];
+  splits?: string[] | null;
+  seed_used?: number;
+}
+export interface ValidationPolicy {
+  on_invalid: "skip" | "fail";
+  max_invalid_percent: number;
+  dedupe: "skip_duplicates" | "keep" | "fail";
+}
+export interface DatasetTarget {
+  name?: string | null;
+  slug?: string | null;
+  existing_slug?: string | null;
+  description?: string;
+  category?: string;
+}
+export interface SchemaField {
+  path: string;
+  types: string[];
+  present: number;
+  nulls: number;
+  distinct: number;
+  examples: unknown[];
+  role: string | null;
+  avg_len?: number | null;
+  children?: SchemaField[];
+  [k: string]: unknown;
+}
+export interface DataFileInfo {
+  name: string;
+  format: string;
+  size: number | null;
+  split_hint: string | null;
+  rows: number | null;
+}
+export interface Inspection {
+  data_files: DataFileInfo[];
+  schema: SchemaField[];
+  total_rows: number | null;
+  profiled_rows: number;
+  split_hints: Record<string, number>;
+  preview_rows: { file: string; split_hint: string | null; row: Record<string, unknown> }[];
+  archive_assets?: number;
+}
+export interface ImportFile {
+  file_id: string;
+  name: string;
+  size: number;
+  status: "uploading" | "uploaded";
+  part_size: number;
+  parts_total: number;
+  sha256?: string | null;
+}
+export interface IssueExample {
+  file: string;
+  row: number;
+  field: string | null;
+  message: string;
+}
+export interface IssueSummary {
+  code: string;
+  label: string;
+  count: number;
+  examples: IssueExample[];
+}
+export interface ImportReport {
+  rows_read?: number;
+  rows_valid?: number;
+  rows_written?: number;
+  invalid_records?: number;
+  duplicates_skipped?: number;
+  skipped_by_split?: number;
+  issues?: IssueSummary[];
+  sampling?: Partial<SamplingSpec> & { population?: number; selected?: number; strata?: Record<string, { selected: number; population: number }> };
+  splits?: Record<string, number>;
+  assets_bytes_written?: number;
+  duration_s?: number;
+  identical_to_version?: number;
+}
+export interface ImportProgress {
+  stage?: string;
+  rows_read?: number;
+  rows_valid?: number;
+  rows_invalid?: number;
+  rows_selected?: number;
+  rows_written?: number;
+  rows_per_s?: number;
+  elapsed_s?: number;
+}
+export interface DatasetImport {
+  id: UUID;
+  name: string;
+  status: ImportStatus;
+  source_type: ImportSourceType;
+  source: Record<string, unknown>;
+  files: ImportFile[];
+  source_revision: string | null;
+  inspection: Partial<Inspection>;
+  suggestion: { mapping?: MappingSpec; notes?: string[] };
+  mapping: Partial<MappingSpec>;
+  sampling: Partial<SamplingSpec>;
+  validation: Partial<ValidationPolicy>;
+  target: DatasetTarget;
+  progress: ImportProgress;
+  report: ImportReport;
+  error: string | null;
+  error_code: string | null;
+  attempts: number;
+  cancel_requested: boolean;
+  dataset_id: UUID | null;
+  dataset_version_id: UUID | null;
+  dataset_slug: string | null;
+  dataset_version: number | null;
+  created_at: string;
+  updated_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+export interface DatasetImportSummary {
+  id: UUID;
+  name: string;
+  status: ImportStatus;
+  source_type: ImportSourceType;
+  progress: ImportProgress;
+  error: string | null;
+  created_at: string;
+  finished_at: string | null;
+  dataset_slug: string | null;
+  dataset_version: number | null;
+  total_rows: number | null;
+  rows_written: number | null;
+}
+export interface ImportOptions {
+  formats: string[];
+  extensions: string[];
+  max_file_bytes: number;
+  part_bytes: number;
+  transforms: { op: string; description: string }[];
+  task_types: {
+    value: TaskType;
+    label: string;
+    description: string;
+    required_input: string[];
+    required_reference: string[];
+    requires_assets: boolean;
+    evaluator: string | null;
+  }[];
+}
+export interface PreviewResult {
+  rows: number;
+  valid: number;
+  invalid: number;
+  issues: { code: string; label: string; count: number }[];
+  samples: {
+    file: string;
+    row: number;
+    valid: boolean;
+    issues: { code: string; label: string; field: string | null; message: string }[];
+    sample: {
+      external_id: string;
+      split: string;
+      subset: string | null;
+      category: string | null;
+      task_type: string;
+      input: Record<string, unknown>;
+      reference: Record<string, unknown>;
+      metadata: Record<string, unknown>;
+      assets: { path: string; kind: string; role: string }[];
+    } | null;
+  }[];
+  splits: Record<string, number>;
+  mapping_errors: string[];
+}
+export interface HfSearchResult {
+  repo: string;
+  downloads: number;
+  likes: number;
+  gated: boolean;
+  tags: string[];
+  last_modified: string | null;
+}
+export interface HfDescribe {
+  repo: string;
+  sha: string | null;
+  license?: string | null;
+  gated: boolean;
+  description: string;
+  downloads?: number | null;
+  configs: { name: string; splits: { split: string; num_rows: number | null }[] }[];
 }
 
 // ---- prompts --------------------------------------------------------------------------------
