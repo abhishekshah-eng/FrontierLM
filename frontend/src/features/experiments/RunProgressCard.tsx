@@ -23,7 +23,10 @@ export function RunProgressCard({ run, progress, entry }: { run: Run; progress?:
             <StatusBadge status={run.status} />
           </div>
           <div className="mt-0.5 text-xs text-slate-500">
-            {entry?.deployment.name} · {entry?.inference_config.name}
+            {entry?.deployment.name} ·{" "}
+            <span className="font-mono">
+              {entry?.inference_config.config_key ? `${entry.inference_config.config_key}@v${entry.inference_config.version}` : entry?.inference_config.name}
+            </span>
           </div>
         </div>
         {(run.status === "completed" || run.status === "evaluating") && (

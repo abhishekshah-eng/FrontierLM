@@ -9,6 +9,7 @@ import { ScoreBar } from "@/components/ui/ScoreBar";
 import { StatTile } from "@/components/ui/StatTile";
 import { EmptyState, ErrorState, Spinner } from "@/components/ui/States";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { ConfigSummary } from "@/features/configs/ConfigSummary";
 import { useDatasets, useRescore, useRun } from "@/hooks/queries";
 import { fmtCompact, fmtMs, fmtPct, fmtScore, fmtUsd } from "@/lib/format";
 
@@ -31,7 +32,7 @@ export function RunPage() {
   const metrics = d.evaluation?.metrics;
   const version = datasets.data?.find((x) => x.slug === d.dataset.slug)?.versions.find((v) => v.version === d.dataset.version);
   const subsetCategory = Object.fromEntries(Object.entries(version?.subsets ?? {}).map(([k, v]) => [k, v.category]));
-  const params = d.manifest_entry.inference_config?.params ?? {};
+  const cfg = d.manifest_entry.inference_config;
 
   const selectSubset = (s: string) => {
     setSubset(s);
@@ -61,10 +62,10 @@ export function RunPage() {
           <StatusBadge status={d.run.status} />
           <Badge tone="neutral">{d.prompt.slug}@v{d.prompt.version}</Badge>
           <Badge tone="neutral">{d.protocol.num_shots}-shot</Badge>
-          <Badge tone="neutral">{d.manifest_entry.inference_config.name}</Badge>
-          {Object.entries(params).filter(([, v]) => v !== null && !(Array.isArray(v) && !v.length)).map(([k, v]) => (
-            <Badge key={k} tone="neutral" className="font-mono">{k}={String(v)}</Badge>
-          ))}
+          <Link to={cfg.config_key ? `/configs?model=${d.manifest_entry.model.slug}` : "#"}>
+            <Badge tone="brand" className="font-mono">{cfg.config_key ? `${cfg.config_key}@v${cfg.version}` : cfg.name}</Badge>
+          </Link>
+          <ConfigSummary params={cfg.params} options={cfg.provider_options ? { [d.manifest_entry.deployment.adapter]: cfg.provider_options[d.manifest_entry.deployment.adapter] ?? {} } : undefined} />
           {d.evaluation && <Badge tone="violet">{d.evaluation.evaluator}@{d.evaluation.evaluator_version}</Badge>}
         </div>
       </PageHeader>
