@@ -10,7 +10,8 @@ WORKDIR /app
 # Install dependencies first for better layer caching.
 COPY pyproject.toml ./
 RUN mkdir -p src/frontierlm && touch src/frontierlm/__init__.py \
-    && pip install . && pip uninstall -y frontierlm
+    && pip install . && pip uninstall -y frontierlm \
+    && rm -rf build src/frontierlm src/*.egg-info
 
 COPY . .
 RUN pip install --no-deps . \
