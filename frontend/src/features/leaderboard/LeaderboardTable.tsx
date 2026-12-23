@@ -1,33 +1,35 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
-import { Badge } from "@/components/ui/Badge";
-import { ScoreBar } from "@/components/ui/ScoreBar";
+import { StatusDot } from "@/components/ui/Badge";
+import { ScoreValue } from "@/components/ui/ScoreValue";
 import { EmptyState } from "@/components/ui/States";
+import { CompareButton } from "@/features/compare/CompareButton";
+import { ModelCell } from "@/features/models/ModelCell";
 import type { LeaderboardRow } from "@/lib/api/types";
-import { fmtContext, fmtPct, fmtScore, fmtUsd, scoreTone } from "@/lib/format";
+import { fmtPct, fmtScore, fmtUsd, scoreTone } from "@/lib/format";
+import { blendedPrice } from "@/lib/models";
 
-import { ConditionsBadge } from "./ConditionsBadge";
+import { conditionsSummary } from "./ConditionsBadge";
 
 const CATEGORY_ORDER = ["STEM", "Humanities", "Social Sciences", "Other"];
-const CATEGORY_ABBR: Record<string, string> = { STEM: "STEM", Humanities: "Hum", "Social Sciences": "Soc", Other: "Other" };
+const CATEGORY_ABBR: Record<string, string> = { STEM: "STEM", Humanities: "Hum.", "Social Sciences": "Soc.", Other: "Other" };
 
-function RankCell({ rank }: { rank: number }) {
-  const medal = rank === 1 ? "bg-amber-100 text-amber-800" : rank === 2 ? "bg-stone-200 text-stone-700" : rank === 3 ? "bg-orange-100 text-orange-800" : "text-stone-500";
-  return <span className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold ${medal}`}>{rank}</span>;
-}
-
-function CategoryChip({ label, value }: { label: string; value: number | null }) {
+function CategoryCell({ label, value }: { label: string; value: number | null }) {
   const tone = scoreTone(value);
-  const color = tone === "high" ? "text-emerald-700" : tone === "mid" ? "text-brand-700" : tone === "low" ? "text-amber-700" : "text-stone-400";
+  const bar = tone === "high" ? "bg-emerald-500" : tone === "mid" ? "bg-brand-500" : tone === "low" ? "bg-amber-500" : "bg-stone-300";
   return (
-    <div className="flex flex-col items-center px-1.5" title={`${label}: ${fmtScore(value)}`}>
-      <span className={`text-xs font-semibold tabular-nums ${color}`}>{fmtScore(value, 0)}</span>
-      <span className="text-[10px] uppercase tracking-wide text-stone-400">{CATEGORY_ABBR[label] ?? label.slice(0, 5)}</span>
+    <div className="w-9" title={`${label}: ${fmtScore(value)}`}>
+      <div className="text-sm tabular-nums text-stone-900">{fmtScore(value, 0)}</div>
+      <div className="mt-1 h-1 rounded-full bg-stone-100">
+        {value !== null && <div className={`h-1 rounded-full ${bar}`} style={{ width: `${value}%` }} />}
+      </div>
+      <div className="mt-0.5 text-[10px] text-stone-500">{CATEGORY_ABBR[label] ?? label.slice(0, 5)}</div>
     </div>
   );
 }
 
 export function LeaderboardTable({ rows, categories }: { rows: LeaderboardRow[]; categories?: string[] }) {
+  const navigate = useNavigate();
   if (!rows.length) {
     return (
       <EmptyState
@@ -52,64 +54,52 @@ export function LeaderboardTable({ rows, categories }: { rows: LeaderboardRow[];
       <table className="table-base">
         <thead>
           <tr>
-            <th className="w-12">Rank</th>
+            <th className="w-12">Rank ↓</th>
             <th>Model</th>
-            <th>Type</th>
-            <th className="text-right">Context</th>
             <th>Score</th>
             {cats.length > 0 && <th>Categories</th>}
-            <th className="text-right">Coverage</th>
-            <th className="text-right" title="Output price per 1M tokens">
-              Price / 1M out
-            </th>
+            <th title="3:1 input:output blend, USD per 1M tokens">Blended $ / 1M</th>
             <th>Evidence</th>
             <th />
           </tr>
         </thead>
-        <tbody className="divide-y divide-stone-100 bg-white">
+        <tbody>
           {rows.map((r) => (
-            <tr key={r.run_id}>
-              <td>
-                <RankCell rank={r.rank} />
+            <tr key={r.run_id} className="cursor-pointer" onClick={() => navigate(`/runs/${r.run_id}`)}>
+              <td className="text-stone-500">#{r.rank}</td>
+              <td onClick={(e) => e.stopPropagation()}>
+                <ModelCell
+                  slug={r.model.slug}
+                  name={r.model.display_name}
+                  provider={r.model.provider}
+                  detail={r.model.model_type === "open_weight" ? "Open weight" : "Proprietary"}
+                />
               </td>
               <td>
-                <Link to={`/models/${r.model.slug}`} className="font-semibold text-stone-900 hover:text-brand-700">
-                  {r.model.display_name}
-                </Link>
-                <div className="text-xs text-stone-500">{r.model.provider}</div>
-              </td>
-              <td>
-                {r.model.model_type === "open_weight" ? <Badge tone="violet">Open weight</Badge> : <Badge tone="sky">Proprietary</Badge>}
-              </td>
-              <td className="text-right tabular-nums">{fmtContext(r.model.context_window)}</td>
-              <td>
-                <ScoreBar score={r.score} ci={r.ci95} />
-                {r.ci95 && (
-                  <div className="mt-0.5 pl-[3.6rem] text-[11px] tabular-nums text-stone-400">
-                    95% CI {fmtScore(r.ci95[0])}–{fmtScore(r.ci95[1])} · n={r.answered.toLocaleString()}
-                  </div>
-                )}
+                <ScoreValue score={r.score} />
+                <div className="text-[11px] tabular-nums text-stone-500">
+                  {r.ci95 ? `±${((r.ci95[1] - r.ci95[0]) / 2).toFixed(1)} · n=${r.answered.toLocaleString()}` : `n=${r.answered}`}
+                  {r.coverage < 1 && <span className="text-amber-700"> · {fmtPct(r.coverage, 0)} answered</span>}
+                </div>
               </td>
               {cats.length > 0 && (
                 <td>
-                  <div className="flex divide-x divide-stone-100">
+                  <div className="flex gap-2">
                     {cats.map((c) => (
-                      <CategoryChip key={c} label={c} value={r.by_category[c] ?? null} />
+                      <CategoryCell key={c} label={c} value={r.by_category[c] ?? null} />
                     ))}
                   </div>
                 </td>
               )}
-              <td className="text-right tabular-nums">
-                <span className={r.coverage < 1 ? "text-amber-700" : ""}>{fmtPct(r.coverage, 0)}</span>
-              </td>
-              <td className="text-right tabular-nums">{fmtUsd(r.model.output_price_per_mtok)}</td>
-              <td>
-                <ConditionsBadge conditions={r.conditions} comparable={r.comparable} />
+              <td className="tabular-nums">{fmtUsd(blendedPrice(r.model))}</td>
+              <td title={conditionsSummary(r.conditions)}>
+                <StatusDot tone={r.comparable ? "green" : "amber"}>{r.comparable ? "Comparable" : "Different conditions"}</StatusDot>
+                <div className="mt-0.5 text-[11px] text-stone-500">
+                  {r.conditions.num_shots}-shot · {r.conditions.sample_scope === "full" ? "full set" : "subset"}
+                </div>
               </td>
               <td className="text-right">
-                <Link to={`/runs/${r.run_id}`} className="link text-xs">
-                  Details →
-                </Link>
+                <CompareButton runId={r.run_id} />
               </td>
             </tr>
           ))}
