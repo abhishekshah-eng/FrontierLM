@@ -159,7 +159,7 @@ export function CollectionReportView({ imp }: { imp: DatasetImport }) {
             </p>
           </div>
           <div className="overflow-x-auto">
-            <table className="table-base table-grid">
+            <table className="table-base">
               <thead>
                 <tr>
                   <th className="rownum">#</th>
@@ -215,7 +215,7 @@ export function CollectionReportView({ imp }: { imp: DatasetImport }) {
           <>
             <TableToolbar q={q} onQ={setQ} placeholder="Search issues by dataset, message, file or row" />
             <div className="overflow-x-auto">
-              <table className="table-base table-grid">
+              <table className="table-base">
                 <thead>
                   <tr>
                     <th className="rownum">#</th>

@@ -119,7 +119,7 @@ export function StructureStep({ plan, onPlan, inspection }: { plan: CollectionPl
               {det?.shared_root && <Badge tone="amber">shared folder</Badge>}
             </div>
             <div className="overflow-x-auto">
-              <table className="table-base table-grid">
+              <table className="table-base">
                 <thead>
                   <tr>
                     <th className="rownum">#</th>
@@ -203,7 +203,7 @@ export function StructureStep({ plan, onPlan, inspection }: { plan: CollectionPl
         </div>
         <TableToolbar q={q} onQ={setQ} placeholder="Search folders" />
         <div className="overflow-x-auto">
-          <table className="table-base table-grid">
+          <table className="table-base">
             <thead>
               <tr>
                 <th className="rownum">#</th>

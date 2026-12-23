@@ -81,7 +81,7 @@ export function CreateStep({
             <p className="mt-0.5 text-xs text-stone-500">Each becomes its own dataset with an immutable v1, linked to the collection.</p>
           </div>
           <div className="overflow-x-auto">
-            <table className="table-base table-grid">
+            <table className="table-base">
               <thead>
                 <tr>
                   <th className="rownum">#</th>

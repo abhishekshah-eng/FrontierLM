@@ -108,9 +108,9 @@ export function FilesTab({ slug, root }: { slug: string; root: string | null | u
         <ErrorState error={files.error} />
       ) : (
         <>
-        <div className="max-h-[70vh] overflow-auto">
+        <div className="overflow-x-auto">
           {view === "table" ? (
-            <table className="table-base table-grid">
+            <table className="table-base">
               <thead>
                 <tr>
                   <th className="rownum">#</th>

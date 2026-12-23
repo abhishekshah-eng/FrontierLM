@@ -194,8 +194,8 @@ export function ReferencesStep({
 
           {show === "problems" ? (
             lazyProblems.total ? (
-              <div className="max-h-[40rem] overflow-auto">
-                <table className="table-base table-grid">
+              <div className="overflow-x-auto">
+                <table className="table-base">
                   <thead>
                     <tr>
                       <th className="rownum">#</th>
@@ -272,8 +272,8 @@ export function ReferencesStep({
               </div>
             )
           ) : (
-            <div className="max-h-[40rem] overflow-auto">
-              <table className="table-base table-grid">
+            <div className="overflow-x-auto">
+              <table className="table-base">
                 <thead>
                   <tr>
                     <th className="rownum">#</th>

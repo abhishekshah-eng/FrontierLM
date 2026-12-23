@@ -37,16 +37,10 @@
   .table-base tbody tr:last-child td {
     @apply border-b-0;
   }
-  /* SQL-console result grid: compact rows, column rules, sticky header, row numbers in .rownum. */
-  .table-grid thead th {
-    @apply sticky top-0 z-[1] border-r border-line py-2 last:border-r-0;
-  }
-  .table-grid tbody td {
-    @apply border-r border-line py-2 last:border-r-0;
-  }
-  .table-grid td.rownum,
-  .table-grid th.rownum {
-    @apply w-12 bg-[#faf9f6] pl-5 pr-2 text-right font-mono text-xs text-stone-400;
+  /* Row number column, styled like the leaderboard's rank column. */
+  .table-base td.rownum,
+  .table-base th.rownum {
+    @apply w-12 tabular-nums text-stone-500;
   }
   .link {
     @apply font-medium text-brand-700 hover:text-brand-800 hover:underline;

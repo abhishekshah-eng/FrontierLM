@@ -273,7 +273,7 @@ export function DatasetDetailPage() {
             ) : (
               <>
                 <div className="overflow-x-auto">
-                  <table className="table-base table-grid">
+                  <table className="table-base">
                     <thead>
                       <tr>
                         <th className="rownum">#</th>
@@ -342,7 +342,7 @@ export function DatasetDetailPage() {
             </div>
             <TableToolbar q={versionQ} onQ={setVersionQ} placeholder="Search versions by number, checksum or revision" />
             <div className="overflow-x-auto">
-              <table className="table-base table-grid">
+              <table className="table-base">
                 <thead>
                   <tr>
                     <th>Version</th>

@@ -54,8 +54,8 @@ export function AssetMapTab({ slug, version, initialStatus }: { slug: string; ve
         <ErrorState error={refs.error} />
       ) : (
         <>
-        <div className="max-h-[70vh] overflow-auto">
-          <table className="table-base table-grid">
+        <div className="overflow-x-auto">
+          <table className="table-base">
             <thead>
               <tr>
                 <th className="rownum">#</th>
