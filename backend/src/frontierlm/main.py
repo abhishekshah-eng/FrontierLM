@@ -14,6 +14,8 @@ from frontierlm.api.health import router as system_router
 from frontierlm.core.config import get_settings
 from frontierlm.core.logging import configure_logging, get_logger
 from frontierlm.db.session import get_engine
+from frontierlm.modules.dataset_imports.router import assets_router
+from frontierlm.modules.dataset_imports.router import router as imports_router
 from frontierlm.modules.datasets.router import router as datasets_router
 from frontierlm.modules.evaluation.router import router as evaluation_router
 from frontierlm.modules.experiments.router import router as experiments_router
@@ -59,6 +61,8 @@ def create_app() -> FastAPI:
         prompts_router,
         registry_router,
         inference_configs_router,
+        imports_router,
+        assets_router,
         experiments_router,
         evaluation_router,
     ):
