@@ -319,7 +319,7 @@ export function MappingStep({
               <option key={p} value={p} />
             ))}
           </datalist>
-          <div className="grid grid-cols-[10rem_minmax(0,1fr)_2rem] gap-x-4 border-b border-line bg-[#f1efe9] px-5 py-2.5 text-xs font-medium text-stone-600">
+          <div className="grid grid-cols-[10rem_minmax(0,1fr)_2rem] gap-x-4 border-b border-line bg-head px-5 py-2.5 text-xs font-medium text-stone-600">
             <span>Canonical field</span>
             <span>Source · transforms · default</span>
             <span />
