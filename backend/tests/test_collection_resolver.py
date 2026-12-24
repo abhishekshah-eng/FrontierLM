@@ -269,7 +269,8 @@ def test_any_dataset_resolves_any_collection_file_but_never_outside(tmp_path: Pa
     assert ocr.by_status == {"exact_match": 1, "normalized_match": 1, "not_found": 2}
     res = st.build_resolver(idx, cfg, pos["bundle/ocr"], [], names)
     assert res.resolve("../vqa/images/2.jpg", "bundle/ocr").path == "bundle/vqa/images/2.jpg"
-    assert res.resolve("../../../../etc/passwd.jpg", "bundle/ocr").path is None
+    escaped = res.resolve("../../../../etc/passwd.jpg", "bundle/ocr")
+    assert escaped.path is None and "outside the ZIP" in (escaped.hint or "")
     assert res.resolve("shared/s.jpg", "bundle/ocr").path == "bundle/shared/s.jpg"  # from the collection root
     hard = st.check_dataset(idx, cfg, pos["bundle/vqa/data/hard"], local, [], names)
     assert hard.by_status == {"normalized_match": 1}

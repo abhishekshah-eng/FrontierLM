@@ -233,9 +233,14 @@ class ReferenceResolver:
         if ref.path is None:
             return Resolution(MatchStatus.NOT_FOUND, hint="empty reference")
         path = ref.path
+        bases = self._bases(path, ref.absolute or ref.url, record_dir)
+        if not bases:  # every '../' route climbs above the archive's top: never look further
+            return Resolution(
+                MatchStatus.NOT_FOUND, hint="points outside the ZIP ('../' climbs above its top folder)"
+            )
 
         r = self._one(
-            self._exact_any(self._bases(path, ref.absolute or ref.url, record_dir)),
+            self._exact_any(bases),
             MatchStatus.NORMALIZED_MATCH,
             "after normalization",
         )
