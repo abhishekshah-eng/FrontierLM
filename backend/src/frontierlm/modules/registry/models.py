@@ -61,3 +61,23 @@ class Deployment(UUIDPrimaryKey, CreatedAt, Base):
     settings: Mapped[dict[str, Any]] = mapped_column(default=dict)  # hardware, quantization, …
 
     model: Mapped[Model] = relationship(back_populates="deployments")
+
+
+class Credential(UUIDPrimaryKey, CreatedAt, Base):
+    """An API key entered in the UI, encrypted at rest. Deployments point at it with
+    ``credential_ref = "cred:<id>"``; the key itself is never returned by the API."""
+
+    __tablename__ = "credentials"
+
+    provider: Mapped[str] = mapped_column(String(50))
+    ciphertext: Mapped[str] = mapped_column(Text)
+    hint: Mapped[str] = mapped_column(String(20))  # '••••abcd', safe to show
+
+
+class AppSetting(Base):
+    """Instance-wide values the app generates for itself (e.g. the credential encryption key)."""
+
+    __tablename__ = "app_settings"
+
+    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    value: Mapped[str] = mapped_column(Text)

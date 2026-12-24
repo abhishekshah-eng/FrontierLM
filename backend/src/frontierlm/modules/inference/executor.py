@@ -34,6 +34,7 @@ from frontierlm.modules.inference.types import (
     InferenceResponse,
 )
 from frontierlm.modules.prompts.renderer import render_messages
+from frontierlm.modules.registry import credentials
 
 log = get_logger(__name__)
 
@@ -82,6 +83,7 @@ class JobExecutor:
         self.settings = get_settings()
         self._contexts: dict[uuid.UUID, RunContext] = {}
         self._adapters: dict[str, InferenceAdapter] = {}
+        self._secrets: dict[str, str | None] = {}  # stored credentials (cred:<id>), decrypted
         self._semaphores: dict[str, asyncio.Semaphore] = {}
 
     # ---- context & adapters -------------------------------------------------------------
@@ -120,6 +122,10 @@ class JobExecutor:
             input_price_per_mtok=entry["model"].get("input_price_per_mtok"),
             output_price_per_mtok=entry["model"].get("output_price_per_mtok"),
         )
+        ref = ctx.deployment.credential_ref
+        if ref and credentials.is_stored(ref) and ref not in self._secrets:
+            async with session_scope() as session:
+                self._secrets[ref] = await credentials.resolve(session, ref)
         self._contexts[run_id] = ctx
         return ctx
 
@@ -128,7 +134,12 @@ class JobExecutor:
             cls = ADAPTERS.get(spec.adapter)
             if cls is None:
                 raise InferenceError(ErrorCode.CONFIG_ERROR, f"Unknown adapter '{spec.adapter}'")
-            api_key = self.settings.resolve_secret(spec.credential_ref)
+            ref = spec.credential_ref
+            api_key = (
+                self._secrets.get(ref)
+                if ref and credentials.is_stored(ref)
+                else self.settings.resolve_secret(ref)
+            )
             self._adapters[spec.id] = cls(spec, api_key=api_key, http=self.http)
             self._semaphores[spec.id] = asyncio.Semaphore(spec.max_concurrency)
         return self._adapters[spec.id]
@@ -138,6 +149,7 @@ class JobExecutor:
         ctx = self._contexts.pop(run_id, None)
         if ctx:
             self._adapters.pop(ctx.deployment.id, None)
+            self._secrets.pop(ctx.deployment.credential_ref or "", None)
 
     async def _examples(self, ctx: RunContext, sample: DatasetSample) -> list[dict[str, Any]]:
         if ctx.num_shots <= 0 or not ctx.fewshot_split:
