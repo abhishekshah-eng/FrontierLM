@@ -1,4 +1,4 @@
-import { ArrowUpRight, FileCode2, Info, Link2, Plug } from "lucide-react";
+import { ArrowUpRight, FileCode2, Info, Link2, Plug, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -109,6 +109,9 @@ export function ModelsPage() {
         meta={<MetaLine items={[[all.length, "models"], [providerCounts.length, "providers"], [families, "families"], month]} />}
         actions={
           <>
+            <Link to="/models/new" className={buttonClass("primary")}>
+              <Plus className="h-4 w-4" /> Add model
+            </Link>
             <Link to="/configs" className={buttonClass("secondary")}>
               <FileCode2 className="h-4 w-4" /> Inference configs <ArrowUpRight className="h-3.5 w-3.5 text-stone-500" />
             </Link>

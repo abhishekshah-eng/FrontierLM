@@ -16,6 +16,7 @@ import { NewImportPage } from "@/features/imports/NewImportPage";
 import { LeaderboardPage } from "@/features/leaderboard/LeaderboardPage";
 import { MethodologyPage } from "@/features/methodology/MethodologyPage";
 import { ModelDetailPage } from "@/features/models/ModelDetailPage";
+import { AddModelPage } from "@/features/models/AddModelPage";
 import { ModelsPage } from "@/features/models/ModelsPage";
 import { RunPage } from "@/features/runs/RunPage";
 
@@ -27,6 +28,7 @@ export const router = createBrowserRouter([
       { path: "/benchmarks", element: <BenchmarksPage /> },
       { path: "/benchmarks/:slug", element: <BenchmarkDetailPage /> },
       { path: "/models", element: <ModelsPage /> },
+      { path: "/models/new", element: <AddModelPage /> },
       { path: "/models/:slug", element: <ModelDetailPage /> },
       { path: "/compare", element: <ComparePage /> },
       { path: "/configs", element: <ConfigsPage /> },
