@@ -35,7 +35,8 @@ def upgrade() -> None:
     )
     # existing collections: their top folder was stored as the archive wrapper
     op.execute(
-        "UPDATE dataset_collections SET root_path = source->>'wrapper' WHERE root_path IS NULL AND source ? 'wrapper'"
+        "UPDATE dataset_collections SET root_path = source->>'wrapper' "
+        "WHERE root_path IS NULL AND source ? 'wrapper'"
     )
 
 
