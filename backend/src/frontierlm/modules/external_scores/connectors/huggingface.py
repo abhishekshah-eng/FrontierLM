@@ -6,7 +6,7 @@ import io
 from collections.abc import AsyncIterator
 from typing import Any, ClassVar
 
-import pyarrow.parquet as pq
+import pyarrow.parquet as pq  # type: ignore[import-untyped]
 from pydantic import BaseModel, ConfigDict, Field
 
 from frontierlm.core.errors import ValidationError

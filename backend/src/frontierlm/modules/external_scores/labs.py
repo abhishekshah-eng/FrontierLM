@@ -37,7 +37,9 @@ class LabIndex:
     @staticmethod
     def owns(lab: ExternalLab, url: str | None) -> bool:
         host = domain_of(url)
-        return bool(host) and any(host == d or host.endswith("." + d) for d in lab.domains or [])
+        if not host:
+            return False
+        return any(host == d or host.endswith("." + d) for d in lab.domains or [])
 
     def classify(self, r: Record) -> None:
         """A result published on the model developer's own site is lab-reported, whatever the

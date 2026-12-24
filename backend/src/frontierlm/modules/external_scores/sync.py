@@ -106,18 +106,18 @@ async def _sync_catalog(session: AsyncSession, catalog: Any, result: ConfigSyncR
     lab_keys = set()
     for lab in catalog.labs:
         lab_keys.add(lab.key)
-        row = await session.get(ExternalLab, lab.key)
-        if row is None:
+        lab_row = await session.get(ExternalLab, lab.key)
+        if lab_row is None:
             session.add(ExternalLab(**lab.model_dump()))
         else:
             for k, v in lab.model_dump(exclude={"key"}).items():
-                setattr(row, k, v)
+                setattr(lab_row, k, v)
     if lab_keys:
         await session.execute(delete(ExternalLab).where(ExternalLab.key.not_in(lab_keys)))
     await session.flush()
 
     for b in catalog.benchmarks:
-        row = await session.scalar(select(ExternalBenchmark).where(ExternalBenchmark.key == b.key))
+        bench = await session.scalar(select(ExternalBenchmark).where(ExternalBenchmark.key == b.key))
         fields = {
             "name": b.name,
             "category": b.category,
@@ -127,21 +127,21 @@ async def _sync_catalog(session: AsyncSession, catalog: Any, result: ConfigSyncR
             "description": b.description,
             "ranking_weight": b.ranking_weight,
         }
-        if row is None:
-            row = ExternalBenchmark(key=b.key, origin="catalog", aliases=b.aliases, **fields)
-            session.add(row)
+        if bench is None:
+            bench = ExternalBenchmark(key=b.key, origin="catalog", aliases=b.aliases, **fields)
+            session.add(bench)
             result.benchmarks_created += 1
         else:
-            if not row.edited:  # a person's edits in the UI win over the catalog
+            if not bench.edited:  # a person's edits in the UI win over the catalog
                 for k, v in fields.items():
-                    setattr(row, k, v)
-            row.aliases = sorted(set(row.aliases or []) | set(b.aliases))
-            row.origin = "catalog"
+                    setattr(bench, k, v)
+            bench.aliases = sorted(set(bench.aliases or []) | set(b.aliases))
+            bench.origin = "catalog"
             result.benchmarks_updated += 1
         await session.flush()
         for alias in b.aliases:
             result.benchmarks_merged += await _merge_discovered(
-                session, discovered_key(*alias.split(":", 1)), row
+                session, discovered_key(*alias.split(":", 1)), bench
             )
 
 
@@ -339,7 +339,7 @@ async def _store(
 
     # models
     now = datetime.now(UTC)
-    model_rows = {}
+    model_rows: dict[str, Record] = {}
     for r in records:
         model_rows.setdefault(r.model_key, r)
     for chunk in _chunks(list(model_rows.values()), 1000):
@@ -394,8 +394,7 @@ async def _store(
                     "stderr": r.stderr,
                     "provenance": (r.provenance or source.default_provenance).value,
                     "runner": r.runner if r.runner is not None else source.runner,
-                    "source_url": (r.source_url or source.homepage or None)
-                    and (r.source_url or source.homepage)[:1000],
+                    "source_url": _clip(r.source_url or source.homepage, 1000),
                     "source_label": r.source_label and r.source_label[:300],
                     "notes": r.notes[:2000],
                     "as_of": r.as_of,
@@ -436,8 +435,12 @@ async def _store(
         "benchmarks": len(by_bench),
         "new_benchmarks": new_benchmarks,
         "models": len(model_rows),
-        "removed": removed.rowcount or 0,
+        "removed": getattr(removed, "rowcount", 0) or 0,
     }
+
+
+def _clip(text: str | None, n: int) -> str | None:
+    return text[:n] if text else None
 
 
 def _chunks(items: list[Any], n: int) -> list[list[Any]]:
