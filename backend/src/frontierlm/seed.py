@@ -1,4 +1,4 @@
-"""Idempotent seed data: MMLU prompts, Gemini models + capabilities, the mock baseline.
+"""Idempotent seed data: MMLU prompts, Gemini 2.5 Flash + capabilities.
 
 Inference configs are NOT seeded here — they live as YAML in ``configs/inference`` and are
 loaded with ``frontierlm configs sync``. Prices and free-tier rate limits are defaults at time

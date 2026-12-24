@@ -29,7 +29,6 @@ Options per adapter (see `GET /api/v1/inference-configs/options-schema`):
 |---|---|
 | `gemini` | `thinking_budget`, `thinking_level`, `include_thoughts`, `response_mime_type`, `safety_settings` |
 | `openai_compatible` (vLLM, OpenAI-style) | `reasoning_effort`, `presence_penalty`, `frequency_penalty`, `min_p`, `repetition_penalty`, `chat_template_kwargs` |
-| `mock` | none |
 
 Options are checked against the model's capabilities — e.g. a model without a thinking mode rejects
 thinking options, and Gemini 2.5 Pro rejects `thinking_budget: 0` because its thinking cannot be disabled.
