@@ -43,4 +43,4 @@ def select_samples[S: SampleLike](
         ]
     if max_total is not None and len(pool) > max_total:
         pool = sorted(pool, key=lambda x: _rank(seed, x.external_id))[:max_total]
-    return sorted(pool, key=lambda s: (s.subset or "", s.ordinal))
+    return sorted(pool, key=lambda s: (s.subset or "", s.ordinal, s.external_id))  # ordinals repeat per split

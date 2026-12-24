@@ -75,6 +75,17 @@ class ObjectStore:
 
         return await asyncio.to_thread(_get)
 
+    async def get_range(self, key: str, start: int, length: int) -> bytes:
+        """Bytes [start, start + length) of an object (HTTP Range request)."""
+
+        def _get() -> bytes:
+            obj = self._client.get_object(
+                Bucket=self.bucket, Key=key, Range=f"bytes={start}-{start + max(length, 1) - 1}"
+            )
+            return obj["Body"].read()
+
+        return await asyncio.to_thread(_get)
+
     # ---- streaming / multipart (large files never sit in memory) ---------------------------
     async def put_file(self, key: str, path: str, content_type: str = "application/octet-stream") -> str:
         def _upload() -> None:

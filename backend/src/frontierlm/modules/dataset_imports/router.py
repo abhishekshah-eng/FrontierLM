@@ -30,7 +30,7 @@ from frontierlm.modules.dataset_imports.service import ImportService
 from frontierlm.modules.dataset_imports.sources import huggingface as hf
 from frontierlm.modules.dataset_imports.sources.base import SourceError
 from frontierlm.modules.dataset_imports.transforms import TRANSFORM_DOCS
-from frontierlm.modules.datasets.models import Dataset, DatasetVersion
+from frontierlm.modules.datasets.models import Dataset, DatasetCollection, DatasetVersion
 
 router = APIRouter(prefix="/imports", tags=["dataset-imports"])
 assets_router = APIRouter(prefix="/assets", tags=["dataset-imports"])
@@ -57,6 +57,10 @@ async def _out(session: AsyncSession, imp: DatasetImport) -> ImportOut:
     )
     if ref:
         out.dataset_slug, out.dataset_version = ref
+    if imp.collection_id:
+        out.collection_slug = await session.scalar(
+            select(DatasetCollection.slug).where(DatasetCollection.id == imp.collection_id)
+        )
     # Never expose multipart upload ids.
     out.files = [{k: v for k, v in f.items() if k != "upload_id"} for f in imp.files]
     return out
@@ -190,7 +194,7 @@ async def finish_upload(import_id: uuid.UUID, session: AsyncSession = Depends(ge
 @router.put("/{import_id}/config", response_model=ImportOut)
 async def configure(import_id: uuid.UUID, body: ImportConfigIn, session: AsyncSession = Depends(get_session)):
     imp = await ImportService(session).configure(
-        import_id, body.mapping, body.sampling, body.validation, body.target
+        import_id, body.mapping, body.sampling, body.validation, body.target, body.collection
     )
     return await _out(session, imp)
 
@@ -199,9 +203,47 @@ async def configure(import_id: uuid.UUID, body: ImportConfigIn, session: AsyncSe
 async def preview(
     import_id: uuid.UUID,
     mapping: dict[str, Any] | None = Body(None, embed=True),
+    dataset: str | None = Body(None, embed=True),
     session: AsyncSession = Depends(get_session),
 ):
-    return await ImportService(session).preview(import_id, mapping)
+    return await ImportService(session).preview(import_id, mapping, dataset)
+
+
+@router.post("/{import_id}/collection/recheck", response_model=ImportOut)
+async def recheck_collection(
+    import_id: uuid.UUID,
+    collection: dict[str, Any] = Body(..., embed=True),
+    session: AsyncSession = Depends(get_session),
+):
+    """Save the collection plan and re-check every reference (the archive is not re-read)."""
+    return await _out(session, await ImportService(session).recheck_collection(import_id, collection))
+
+
+@router.get("/{import_id}/archive-file")
+async def archive_file(
+    import_id: uuid.UUID,
+    path: str = Query(..., min_length=1, max_length=2000),
+    w: int | None = Query(None, ge=32, le=1024, description="thumbnail width"),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """A file from the uploaded ZIP, for review screens (thumbnails with ?w=)."""
+    data, mime = await ImportService(session).archive_file(import_id, path, w)
+    return Response(data, media_type=mime, headers={"Cache-Control": "private, max-age=3600"})
+
+
+@router.get("/{import_id}/archive-tree")
+async def archive_tree(
+    import_id: uuid.UUID,
+    dir: str = Query("", max_length=2000, description="archive folder to list"),
+    q: str | None = Query(None, max_length=200, description="search file paths in every folder"),
+    role: str | None = Query(None, pattern=r"^(asset|data|metadata|data_unsupported)$"),
+    referenced: bool | None = None,
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    """The uploaded ZIP as it is: one folder's files and sub-folders, with each JSONL's split."""
+    return await ImportService(session).archive_tree(import_id, dir, q, role, referenced, limit, offset)
 
 
 @router.post("/{import_id}/estimate", response_model=SamplingEstimate)
@@ -222,7 +264,7 @@ async def estimate(
 @router.post("/{import_id}/start", response_model=ImportOut)
 async def start(import_id: uuid.UUID, body: ImportConfigIn, session: AsyncSession = Depends(get_session)):
     imp = await ImportService(session).start(
-        import_id, body.mapping, body.sampling, body.validation, body.target
+        import_id, body.mapping, body.sampling, body.validation, body.target, body.collection
     )
     return await _out(session, imp)
 
@@ -238,6 +280,44 @@ async def cancel(import_id: uuid.UUID, session: AsyncSession = Depends(get_sessi
 
 
 # ---- assets ----------------------------------------------------------------------------------------
+@assets_router.get("/{asset_id}/thumb")
+async def get_asset_thumb(
+    asset_id: uuid.UUID,
+    w: int = Query(320, ge=32, le=1024),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """WebP thumbnail, rendered once per width and cached in object storage."""
+    import asyncio
+
+    from frontierlm.modules.dataset_imports.thumbs import make_thumbnail, nearest_width
+
+    asset = await session.get(DatasetAsset, asset_id)
+    if asset is None:
+        raise NotFoundError("asset not found")
+    width = nearest_width(w)
+    store = get_object_store()
+    key = f"thumbs/{asset.sha256[:2]}/{asset.sha256}-{width}.webp"
+    headers = {"Cache-Control": "public, max-age=31536000, immutable"}
+    if await store.exists(key):
+        return Response(await store.get_bytes(key), media_type="image/webp", headers=headers)
+    if asset.kind != "image" or asset.size > 60 * 1024**2:
+        raise NotFoundError("no thumbnail for this file type")
+    thumb = await asyncio.to_thread(make_thumbnail, await store.get_bytes(asset.storage_key), width)
+    if thumb is None:
+        raise NotFoundError("not a decodable image")
+    await store.put_bytes(key, thumb, "image/webp")
+    return Response(thumb, media_type="image/webp", headers=headers)
+
+
+@assets_router.get("/sha256/{sha}")
+async def get_asset_by_hash(sha: str, session: AsyncSession = Depends(get_session)) -> StreamingResponse:
+    """Resolve the portable ``asset://sha256/<hex>`` references stored in processed records."""
+    asset = await session.scalar(select(DatasetAsset).where(DatasetAsset.sha256 == sha.lower()))
+    if asset is None:
+        raise NotFoundError("asset not found")
+    return await get_asset(asset.id, session)
+
+
 @assets_router.get("/{asset_id}")
 async def get_asset(asset_id: uuid.UUID, session: AsyncSession = Depends(get_session)) -> StreamingResponse:
     asset = await session.get(DatasetAsset, asset_id)

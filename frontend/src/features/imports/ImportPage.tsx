@@ -12,11 +12,15 @@ import { TableToolbar } from "@/components/ui/TableToolbar";
 import { queryKeys, useDatasets, useImport, useImportOptions } from "@/hooks/queries";
 import { useDebounced } from "@/hooks/useDebounced";
 import { importsApi } from "@/lib/api/endpoints";
+import { isCollectionInspection } from "@/lib/api/types";
 import type { DatasetImport, DatasetTarget, MappingSpec, PreviewResult, SamplingSpec, ValidationPolicy } from "@/lib/api/types";
 import { fmtBytes, fmtDateTime, fmtInt, matchesQuery } from "@/lib/format";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { SOURCE_LABEL, SourceLogo, sourceDetail, sourceKind } from "../datasets/SourceLogo";
+import { CollectionWizard } from "./collection/CollectionWizard";
+import { CollectionProgress, CollectionReportView } from "./collection/CollectionRun";
+import { ErrorDetails } from "./ErrorDetails";
 import { importPercent, STAGE_LABEL, STAGES } from "./importStatus";
 import { MappingStep } from "./MappingStep";
 import { PreviewStep } from "./PreviewStep";
@@ -200,22 +204,6 @@ function Wizard({ imp }: { imp: DatasetImport }) {
           )}
         </div>
       </div>
-    </div>
-  );
-}
-
-function ErrorDetails({ error }: { error: unknown }) {
-  const details = (error as { details?: { errors?: string[] } }).details;
-  return (
-    <div className="rounded-lg border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-800">
-      <div className="font-medium">{(error as Error).message}</div>
-      {details?.errors && (
-        <ul className="mt-1 list-disc pl-5 text-xs">
-          {details.errors.map((e) => (
-            <li key={e}>{e}</li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 }
@@ -462,6 +450,8 @@ export function ImportPage() {
   };
 
   const configurable = d.status === "configuring" || (editing && (d.status === "failed" || d.status === "cancelled") && !!d.inspection.schema);
+  const collection = isCollectionInspection(d.inspection);
+  const rechecking = collection && d.progress.stage === "resolving";
   const running = d.status === "queued" || d.status === "processing";
 
   return (
@@ -507,7 +497,12 @@ export function ImportPage() {
                 <Trash2 className="h-4 w-4" /> Discard
               </Button>
             )}
-            {d.status === "completed" && d.dataset_slug && (
+            {d.status === "completed" && collection && d.collection_slug && (
+              <Link to={`/experiments/new?collection=${d.collection_slug}`} className={buttonClass("primary")}>
+                <FlaskConical className="h-4 w-4" /> Run benchmark
+              </Link>
+            )}
+            {d.status === "completed" && !collection && d.dataset_slug && (
               <>
                 <Link to={`/datasets/${d.dataset_slug}?v=${d.dataset_version}`} className={buttonClass("secondary")}>
                   View dataset
@@ -529,17 +524,23 @@ export function ImportPage() {
       {d.status === "inspecting" ? (
         <div className="rounded-lg border border-line bg-white p-10 text-center">
           <Loader2 className="mx-auto h-6 w-6 animate-spin text-brand-600" />
-          <div className="mt-3 text-sm font-medium text-stone-900">Reading the source and detecting its schema…</div>
-          <div className="mt-1 text-xs text-stone-500">Large downloads can take a minute.</div>
+          <div className="mt-3 text-sm font-medium text-stone-900">
+            {rechecking ? "Re-checking asset references with your changes…" : "Reading the source and detecting its schema…"}
+          </div>
+          <div className="mt-1 text-xs text-stone-500">
+            {rechecking ? "The archive index is reused, so this is quick." : "Large archives are indexed without unpacking; this can take a minute."}
+          </div>
         </div>
       ) : d.status === "uploading" ? (
         <div className="rounded-lg border border-line bg-white p-8 text-center text-sm text-stone-600">
           This upload was not finished. <Link className="link" to="/datasets/import">Start a new upload</Link>.
         </div>
       ) : configurable ? (
-        <Wizard imp={d} />
+        collection ? <CollectionWizard imp={d} /> : <Wizard imp={d} />
       ) : running ? (
-        <ProgressView imp={d} />
+        collection ? <CollectionProgress imp={d} /> : <ProgressView imp={d} />
+      ) : collection ? (
+        <CollectionReportView imp={d} />
       ) : (
         <ReportView imp={d} />
       )}

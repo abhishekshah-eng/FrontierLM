@@ -127,6 +127,21 @@ GENERIC_TEMPLATES = [
         user_template=('{{ question }}\n\nAnswer briefly. End with a line of the form "Answer: <answer>".'),
         notes="Media is attached by the executor for models that accept images.",
     ),
+    PromptTemplateCreate(
+        default_num_shots=0,
+        slug="generic-chat",
+        name="Chat transcript (generic)",
+        description="Replays the conversation's turns (without the final reply) as one prompt.",
+        task_type="chat",
+        user_template=(
+            "{% for m in input.messages %}"
+            "{% if m.content is string %}{{ m.content }}"
+            "{% else %}{% for c in m.content %}{{ c.get('text', '') }}{% endfor %}{% endif %}"
+            "{% if not loop.last %}\n\n{% endif %}"
+            "{% endfor %}"
+        ),
+        notes="Pair with evaluator exact_match; attached images are stored but not yet sent to models.",
+    ),
 ]
 
 GEMINI_MODELS = [

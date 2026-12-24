@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
+import hashlib
+import os
 import re
+import tempfile
 import uuid
 from pathlib import PurePosixPath
 from typing import Any
@@ -16,6 +20,7 @@ from frontierlm.core.errors import InvalidStateError, NotFoundError, ValidationE
 from frontierlm.core.logging import get_logger
 from frontierlm.infra.queue import Queue, get_queue
 from frontierlm.infra.storage import ObjectStore, get_object_store
+from frontierlm.modules.dataset_imports.collection.config import CollectionConfig
 from frontierlm.modules.dataset_imports.domain import (
     DatasetTarget,
     MappingSpec,
@@ -24,13 +29,33 @@ from frontierlm.modules.dataset_imports.domain import (
 )
 from frontierlm.modules.dataset_imports.formats.base import DATA_EXTENSIONS, UNSUPPORTED_HINTS
 from frontierlm.modules.dataset_imports.models import ACTIVE_STATUSES, DatasetImport, ImportStatus, SourceType
-from frontierlm.modules.dataset_imports.normalizer import ISSUE_LABELS, DuplicateTracker, RawRecord, normalize
+from frontierlm.modules.dataset_imports.normalizer import (
+    ISSUE_LABELS,
+    DuplicateTracker,
+    Issue,
+    IssueCode,
+    RawRecord,
+    normalize,
+)
 from frontierlm.modules.dataset_imports.repository import ImportRepository
 from frontierlm.modules.dataset_imports.sampling import target_size
 from frontierlm.modules.dataset_imports.schemas import ImportCreate
 from frontierlm.modules.datasets.models import Dataset, DatasetVersion, DatasetVersionStatus
 
 log = get_logger(__name__)
+_ENTRY_CACHE: dict[uuid.UUID, tuple[Any, dict[str, Any]]] = {}
+_INDEX_CACHE: dict[uuid.UUID, tuple[Any, str]] = {}  # import → (updated_at, local index.db path)
+
+
+def _index_cache_path(import_id: uuid.UUID, stamp: int) -> str:
+    folder = os.path.join(tempfile.gettempdir(), "frontierlm-index")
+    os.makedirs(folder, exist_ok=True)
+    return os.path.join(folder, f"{import_id}-{stamp}.db")
+
+
+def _remove(path: str) -> None:
+    with contextlib.suppress(OSError):
+        os.remove(path)
 
 
 def _pydantic_errors(exc: PydanticValidationError, prefix: str) -> list[str]:
@@ -303,10 +328,15 @@ class ImportService:
         sampling: dict | None,
         validation: dict | None,
         target: dict | None,
+        collection: dict | None = None,
     ) -> DatasetImport:
         imp = await self.get(import_id)
         self._require(imp, ImportStatus.CONFIGURING, ImportStatus.FAILED, ImportStatus.CANCELLED)
         errors = self._validate_config(mapping, sampling, validation, target)
+        if collection is not None:
+            if imp.inspection.get("mode") != "collection":
+                raise ValidationError("This import is not a ZIP collection")
+            errors += self._validate_collection(imp, collection, strict=False)
         if errors:
             raise ValidationError("Invalid import configuration", details={"errors": errors})
         if mapping is not None:
@@ -317,14 +347,210 @@ class ImportService:
             imp.validation = validation
         if target is not None:
             imp.target = target
+        if collection is not None:
+            imp.collection = CollectionConfig.model_validate(collection).model_dump()
         return imp
 
-    async def preview(self, import_id: uuid.UUID, mapping: dict[str, Any] | None) -> dict[str, Any]:
+    # ---- collections ---------------------------------------------------------------------------
+    def _validate_collection(self, imp: DatasetImport, collection: dict, strict: bool) -> list[str]:
+        try:
+            cfg = CollectionConfig.model_validate(collection)
+        except PydanticValidationError as exc:
+            return _pydantic_errors(exc, "collection")
+        errors: list[str] = []
+        known = {f["name"] for f in imp.inspection.get("data_files", [])}
+        for d in cfg.datasets:
+            for f in d.files:
+                if f.path not in known:
+                    errors.append(f"collection: '{f.path}' is not a JSONL file in the archive")
+            if strict and d in cfg.included():
+                if not d.mapping:
+                    errors.append(f"collection.{d.key}: field mapping is required")
+                else:
+                    try:
+                        MappingSpec.model_validate(d.mapping)
+                    except PydanticValidationError as exc:
+                        errors += _pydantic_errors(exc, f"collection.{d.key}.mapping")
+        return errors
+
+    async def recheck_collection(self, import_id: uuid.UUID, collection: dict) -> DatasetImport:
+        """Save the plan and re-run the reference check on the worker (archive not re-read)."""
+        imp = await self.configure(import_id, None, None, None, None, collection)
+        imp.status = ImportStatus.INSPECTING
+        imp.progress = {"stage": "resolving"}
+        await self._publish("recheck_collection", imp)
+        return imp
+
+    async def _local_index(self, imp: DatasetImport) -> str:
+        """The import's file index, downloaded once per change to a local temp file."""
+        import asyncio
+
+        from frontierlm.modules.dataset_imports.collection.prepare import work_key
+
+        hit = _INDEX_CACHE.get(imp.id)
+        if hit and hit[0] == imp.updated_at and await asyncio.to_thread(os.path.exists, hit[1]):
+            return hit[1]
+        target = await asyncio.to_thread(_index_cache_path, imp.id, int(imp.updated_at.timestamp() * 1000))
+        await self.store.download_file(work_key(imp.id, "index.db"), target)
+        stale = [hit[1]] if hit else []
+        _INDEX_CACHE[imp.id] = (imp.updated_at, target)
+        while len(_INDEX_CACHE) > 16:
+            stale.append(_INDEX_CACHE.pop(next(iter(_INDEX_CACHE)))[1])
+        for p in stale:
+            await asyncio.to_thread(_remove, p)
+        return target
+
+    async def archive_tree(
+        self,
+        import_id: uuid.UUID,
+        folder: str,
+        q: str | None,
+        role: str | None,
+        referenced: bool | None,
+        limit: int,
+        offset: int,
+    ) -> dict[str, Any]:
+        """One folder of the uploaded ZIP, as uploaded, with the split each JSONL file becomes."""
+        import asyncio
+
+        from frontierlm.modules.dataset_imports.assets import kind_from_name
+        from frontierlm.modules.dataset_imports.collection.index import FileIndex
+
+        imp = await self.get(import_id)
+        if imp.inspection.get("mode") != "collection":
+            raise NotFoundError("not a ZIP dataset import")
+        db = await self._local_index(imp)
+
+        def read() -> dict[str, Any]:
+            idx = FileIndex(db)
+            try:
+                return idx.listing(
+                    folder.strip("/"), q=q, role=role, referenced=referenced, limit=limit, offset=offset
+                )
+            finally:
+                idx.close()
+
+        out = await asyncio.to_thread(read)
+        splits = {
+            f["path"]: f["split"] if f.get("include", True) and d.get("include", True) else None
+            for d in (imp.collection or {}).get("datasets", [])
+            for f in d.get("files", [])
+        }
+        root = (imp.inspection or {}).get("wrapper", "")
+        items = []
+        for e in out["items"]:
+            guess = kind_from_name(e["name"])
+            items.append(
+                {
+                    "path": e["path"],
+                    "dir": e["dir"],
+                    "name": e["name"],
+                    "role": e["role"],
+                    "note": e["note"],
+                    "size": e["size"],
+                    "kind": e["kind"] or (guess[0] if guess else None),
+                    "mime": e["mime"] or (guess[1] if guess else None),
+                    "ref_count": e["ref_count"],
+                    "split": splits.get(e["path"]),
+                }
+            )
+        return {
+            "items": items,
+            "total": out["total"],
+            "limit": limit,
+            "offset": offset,
+            "dir": folder.strip("/"),
+            "root": root,
+            "folders": out["folders"],
+            "totals": out["totals"],
+        }
+
+    async def archive_file(self, import_id: uuid.UUID, path: str, width: int | None) -> tuple[bytes, str]:
+        """A file straight from the uploaded ZIP (two range reads), optionally as a thumbnail."""
+        import asyncio
+        import json
+        import struct
+
+        from frontierlm.modules.dataset_imports.assets import kind_from_name, sniff
+        from frontierlm.modules.dataset_imports.collection.prepare import work_key
+        from frontierlm.modules.dataset_imports.collection.zipreader import ZipEntry, decompress_bytes
+        from frontierlm.modules.dataset_imports.thumbs import make_thumbnail, nearest_width
+
+        imp = await self.get(import_id)
+        if imp.inspection.get("mode") != "collection":
+            raise NotFoundError("not a collection import")
+        entries = _ENTRY_CACHE.get(import_id)
+        if entries is None or entries[0] != imp.updated_at:
+            raw = await self.store.get_bytes(work_key(import_id, "entries.json"))
+            entries = (imp.updated_at, json.loads(raw))
+            _ENTRY_CACHE[import_id] = entries
+            while len(_ENTRY_CACHE) > 32:
+                _ENTRY_CACHE.pop(next(iter(_ENTRY_CACHE)))
+        meta = entries[1].get(path)
+        if meta is None:
+            from frontierlm.modules.dataset_imports.collection.index import FileIndex
+
+            db = await self._local_index(imp)
+
+            def lookup() -> dict[str, Any] | None:
+                idx = FileIndex(db)
+                try:
+                    return idx.by_path(path)
+                finally:
+                    idx.close()
+
+            row = await asyncio.to_thread(lookup)
+            if row and row["role"] != "ignored":
+                meta = {k: row[k] for k in ("offset", "csize", "size", "method", "flags", "crc")}
+        archive = next((f for f in imp.files if f.get("status") == "uploaded"), None)
+        if meta is None or archive is None:
+            raise NotFoundError(f"'{path}' is not available for preview")
+        head = await self.store.get_range(archive["key"], meta["offset"], 30)
+        nlen, elen = struct.unpack_from("<HH", head, 26)
+        data = await self.store.get_range(archive["key"], meta["offset"] + 30 + nlen + elen, meta["csize"])
+        entry = ZipEntry(
+            path, meta["offset"], meta["csize"], meta["size"], meta["method"], meta["flags"], meta["crc"], 0
+        )
+        try:
+            content = await asyncio.to_thread(decompress_bytes, data, entry, 50 * 1024**2)
+        except ValueError as exc:
+            raise ValidationError(str(exc)) from exc
+        mime = (sniff(content[:64]) or kind_from_name(path) or ("file", "application/octet-stream"))[1]
+        if width:
+            thumb = await asyncio.to_thread(make_thumbnail, content, nearest_width(width))
+            if thumb is not None:
+                return thumb, "image/webp"
+        return content, mime
+
+    async def preview(
+        self, import_id: uuid.UUID, mapping: dict[str, Any] | None, dataset: str | None = None
+    ) -> dict[str, Any]:
         imp = await self.get(import_id)
         if not imp.inspection:
             raise InvalidStateError("The source has not been inspected yet")
+        rows_source = imp.inspection.get("preview_rows", [])
+        default_mapping = imp.mapping
+        unresolved: dict[str, dict[str, Any]] = {}  # reference → problem, for collection datasets
+        asset_fields: list[str] = []
+        if dataset is not None:
+            ds = (imp.inspection.get("datasets") or {}).get(dataset)
+            if ds is None:
+                raise NotFoundError(f"dataset '{dataset}' not in this collection")
+            rows_source = ds.get("preview_rows", [])
+            plan: dict[str, Any] = next(
+                (d for d in imp.collection.get("datasets", []) if d["key"] == dataset), {}
+            )
+            default_mapping = plan.get("mapping") or ds.get("suggested_mapping") or {}
+            asset_fields = plan.get("asset_fields") or []
+            check = (imp.inspection.get("checks") or {}).get(dataset) or {}
+            unresolved = {i["reference"]: i for i in check.get("issues", [])}
+            split_of = {f["path"]: f for f in plan.get("files", [])}
+            rows_source = [
+                {**r, "split_hint": split_of.get(r["file"], {}).get("split", r.get("split_hint"))}
+                for r in rows_source
+            ]
         try:
-            spec = MappingSpec.model_validate(mapping if mapping is not None else imp.mapping)
+            spec = MappingSpec.model_validate(mapping if mapping is not None else default_mapping)
         except PydanticValidationError as exc:
             return {
                 "rows": 0,
@@ -340,9 +566,11 @@ class ImportService:
         counts: dict[str, int] = {}
         splits: dict[str, int] = {}
         valid = 0
-        for i, p in enumerate(imp.inspection.get("preview_rows", [])):
+        for i, p in enumerate(rows_source):
             raw = RawRecord(data=p["row"], file=p["file"], row=i + 1, split_hint=p.get("split_hint"))
             rec, issues = normalize(raw, spec)
+            if unresolved:  # the import rejects rows whose asset reference matched no file
+                issues = issues + _unresolved_issues(p["row"], asset_fields, unresolved)
             if rec is not None:
                 rec.external_id = rec.external_id or f"{rec.split}:{i + 1:06d}"
                 dup = dups.check(rec)
@@ -401,6 +629,16 @@ class ImportService:
     def estimate(self, imp: DatasetImport, sampling: dict[str, Any]) -> dict[str, Any]:
         total = imp.inspection.get("total_rows")
         spec = SamplingSpec.model_validate({k: v for k, v in sampling.items() if k != "seed_used"})
+        if imp.inspection.get("mode") == "collection":  # sampled per dataset
+            sizes = [
+                (imp.inspection.get("checks", {}).get(d["key"], {}) or {}).get("records") or 0
+                for d in imp.collection.get("datasets", [])
+                if d.get("include", True)
+            ]
+            population = sum(sizes)
+            if not spec.enabled:
+                return {"population": population, "selected": population}
+            return {"population": population, "selected": sum(target_size(spec, n) for n in sizes if n)}
         if not spec.enabled:
             return {"population": total, "selected": total}
         return {"population": total, "selected": target_size(spec, total) if total else None}
@@ -412,8 +650,12 @@ class ImportService:
         sampling: dict | None,
         validation: dict | None,
         target: dict | None,
+        collection: dict | None = None,
     ) -> DatasetImport:
-        imp = await self.configure(import_id, mapping, sampling, validation, target)
+        resuming = (await self.get(import_id)).status in (ImportStatus.FAILED, ImportStatus.CANCELLED)
+        imp = await self.configure(import_id, mapping, sampling, validation, target, collection)
+        if imp.inspection.get("mode") == "collection":
+            return await self._start_collection(imp, resuming)
         errors = self._validate_config(imp.mapping or None, imp.sampling, imp.validation, imp.target)
         if not imp.mapping:
             errors.append("mapping: required")
@@ -427,6 +669,34 @@ class ImportService:
             raise ValidationError(f"The id '{tgt.slug}' is taken — choose another or import as a new version")
         if not tgt.name and not tgt.existing_slug:
             imp.target = {**imp.target, "name": imp.name}
+        imp.status = ImportStatus.QUEUED
+        imp.attempts = 0
+        imp.cancel_requested = False
+        imp.progress = {"stage": "queued"}
+        imp.report = {}
+        imp.error = imp.error_code = None
+        await self._publish("run_import", imp)
+        return imp
+
+    async def _start_collection(self, imp: DatasetImport, resuming: bool) -> DatasetImport:
+        from frontierlm.core.hashing import canonical_json
+
+        errors = self._validate_config(None, imp.sampling, imp.validation, None)
+        errors += self._validate_collection(imp, imp.collection, strict=True)
+        if errors:
+            raise ValidationError("Invalid import configuration", details={"errors": errors})
+        plan_hash = hashlib.sha256(
+            canonical_json([imp.collection, imp.sampling, imp.validation]).encode()
+        ).hexdigest()
+        ck = dict(imp.checkpoint or {}) if resuming else {}
+        if ck.get("datasets") and ck.get("plan_hash") != plan_hash:
+            done = ", ".join(sorted(ck["datasets"]))
+            raise ValidationError(
+                f"This import already created {done}; its plan can't change now. "
+                "Retry it unchanged, or start a new import with the new plan."
+            )
+        ck["plan_hash"] = plan_hash
+        imp.checkpoint = ck
         imp.status = ImportStatus.QUEUED
         imp.attempts = 0
         imp.cancel_requested = False
@@ -468,3 +738,19 @@ class ImportService:
             raise InvalidStateError("Completed imports are kept for provenance")
         await self.store.delete_prefix(f"raw/{imp.id}/")
         await self.session.delete(imp)
+
+
+def _unresolved_issues(
+    row: dict[str, Any], fields: list[str], unresolved: dict[str, dict[str, Any]]
+) -> list[Issue]:
+    from frontierlm.modules.dataset_imports.collection.refs import iter_refs
+
+    out = []
+    for where, ref, _ in iter_refs(row, fields):
+        problem = unresolved.get(ref)
+        if problem is not None:
+            why = problem.get("hint") or str(problem.get("status", "")).replace("_", " ")
+            out.append(
+                Issue(IssueCode.MISSING_ASSET, f"'{ref}' matches no file in this dataset ({why})", where)
+            )
+    return out

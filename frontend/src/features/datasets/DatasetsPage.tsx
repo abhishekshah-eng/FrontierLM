@@ -11,7 +11,7 @@ import { SortSelect } from "@/components/ui/SortSelect";
 import { ErrorState, Spinner } from "@/components/ui/States";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Tabs } from "@/components/ui/Tabs";
-import { useDatasets, useImportDataset, useLoaders } from "@/hooks/queries";
+import { useCollections, useDatasets, useImportDataset, useLoaders } from "@/hooks/queries";
 import type { Dataset } from "@/lib/api/types";
 import { fmtAgo, fmtInt, matchesQuery } from "@/lib/format";
 
@@ -32,6 +32,10 @@ export function DatasetsPage() {
   const datasets = useDatasets();
   const loaders = useLoaders();
   const importer = useImportDataset();
+  const collections = useCollections();
+  const collectionById = useMemo(() => new Map((collections.data ?? []).map((c) => [c.id, c])), [collections.data]);
+  const inCollection = params.get("collection");
+  const filterCollection = inCollection ? collections.data?.find((c) => c.slug === inCollection) : undefined;
 
   const [q, setQ] = useState("");
   const [sources, setSources] = useState<SourceKind[]>([]);
@@ -54,7 +58,16 @@ export function DatasetsPage() {
     setTasks([]);
     setModalities([]);
     setQ("");
+    clearCollection();
   };
+  const clearCollection = () =>
+    setParams(
+      (p) => {
+        p.delete("collection");
+        return p;
+      },
+      { replace: true },
+    );
 
   const rows = useMemo(() => {
     const list = all.filter(
@@ -62,6 +75,7 @@ export function DatasetsPage() {
         (!sources.length || sources.includes(sourceKind(d.source))) &&
         (!tasks.length || tasks.includes(d.task_type)) &&
         (!modalities.length || modalities.includes(d.modality)) &&
+        (!filterCollection || d.collection_id === filterCollection.id) &&
         matchesQuery(q, d.name, d.slug, d.description, sourceDetail(d.source), d.task_type, d.category),
     );
     const by: Record<Sort, (a: Dataset, b: Dataset) => number> = {
@@ -70,7 +84,7 @@ export function DatasetsPage() {
       name: (a, b) => a.name.localeCompare(b.name),
     };
     return list.sort(by[sort]);
-  }, [all, sources, tasks, modalities, q, sort]);
+  }, [all, sources, tasks, modalities, q, sort, filterCollection]);
 
   const totalSamples = all.reduce((n, d) => n + (latestReady(d)?.num_samples ?? 0), 0);
   const imported = new Set(all.map((d) => d.slug));
@@ -163,6 +177,18 @@ export function DatasetsPage() {
             <div className="px-5 pb-3 text-sm text-stone-600">
               <span className="font-semibold text-stone-900">{rows.length}</span> of{" "}
               <span className="font-semibold text-stone-900">{all.length}</span> datasets
+              {filterCollection && (
+                <>
+                  {" "}
+                  in{" "}
+                  <Link className="link" to={`/collections/${filterCollection.slug}`}>
+                    {filterCollection.name}
+                  </Link>{" "}
+                  <button className="text-xs text-stone-500 hover:text-stone-800 hover:underline" onClick={clearCollection}>
+                    (show all)
+                  </button>
+                </>
+              )}
             </div>
             {datasets.isLoading ? (
               <Spinner />
@@ -194,12 +220,24 @@ export function DatasetsPage() {
                               <SourceLogo kind={kind} />
                               <div className="min-w-0">
                                 <div className="truncate font-medium text-stone-900">{d.name}</div>
-                                <div className="truncate text-xs text-stone-500">{sourceDetail(d.source)}</div>
+                                <div className="truncate text-xs text-stone-500">
+                                  {d.collection_id && collectionById.get(d.collection_id) ? (
+                                    <Link
+                                      to={`/collections/${collectionById.get(d.collection_id)!.slug}`}
+                                      onClick={(e) => e.stopPropagation()}
+                                      className="hover:text-brand-700 hover:underline"
+                                    >
+                                      Collection · {collectionById.get(d.collection_id)!.name}
+                                    </Link>
+                                  ) : (
+                                    sourceDetail(d.source)
+                                  )}
+                                </div>
                               </div>
                             </div>
                           </td>
                           <td>
-                            <Badge tone="brand">{taskLabel(d.task_type)}</Badge>
+                            {d.task_type === "none" ? <span className="text-xs text-stone-500">Folder only</span> : <Badge tone="brand">{taskLabel(d.task_type)}</Badge>}
                           </td>
                           <td className="text-stone-600">{MODALITY_LABEL[d.modality] ?? d.modality}</td>
                           <td className="text-right tabular-nums">{fmtInt(v?.num_samples)}</td>

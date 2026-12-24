@@ -23,7 +23,9 @@ from frontierlm.core.logging import configure_logging, get_logger
 from frontierlm.db.session import get_engine, session_scope
 from frontierlm.infra import metrics
 from frontierlm.infra.queue import Message, Queue, StreamQueue, get_queue
-from frontierlm.modules.dataset_imports.inspector import inspect_import
+from frontierlm.modules.dataset_imports.collection.run import CollectionPipeline
+from frontierlm.modules.dataset_imports.inspector import inspect_import, recheck_collection
+from frontierlm.modules.dataset_imports.models import DatasetImport
 from frontierlm.modules.dataset_imports.pipeline import ImportPipeline
 from frontierlm.modules.dataset_imports.reconcile import reconcile_imports
 from frontierlm.modules.datasets.service import DatasetService
@@ -33,6 +35,12 @@ from frontierlm.modules.inference.orchestrator import plan_run, reconcile
 
 log = get_logger(__name__)
 Handler = Callable[[dict[str, Any]], Awaitable[None]]
+
+
+async def _is_collection(import_id: uuid.UUID) -> bool:
+    async with session_scope() as s:
+        imp = await s.get(DatasetImport, import_id)
+        return bool(imp and imp.collection)
 
 
 class Worker:
@@ -71,8 +79,13 @@ class Worker:
         import_id = uuid.UUID(payload["import_id"])
         if payload.get("type") == "inspect_import":
             await inspect_import(import_id)
+        elif payload.get("type") == "recheck_collection":
+            await recheck_collection(import_id)
         elif payload.get("type") == "run_import":
-            await ImportPipeline(import_id, self.consumer).run()
+            if await _is_collection(import_id):
+                await CollectionPipeline(import_id, self.consumer).run()
+            else:
+                await ImportPipeline(import_id, self.consumer).run()
         else:
             log.warning("worker.unknown_ingest_message", payload=payload)
 

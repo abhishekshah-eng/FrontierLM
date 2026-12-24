@@ -37,6 +37,12 @@ def test_generic_templates_render():
         "classification": {"text": "great!", "labels": ["pos", "neg"]},
         "generation": {"prompt": "Write a haiku."},
         "multimodal_qa": {"question": "What color?"},
+        "chat": {
+            "messages": [
+                {"role": "user", "content": "<image>Is this POD clean?"},
+                {"role": "user", "content": [{"type": "text", "text": "Answer in JSON."}]},
+            ]
+        },
     }
     for t in GENERIC_TEMPLATES:
         msgs = render_messages(
@@ -48,3 +54,5 @@ def test_generic_templates_render():
             assert "pos, neg" in text
         if t.task_type == "multiple_choice":
             assert "B. 4" in text
+        if t.task_type == "chat":
+            assert text == "<image>Is this POD clean?\n\nAnswer in JSON."

@@ -21,6 +21,7 @@ export const SECTION_LABELS: Record<string, string> = {
   configs: "Configs",
   experiments: "Experiments",
   datasets: "Datasets",
+  collections: "Collections",
   methodology: "Methodology",
   runs: "Runs",
   imports: "Imports",

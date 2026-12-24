@@ -40,6 +40,9 @@ class DatasetOut(ORMModel):
     loader: str
     created_at: datetime
     versions: list[DatasetVersionOut] = []
+    collection_id: uuid.UUID | None = None
+    collection_path: str | None = None
+    parent_id: uuid.UUID | None = None
 
 
 class DatasetImportRequest(BaseModel):
@@ -62,6 +65,8 @@ class DatasetSampleOut(ORMModel):
     metadata: dict[str, Any] = Field(validation_alias="metadata_")
     task_type: str | None = None
     assets: list[Any] = []
+    source_file: str | None = None
+    source_line: int | None = None
 
     @computed_field  # type: ignore[prop-decorator]
     @property

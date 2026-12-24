@@ -3,6 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
+  collectionsApi,
   configsApi,
   datasetsApi,
   evaluationApi,
@@ -13,6 +14,7 @@ import {
   registryApi,
   runsApi,
 } from "@/lib/api/endpoints";
+import type { FilesQuery } from "@/lib/api/endpoints";
 import type { ExperimentCreate, ExperimentStatus, RunStatus, ScoreOutcome, UUID } from "@/lib/api/types";
 
 export const queryKeys = {
@@ -24,6 +26,12 @@ export const queryKeys = {
   dataset: (slug: string) => ["datasets", slug] as const,
   loaders: ["loaders"] as const,
   samples: (slug: string, v: number, q: object) => ["samples", slug, v, q] as const,
+  collections: ["collections"] as const,
+  collection: (slug: string) => ["collections", slug] as const,
+  collectionTree: (slug: string, q: object) => ["collections", slug, "tree", q] as const,
+  archiveTree: (id: string, q: object, stamp: string) => ["imports", id, "archive-tree", q, stamp] as const,
+  files: (slug: string, q: object) => ["datasets", slug, "files", q] as const,
+  references: (slug: string, v: number, q: object) => ["datasets", slug, "references", v, q] as const,
   imports: (q: object = {}) => ["imports", q] as const,
   importItem: (id: UUID) => ["imports", "detail", id] as const,
   importOptions: ["imports", "options"] as const,
@@ -63,6 +71,43 @@ export const useDatasets = () =>
     queryKey: queryKeys.datasets,
     queryFn: datasetsApi.list,
     refetchInterval: (q) => (q.state.data?.some((d) => d.versions.some((v) => v.status === "importing")) ? 2000 : false),
+  });
+export const useCollectionTree = (
+  slug: string,
+  q: { dir?: string; q?: string; role?: string; limit?: number; offset?: number },
+) =>
+  useQuery({
+    queryKey: queryKeys.collectionTree(slug, q),
+    queryFn: () => collectionsApi.tree(slug, q),
+    placeholderData: keepPreviousData,
+  });
+/** ``stamp`` (the import's updated_at) refreshes the listing after the plan is saved. */
+export const useArchiveTree = (
+  id: string,
+  q: { dir?: string; q?: string; role?: string; limit?: number; offset?: number },
+  stamp: string,
+) =>
+  useQuery({
+    queryKey: queryKeys.archiveTree(id, q, stamp),
+    queryFn: () => importsApi.archiveTree(id, q),
+    placeholderData: keepPreviousData,
+  });
+export const useCollections = () => useQuery({ queryKey: queryKeys.collections, queryFn: collectionsApi.list });
+export const useCollection = (slug: string | null | undefined) =>
+  useQuery({ queryKey: queryKeys.collection(slug ?? ""), queryFn: () => collectionsApi.get(slug!), enabled: !!slug });
+export const useDatasetFiles = (slug: string, q: FilesQuery, enabled = true) =>
+  useQuery({
+    queryKey: queryKeys.files(slug, q),
+    queryFn: () => datasetsApi.files(slug, q),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+export const useDatasetReferences = (slug: string, version: number | undefined, q: { status?: string; q?: string; limit?: number; offset?: number }) =>
+  useQuery({
+    queryKey: queryKeys.references(slug, version ?? 0, q),
+    queryFn: () => datasetsApi.references(slug, version!, q),
+    enabled: version !== undefined,
+    placeholderData: keepPreviousData,
   });
 export const useLoaders = () => useQuery({ queryKey: queryKeys.loaders, queryFn: datasetsApi.loaders });
 export const useDatasetSamples = (

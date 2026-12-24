@@ -48,6 +48,9 @@ export interface Dataset {
   loader: string;
   created_at: string;
   versions: DatasetVersion[];
+  collection_id?: UUID | null;
+  collection_path?: string | null;
+  parent_id?: UUID | null;
 }
 
 export interface DatasetLoader {
@@ -73,6 +76,8 @@ export interface DatasetSample {
   metadata: Record<string, unknown>;
   task_type?: string | null;
   assets?: SampleAsset[];
+  source_file?: string | null;
+  source_line?: number | null;
 }
 
 export interface SampleAsset {
@@ -89,7 +94,7 @@ export interface SampleAsset {
 // ---- dataset imports --------------------------------------------------------------------------
 export type ImportStatus = "uploading" | "inspecting" | "configuring" | "queued" | "processing" | "completed" | "failed" | "cancelled";
 export type ImportSourceType = "upload" | "url" | "huggingface" | "dataset_version";
-export type TaskType = "multiple_choice" | "short_answer" | "math" | "classification" | "generation" | "multimodal_qa";
+export type TaskType = "multiple_choice" | "short_answer" | "math" | "classification" | "generation" | "multimodal_qa" | "chat";
 
 export interface TransformStep {
   op: string;
@@ -217,6 +222,13 @@ export interface ImportProgress {
   rows_written?: number;
   rows_per_s?: number;
   elapsed_s?: number;
+  dataset?: string;
+  files_total?: number;
+  files_hashed?: number;
+  blobs_total?: number;
+  blobs_uploaded?: number;
+  blobs_new?: number;
+  bytes_uploaded?: number;
 }
 export interface DatasetImport {
   id: UUID;
@@ -242,6 +254,10 @@ export interface DatasetImport {
   dataset_version_id: UUID | null;
   dataset_slug: string | null;
   dataset_version: number | null;
+  collection?: CollectionPlan | Record<string, never> | null;
+  checkpoint?: Record<string, unknown>;
+  collection_id?: UUID | null;
+  collection_slug?: string | null;
   created_at: string;
   updated_at: string;
   started_at: string | null;
@@ -439,6 +455,8 @@ export type RunStatus = "pending" | "running" | "paused" | "evaluating" | "compl
 
 export interface BenchmarkProtocol {
   split: string;
+  /** several splits at once (collection imports: one per JSONL file) */
+  splits?: string[] | null;
   num_shots: number;
   fewshot_split: string | null;
   generations_per_sample: number;
@@ -723,6 +741,260 @@ export interface Overview {
   experiments: number;
   evaluated_runs: number;
   samples_scored: number;
+}
+
+// ---- ZIP collections ------------------------------------------------------------------------
+/** A plan for importing one ZIP as a collection of datasets (backend collection/config.py). */
+export interface CollectionFilePlan {
+  path: string;
+  split: string;
+  subset: string | null;
+  include: boolean;
+}
+export interface PathAlias {
+  source: string;
+  target: string;
+}
+export interface ResolverSettings {
+  aliases: PathAlias[];
+  auto_prefix: boolean;
+  case_sensitive: boolean;
+  allow_filename: boolean;
+}
+export interface CollectionDatasetPlan {
+  key: string;
+  name: string;
+  root: string;
+  /** key of the dataset folder directly above this one (hierarchy only, not file ownership) */
+  parent?: string | null;
+  /** the collection's top folder: always created, even without JSONL files */
+  is_root?: boolean;
+  include: boolean;
+  files: CollectionFilePlan[];
+  asset_fields: string[];
+  manual: Record<string, string>;
+  mapping: Partial<MappingSpec> | null;
+  slug: string | null;
+  description: string;
+}
+export interface CollectionPlan {
+  name: string;
+  slug: string | null;
+  datasets: CollectionDatasetPlan[];
+  resolver: ResolverSettings;
+  include_unreferenced: boolean;
+}
+export type MatchStatus =
+  | "manual_match"
+  | "exact_match"
+  | "normalized_match"
+  | "prefix_match"
+  | "suffix_match"
+  | "filename_match"
+  | "ambiguous"
+  | "not_found"
+  | "external_url"
+  | "inline";
+export interface RefResolution {
+  field: string;
+  reference: string;
+  status: MatchStatus;
+  method: string;
+  path: string | null;
+  candidates: string[];
+  hint: string | null;
+}
+export interface RefIssue extends RefResolution {
+  file: string;
+  line: number;
+}
+export interface DatasetCheck {
+  key: string;
+  records: number;
+  references: number;
+  unique_references: number;
+  by_status: Partial<Record<MatchStatus, number>>;
+  rows_with_problems: number;
+  unreadable: number;
+  files: Record<string, number>;
+  splits: Record<string, number>;
+  issues: RefIssue[];
+  preview: { file: string; line: number; split: string; refs: RefResolution[] }[];
+  prefix_rules: { source: string; target: string; support?: number; votes?: number }[];
+}
+export interface FolderSummary {
+  dir: string;
+  role: string;
+  files: number;
+  bytes: number;
+  referenced: number;
+}
+export interface CollectionTotals {
+  files: number;
+  bytes: number;
+  assets: number;
+  asset_bytes: number;
+  referenced: number;
+  unreferenced_assets: number;
+  jsonl_files: number;
+  by_role: Record<string, { files: number; bytes: number }>;
+  stored_blobs?: number;
+  duplicate_files?: number;
+}
+export interface DetectedDataset {
+  asset_dirs: string[];
+  shared_root?: boolean;
+  prefix_rules: { source: string; target: string }[];
+  detected_fields: { path: string; rows: number; values: number; example: string; row_share: number }[];
+}
+export interface CollectionInspection extends Partial<Inspection> {
+  mode: "collection";
+  archive: { name: string; size: number; sha256: string };
+  wrapper: string | null;
+  flags: string[];
+  detected: Record<string, DetectedDataset>;
+  datasets: Record<string, { schema: SchemaField[]; preview_rows: Inspection["preview_rows"]; notes: string[]; total_rows: number; suggested_mapping?: MappingSpec }>;
+  checks: Record<string, DatasetCheck>;
+  folders: FolderSummary[];
+  totals: CollectionTotals;
+  index_stats: Record<string, unknown>;
+}
+export interface CollectionReport extends ImportReport {
+  mode: "collection";
+  collection: string;
+  totals: CollectionTotals;
+  datasets: {
+    key: string;
+    name: string;
+    dataset_id: UUID | null;
+    version_id: UUID;
+    rows_read?: number;
+    rows_written?: number;
+    invalid_records?: number;
+    splits?: Record<string, number>;
+    references?: { total: number; unique: number; by_status: Partial<Record<MatchStatus, number>> };
+  }[];
+  dataset_reports: Record<string, ImportReport>;
+  checks: Record<string, Pick<DatasetCheck, "records" | "references" | "unique_references" | "by_status" | "rows_with_problems">>;
+  folders: FolderSummary[];
+}
+export const isCollectionInspection = (i: Partial<Inspection> | undefined): i is CollectionInspection =>
+  (i as { mode?: string } | undefined)?.mode === "collection";
+
+export interface CollectionVersion {
+  version: number;
+  status: DatasetVersionStatus;
+  num_samples: number;
+  splits: Record<string, number>;
+  subsets: Record<string, SubsetInfo>;
+}
+export interface Collection {
+  id: UUID;
+  slug: string;
+  name: string;
+  description: string;
+  created_at: string;
+  import_id: UUID | null;
+  source: Record<string, unknown>;
+  summary: { totals?: CollectionTotals; flags?: string[] };
+  root_path: string | null;
+  manifest_uri: string | null;
+  datasets: CollectionDataset[];
+}
+export interface CollectionDataset {
+  id: UUID;
+  slug: string;
+  name: string;
+  task_type: string;
+  modality: string;
+  root: string | null;
+  key: string | null;
+  parent_id: UUID | null;
+  is_root: boolean;
+  /** JSONL files this dataset owns (its own folder only), by original file name */
+  files: { name: string; path: string; split: string | null; records: number | null }[];
+  versions: CollectionVersion[];
+}
+export interface TreeFolder {
+  path: string;
+  name: string;
+  files: number;
+  bytes: number;
+  data_files: number;
+  dataset: { id: UUID; slug: string; name: string; is_root: boolean } | null;
+}
+export interface TreeFile {
+  path: string;
+  name: string;
+  role: string;
+  size: number;
+  kind: string | null;
+  mime: string | null;
+  sha256: string | null;
+  asset_id: UUID | null;
+  ref_count: number;
+  dataset_id: UUID | null;
+}
+export interface CollectionTree extends Page<TreeFile> {
+  dir: string;
+  root: string;
+  folders: TreeFolder[];
+  here: TreeFolder["dataset"];
+}
+/** The uploaded ZIP during review, straight from the import's file index. */
+export interface ArchiveTreeFile {
+  path: string;
+  dir: string;
+  name: string;
+  role: string;
+  note: string | null;
+  size: number;
+  kind: string | null;
+  mime: string | null;
+  ref_count: number;
+  split: string | null;
+}
+export interface ArchiveTree extends Page<ArchiveTreeFile> {
+  dir: string;
+  root: string;
+  folders: { dir: string; name: string; files: number; bytes: number; referenced: number; data: number }[];
+  totals: { files: number; bytes: number; referenced: number; data: number };
+}
+export interface DatasetFileRow {
+  id: UUID;
+  path: string;
+  rel_path: string;
+  dir: string;
+  name: string;
+  role: string;
+  note: string | null;
+  size: number;
+  sha256: string | null;
+  kind: string | null;
+  mime: string | null;
+  asset_id: UUID | null;
+  ref_count: number;
+}
+export interface FilesPage extends Page<DatasetFileRow> {
+  dir: string;
+  folders: { dir: string; name: string; files: number; bytes: number; referenced: number }[];
+  totals: Record<string, number>;
+}
+export interface AssetReferenceRow {
+  id: UUID;
+  reference: string;
+  record_dir: string;
+  status: MatchStatus;
+  method: string;
+  path: string | null;
+  sha256: string | null;
+  asset_id: UUID | null;
+  candidates: string[];
+  hint: string | null;
+  occurrences: number;
+}
+export interface ReferencesPage extends Page<AssetReferenceRow> {
+  by_status: Partial<Record<MatchStatus, number>>;
 }
 
 // ---- provider integrations ("Add model") ----------------------------------------------------------

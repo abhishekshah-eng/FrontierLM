@@ -1,5 +1,4 @@
 import clsx from "clsx";
-import { FileAudio, FileText, FileVideo } from "lucide-react";
 
 import { Badge } from "@/components/ui/Badge";
 import { assetUrl } from "@/lib/api/endpoints";
@@ -12,20 +11,20 @@ function str(v: unknown): string {
   return typeof v === "string" ? v : JSON.stringify(v);
 }
 
+/** An asset as a plain text link. Files are opened in a new tab, never rendered inline. */
 export function AssetThumb({ asset }: { asset: SampleAsset }) {
   const src = asset.asset_id ? assetUrl(asset.asset_id) : asset.url;
+  const label = asset.name ?? asset.kind;
   if (!src) return <Badge>{asset.kind}</Badge>;
-  if (asset.kind === "image")
-    return (
-      <a href={src} target="_blank" rel="noreferrer" className="block">
-        <img src={src} alt={asset.name ?? "image"} loading="lazy" className="h-24 w-24 rounded-md border border-line bg-stone-50 object-contain" />
-      </a>
-    );
-  if (asset.kind === "audio") return <audio src={src} controls preload="none" className="h-9 w-64" />;
-  const Icon = asset.kind === "video" ? FileVideo : asset.kind === "audio" ? FileAudio : FileText;
   return (
-    <a href={src} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-700 hover:underline">
-      <Icon className="h-4 w-4" /> {asset.name ?? asset.kind}
+    <a
+      href={src}
+      target="_blank"
+      rel="noreferrer"
+      title={label}
+      className="link inline-block max-w-[16rem] truncate font-mono text-xs"
+    >
+      {asset.kind}: {asset.name ?? "open file"}
     </a>
   );
 }

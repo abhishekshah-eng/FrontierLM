@@ -48,6 +48,11 @@
   .table-base tbody tr:last-child td {
     @apply border-b-0;
   }
+  /* Row number column, styled like the leaderboard's rank column. */
+  .table-base td.rownum,
+  .table-base th.rownum {
+    @apply w-12 tabular-nums text-stone-500;
+  }
   .link {
     @apply font-medium text-brand-700 hover:text-brand-800 hover:underline;
   }

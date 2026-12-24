@@ -136,8 +136,9 @@ class ExperimentService:
         )
         assert dv is not None
         protocol = body.protocol
-        if protocol.split not in dv.splits:
-            raise ValidationError(f"Split '{protocol.split}' not in dataset (have {sorted(dv.splits)})")
+        missing = [sp for sp in protocol.eval_splits() if sp not in dv.splits]
+        if missing:
+            raise ValidationError(f"Splits {missing} not in dataset (have {sorted(dv.splits)})")
         if protocol.num_shots and protocol.fewshot_split not in dv.splits:
             raise ValidationError(f"Few-shot split '{protocol.fewshot_split}' not in dataset")
         if protocol.subsets:

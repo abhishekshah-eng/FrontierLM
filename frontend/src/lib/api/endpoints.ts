@@ -3,7 +3,13 @@
 import { API_BASE, apiFetch } from "./client";
 import type {
   BenchmarkInfo,
+  ArchiveTree,
+  Collection,
+  CollectionTree,
+  CollectionPlan,
   Dataset,
+  FilesPage,
+  ReferencesPage,
   DatasetImport,
   DatasetImportSummary,
   DatasetLoader,
@@ -61,11 +67,33 @@ export const datasetsApi = {
     apiFetch<DatasetVersion>("/datasets/import", { method: "POST", body: { loader, options } }),
   samples: (slug: string, version: number, q: { split?: string; subset?: string; q?: string; limit?: number; offset?: number }) =>
     apiFetch<Page<DatasetSample>>(`/datasets/${slug}/versions/${version}/samples`, { query: q }),
+  files: (slug: string, q: FilesQuery) => apiFetch<FilesPage>(`/datasets/${slug}/files`, { query: q }),
+  references: (slug: string, version: number, q: { status?: string; q?: string; limit?: number; offset?: number }) =>
+    apiFetch<ReferencesPage>(`/datasets/${slug}/versions/${version}/references`, { query: q }),
 };
+export type FilesQuery = { dir?: string; q?: string; role?: string; referenced?: boolean; kind?: string; limit?: number; offset?: number };
+
+export const collectionsApi = {
+  list: () => apiFetch<Collection[]>("/collections"),
+  get: (slug: string) => apiFetch<Collection>(`/collections/${slug}`),
+  tree: (slug: string, q: { dir?: string; q?: string; role?: string; limit?: number; offset?: number }) =>
+    apiFetch<CollectionTree>(`/collections/${slug}/files`, { query: q }),
+  regenerateManifest: (slug: string) =>
+    apiFetch<{ manifest_uri: string }>(`/collections/${slug}/manifest`, { method: "POST" }),
+};
+export const manifestUrl = (slug: string, download = false) =>
+  `${API_BASE}/collections/${slug}/manifest${download ? "?download=true" : ""}`;
 
 export const assetUrl = (assetId: string) => `${API_BASE}/assets/${assetId}`;
+export const assetThumbUrl = (assetId: string, w = 160) => `${API_BASE}/assets/${assetId}/thumb?w=${w}`;
+/** A file straight from an uploaded ZIP (before import), optionally as a thumbnail. */
+export const archiveFileUrl = (importId: string, path: string, w?: number) =>
+  `${API_BASE}/imports/${importId}/archive-file?path=${encodeURIComponent(path)}${w ? `&w=${w}` : ""}`;
+export const exportUrl = (slug: string, version: number, urls: "api" | "s3" | "asset" = "api", split?: string) =>
+  `${API_BASE}/datasets/${slug}/versions/${version}/export.jsonl?urls=${urls}${split ? `&split=${encodeURIComponent(split)}` : ""}`;
 
 type ImportConfig = {
+  collection?: CollectionPlan;
   mapping?: Partial<MappingSpec>;
   sampling?: Partial<SamplingSpec>;
   validation?: Partial<ValidationPolicy>;
@@ -92,8 +120,12 @@ export const importsApi = {
   removeFile: (id: UUID, fileId: string) => apiFetch<void>(`/imports/${id}/files/${fileId}`, { method: "DELETE" }),
   inspect: (id: UUID) => apiFetch<DatasetImport>(`/imports/${id}/inspect`, { method: "POST" }),
   configure: (id: UUID, body: ImportConfig) => apiFetch<DatasetImport>(`/imports/${id}/config`, { method: "PUT", body }),
-  preview: (id: UUID, mapping: Partial<MappingSpec>) =>
-    apiFetch<PreviewResult>(`/imports/${id}/preview`, { method: "POST", body: { mapping } }),
+  preview: (id: UUID, mapping: Partial<MappingSpec>, dataset?: string) =>
+    apiFetch<PreviewResult>(`/imports/${id}/preview`, { method: "POST", body: { mapping, dataset } }),
+  archiveTree: (id: UUID, q: { dir?: string; q?: string; role?: string; limit?: number; offset?: number }) =>
+    apiFetch<ArchiveTree>(`/imports/${id}/archive-tree`, { query: q }),
+  recheck: (id: UUID, collection: CollectionPlan) =>
+    apiFetch<DatasetImport>(`/imports/${id}/collection/recheck`, { method: "POST", body: { collection } }),
   estimate: (id: UUID, sampling: Partial<SamplingSpec>) =>
     apiFetch<{ population: number | null; selected: number | null; seed: number | null }>(`/imports/${id}/estimate`, {
       method: "POST",
