@@ -1,0 +1,8 @@
+# Results published by model developers (model cards, system cards, launch posts, papers).
+# There is no API for these: people add them in the UI, each with a link to where it was published.
+slug: lab-reported
+name: Lab-reported
+description: Numbers a model's developer published about its own model. Shown for reference.
+provenance: lab
+schedule_hours: null
+connector: manual

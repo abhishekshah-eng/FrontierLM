@@ -1,0 +1,722 @@
+# Generated from Epoch AI's benchmark_metadata.csv plus the entries below it; edit freely.
+# Benchmarks not listed here are still imported (as 'Uncategorized') and can be categorised in the UI.
+
+categories:
+- key: agentic
+  label: Agentic
+  description: Multi-step tasks with tools, computers and long horizons.
+- key: coding
+  label: Coding
+  description: Writing, fixing and optimising software.
+- key: reasoning
+  label: Reasoning
+  description: Puzzles, abstraction and problem solving.
+- key: math
+  label: Mathematics
+  description: Competition and research mathematics.
+- key: knowledge
+  label: Knowledge
+  description: Expert and general knowledge, reading comprehension.
+- key: instruction_following
+  label: Instruction following
+  description: Following precise formatting and constraints.
+- key: multimodal
+  label: Multimodal & grounded
+  description: Images, video and spatial understanding.
+- key: long_context
+  label: Long context
+  description: Using information spread across long inputs.
+- key: writing
+  label: Writing
+  description: Creative and long-form writing quality.
+- key: preference
+  label: Human preference
+  description: Head-to-head votes from people (Elo ratings).
+- key: indices
+  label: Composite indices
+  description: Single numbers that combine many benchmarks.
+labs:
+- key: google
+  name: Google
+  aliases:
+  - Google DeepMind
+  - DeepMind
+  - Google AI
+  domains:
+  - google.com
+  - blog.google
+  - deepmind.google
+  - deepmind.com
+  - ai.google.dev
+  - googleblog.com
+  logo: /logos/labs/google.svg
+  homepage: https://deepmind.google
+- key: openai
+  name: OpenAI
+  domains:
+  - openai.com
+  logo: /logos/labs/openai.svg
+  homepage: https://openai.com
+- key: anthropic
+  name: Anthropic
+  domains:
+  - anthropic.com
+  - claude.com
+  logo: /logos/labs/anthropic.svg
+  homepage: https://www.anthropic.com
+- key: meta
+  name: Meta
+  aliases:
+  - Meta AI
+  - Facebook
+  - Facebook AI Research
+  - FAIR
+  domains:
+  - meta.com
+  - ai.meta.com
+  - llama.com
+  - about.fb.com
+  logo: /logos/labs/meta.svg
+  homepage: https://ai.meta.com
+- key: xai
+  name: xAI
+  domains:
+  - x.ai
+  logo: /logos/labs/xai.svg
+  homepage: https://x.ai
+- key: deepseek
+  name: DeepSeek
+  domains:
+  - deepseek.com
+  logo: /logos/labs/deepseek.svg
+  homepage: https://www.deepseek.com
+- key: alibaba
+  name: Alibaba
+  aliases:
+  - Qwen
+  - Alibaba Cloud
+  - Alibaba Qwen
+  domains:
+  - qwen.ai
+  - qwenlm.github.io
+  - alibabacloud.com
+  logo: /logos/labs/qwen.svg
+  homepage: https://qwen.ai
+- key: mistral
+  name: Mistral AI
+  aliases:
+  - Mistral
+  domains:
+  - mistral.ai
+  logo: /logos/labs/mistral.svg
+  homepage: https://mistral.ai
+- key: microsoft
+  name: Microsoft
+  domains:
+  - microsoft.com
+  logo: /logos/labs/microsoft.svg
+  homepage: https://www.microsoft.com/ai
+- key: nvidia
+  name: NVIDIA
+  domains:
+  - nvidia.com
+  logo: /logos/labs/nvidia.svg
+  homepage: https://www.nvidia.com
+- key: amazon
+  name: Amazon
+  aliases:
+  - AWS
+  - Amazon Web Services
+  domains:
+  - amazon.science
+  - aboutamazon.com
+  - aws.amazon.com
+  logo: /logos/labs/amazon.svg
+  homepage: https://www.amazon.science
+- key: moonshot
+  name: Moonshot AI
+  aliases:
+  - Moonshot
+  - Kimi
+  domains:
+  - moonshot.ai
+  - kimi.com
+  logo: /logos/labs/moonshot.svg
+  homepage: https://www.moonshot.ai
+- key: zhipu
+  name: Z.ai
+  aliases:
+  - Zhipu AI
+  - Zhipu
+  - ZAI
+  domains:
+  - z.ai
+  - zhipuai.cn
+  logo: /logos/labs/zai.svg
+  homepage: https://z.ai
+- key: minimax
+  name: MiniMax
+  domains:
+  - minimax.io
+  - minimaxi.com
+  logo: /logos/labs/minimax.svg
+  homepage: https://www.minimax.io
+- key: cohere
+  name: Cohere
+  domains:
+  - cohere.com
+  logo: /logos/labs/cohere.svg
+  homepage: https://cohere.com
+benchmarks:
+- key: adversarial-nli
+  name: ANLI
+  category: reasoning
+  aliases:
+  - epoch-ai:adversarial_nli_external
+- key: aider-polyglot
+  name: Aider polyglot
+  category: coding
+  aliases:
+  - epoch-ai:aider_polyglot_external
+- key: ale-bench
+  name: ALE-Bench
+  category: coding
+  unit: score
+  aliases:
+  - epoch-ai:ale_bench_external
+- key: algotune
+  name: AlgoTune
+  category: coding
+  unit: × speed-up
+  aliases:
+  - epoch-ai:algotune_external
+- key: apex-agents
+  name: APEX-Agents
+  category: agentic
+  aliases:
+  - epoch-ai:apex_agents_external
+- key: arc-agi-2
+  name: ARC-AGI-2
+  category: reasoning
+  aliases:
+  - epoch-ai:arc_agi_2_external
+- key: arc-agi
+  name: ARC-AGI
+  category: reasoning
+  aliases:
+  - epoch-ai:arc_agi_external
+- key: arc-ai2
+  name: ARC AI2
+  category: knowledge
+  aliases:
+  - epoch-ai:arc_ai2_external
+- key: balrog
+  name: Balrog
+  category: agentic
+  aliases:
+  - epoch-ai:balrog_external
+- key: bbh
+  name: BBH
+  category: reasoning
+  aliases:
+  - epoch-ai:bbh_external
+- key: blueprint-bench-2
+  name: Blueprint-Bench 2
+  category: multimodal
+  aliases:
+  - epoch-ai:blueprint_bench_2_external
+- key: bool-q
+  name: BoolQ
+  category: knowledge
+  aliases:
+  - epoch-ai:bool_q_external
+- key: btf3
+  name: BTF-3
+  category: reasoning
+  unit: score
+  aliases:
+  - epoch-ai:btf3_external
+- key: cad-eval
+  name: CadEval
+  category: coding
+  aliases:
+  - epoch-ai:cad_eval_external
+- key: chess-puzzles
+  name: Chess Puzzles
+  category: reasoning
+  aliases:
+  - epoch-ai:chess_puzzles
+- key: cl-bench
+  name: CL-bench
+  category: long_context
+  aliases:
+  - epoch-ai:cl_bench_external
+- key: cl-bench-life
+  name: CL-bench Life
+  category: long_context
+  aliases:
+  - epoch-ai:cl_bench_life_external
+- key: common-sense-qa-2
+  name: CommonsenseQA 2
+  category: knowledge
+  aliases:
+  - epoch-ai:common_sense_qa_2_external
+- key: critpt
+  name: CritPt
+  category: reasoning
+  aliases:
+  - epoch-ai:critpt_external
+  - artificial-analysis:critpt
+- key: critpt-v2
+  name: CritPt v2
+  category: reasoning
+  aliases:
+  - epoch-ai:critpt_v2_external
+- key: cursorbench
+  name: CursorBench
+  category: coding
+  aliases:
+  - epoch-ai:cursorbench_external
+- key: cybench
+  name: Cybench
+  category: agentic
+  aliases:
+  - epoch-ai:cybench_external
+- key: deepresearchbench
+  name: DeepResearch Bench
+  category: agentic
+  aliases:
+  - epoch-ai:deepresearchbench_external
+- key: deepswe
+  name: DeepSWE
+  category: coding
+  aliases:
+  - epoch-ai:deepswe_external
+- key: dtbench
+  name: DTBench
+  category: reasoning
+  aliases:
+  - epoch-ai:dtbench_external
+- key: ebr-bench
+  name: EBR-bench
+  category: reasoning
+  aliases:
+  - epoch-ai:ebr_bench
+- key: epoch-capabilities-index
+  name: Epoch Capabilities Index
+  category: indices
+  unit: index
+  aliases:
+  - epoch-ai:eci_scores
+- key: enigma-eval
+  name: EnigmaEval
+  category: reasoning
+  aliases:
+  - epoch-ai:enigma_eval_external
+- key: exploitbench
+  name: ExploitBench
+  category: agentic
+  aliases:
+  - epoch-ai:exploitbench_external
+- key: fictionlivebench
+  name: Fiction.LiveBench
+  category: long_context
+  aliases:
+  - epoch-ai:fictionlivebench_external
+- key: forecastbench
+  name: ForecastBench
+  category: reasoning
+  unit: Brier
+  lower_is_better: true
+  aliases:
+  - epoch-ai:forecastbench_external
+- key: frontiercode
+  name: FrontierCode
+  category: coding
+  aliases:
+  - epoch-ai:frontiercode_external
+- key: frontiermath
+  name: FrontierMath (2025-02)
+  category: math
+  aliases:
+  - epoch-ai:frontiermath
+- key: frontiermath-erdos
+  name: FrontierMath Erdős
+  category: math
+  aliases:
+  - epoch-ai:frontiermath_erdos
+- key: frontiermath-tier-4
+  name: FrontierMath Tier 4 (2025-07)
+  category: math
+  aliases:
+  - epoch-ai:frontiermath_tier_4
+- key: frontiermath-tier-4-v2
+  name: FrontierMath v2 (Tier 4)
+  category: math
+  aliases:
+  - epoch-ai:frontiermath_tier_4_v2
+- key: frontiermath-tiers-1-3-v2
+  name: FrontierMath v2 (Tiers 1–3)
+  category: math
+  aliases:
+  - epoch-ai:frontiermath_tiers_1_3_v2
+- key: frontierswe
+  name: FrontierSWE
+  category: coding
+  aliases:
+  - epoch-ai:frontierswe_external
+- key: furniture-assembly
+  name: Furniture Assembly
+  category: reasoning
+  aliases:
+  - epoch-ai:furniture_assembly
+- key: gbaeval
+  name: GBAEval
+  category: agentic
+  aliases:
+  - epoch-ai:gbaeval_external
+- key: gdp-pdf
+  name: GDP.pdf
+  category: agentic
+  aliases:
+  - epoch-ai:gdp_pdf_external
+- key: gdpval
+  name: GDPval
+  category: agentic
+  aliases:
+  - epoch-ai:gdpval_external
+- key: geobench
+  name: GeoBench
+  category: multimodal
+  aliases:
+  - epoch-ai:geobench_external
+- key: gpqa-diamond
+  name: GPQA Diamond
+  category: knowledge
+  aliases:
+  - epoch-ai:gpqa_diamond
+  - artificial-analysis:gpqa_diamond
+- key: gsm8k
+  name: GSM8K
+  category: math
+  aliases:
+  - epoch-ai:gsm8k_external
+- key: gso
+  name: GSO-Bench
+  category: coding
+  aliases:
+  - epoch-ai:gso_external
+- key: hella-swag
+  name: HellaSwag
+  category: knowledge
+  aliases:
+  - epoch-ai:hella_swag_external
+- key: humanitys-last-exam
+  name: Humanity's Last Exam
+  category: knowledge
+  aliases:
+  - epoch-ai:hle_external
+  - artificial-analysis:hle
+- key: lambada
+  name: LAMBADA
+  category: knowledge
+  aliases:
+  - epoch-ai:lambada_external
+- key: lech-mazur-writing
+  name: Lech Mazur Writing
+  category: writing
+  aliases:
+  - epoch-ai:lech_mazur_writing_external
+- key: live-bench
+  name: LiveBench
+  category: indices
+  aliases:
+  - epoch-ai:live_bench_external
+- key: lmca
+  name: LMCA
+  category: reasoning
+  aliases:
+  - epoch-ai:lmca_external
+- key: math-level-5
+  name: MATH level 5
+  category: math
+  aliases:
+  - epoch-ai:math_level_5
+- key: mazebench
+  name: MazeBench
+  category: reasoning
+  aliases:
+  - epoch-ai:mazebench_external
+- key: metr-time-horizons
+  name: METR Time Horizons
+  category: agentic
+  unit: '%'
+  aliases:
+  - epoch-ai:metr_time_horizons_external
+- key: mindcube
+  name: MindCube
+  category: multimodal
+  aliases:
+  - epoch-ai:mindcube_external
+- key: mirrorcode
+  name: MirrorCode
+  category: coding
+  aliases:
+  - epoch-ai:mirrorcode
+- key: mmlu
+  name: MMLU
+  category: knowledge
+  aliases:
+  - epoch-ai:mmlu_external
+- key: mystery-game-puzzles
+  name: Mystery Game Puzzles
+  category: reasoning
+  aliases:
+  - epoch-ai:mystery_game_puzzles
+- key: open-book-qa
+  name: OpenBookQA
+  category: knowledge
+  aliases:
+  - epoch-ai:open_book_qa_external
+- key: os-world
+  name: OSWorld
+  category: agentic
+  aliases:
+  - epoch-ai:os_world_external
+- key: osworld-2
+  name: OSWorld 2.0
+  category: agentic
+  aliases:
+  - epoch-ai:osworld_2_external
+- key: otis-mock-aime-2024-2025
+  name: OTIS Mock AIME 2024-2025
+  category: math
+  aliases:
+  - epoch-ai:otis_mock_aime_2024_2025
+- key: piqa
+  name: PIQA
+  category: knowledge
+  aliases:
+  - epoch-ai:piqa_external
+- key: posttrainbench
+  name: PostTrainBench
+  category: coding
+  aliases:
+  - epoch-ai:posttrainbench_external
+- key: precision-chess
+  name: Precision Chess
+  category: reasoning
+  aliases:
+  - epoch-ai:precision_chess
+- key: proofbench
+  name: ProofBench
+  category: math
+  aliases:
+  - epoch-ai:proofbench_external
+- key: rli
+  name: Remote Labor Index
+  category: agentic
+  aliases:
+  - epoch-ai:rli_external
+- key: scicode
+  name: SciCode
+  category: coding
+  aliases:
+  - epoch-ai:scicode_external
+  - artificial-analysis:scicode
+- key: science-qa
+  name: ScienceQA
+  category: knowledge
+  aliases:
+  - epoch-ai:science_qa_external
+- key: simplebench
+  name: SimpleBench
+  category: reasoning
+  aliases:
+  - epoch-ai:simplebench_external
+- key: simpleqa-verified
+  name: SimpleQA Verified
+  category: knowledge
+  aliases:
+  - epoch-ai:simpleqa_verified
+- key: spatialviz-bench
+  name: SpatialViz-Bench
+  category: multimodal
+  aliases:
+  - epoch-ai:spatialviz_bench_external
+- key: spireclimb
+  name: SpireClimb
+  category: agentic
+  aliases:
+  - epoch-ai:spireclimb
+- key: spireclimb-sts1-a20-heart
+  name: SpireClimb (StS 1, A20 Heart)
+  category: agentic
+  aliases:
+  - epoch-ai:spireclimb_sts1_a20_heart
+- key: spireclimb-sts2-a10
+  name: SpireClimb (StS 2, A10)
+  category: agentic
+  aliases:
+  - epoch-ai:spireclimb_sts2_a10
+- key: superglue
+  name: SuperGLUE
+  category: knowledge
+  aliases:
+  - epoch-ai:superglue_external
+- key: surface-evolver-bench
+  name: Surface Evolver Bench
+  category: coding
+  aliases:
+  - epoch-ai:surface_evolver_bench_external
+- key: swe-bench-verified
+  name: SWE-bench Verified
+  category: coding
+  aliases:
+  - epoch-ai:swe_bench_verified
+- key: terminal-bench
+  name: Terminal-Bench
+  category: agentic
+  aliases:
+  - epoch-ai:terminalbench_external
+- key: the-agent-company
+  name: The Agent Company
+  category: agentic
+  aliases:
+  - epoch-ai:the_agent_company_external
+- key: trivia-qa
+  name: TriviaQA
+  category: knowledge
+  aliases:
+  - epoch-ai:trivia_qa_external
+- key: vending-bench-2
+  name: Vending-Bench 2
+  category: agentic
+  unit: $
+  aliases:
+  - epoch-ai:vending_bench_2_external
+- key: video-mme
+  name: Video-MME
+  category: multimodal
+  aliases:
+  - epoch-ai:video_mme_external
+- key: vpct
+  name: VPCT
+  category: multimodal
+  aliases:
+  - epoch-ai:vpct_external
+- key: webdev-arena
+  name: WebDev Arena
+  category: preference
+  unit: elo
+  aliases:
+  - epoch-ai:webdev_arena_external
+- key: weirdml
+  name: WeirdML
+  category: coding
+  aliases:
+  - epoch-ai:weirdml_external
+- key: weirdml-v3
+  name: WeirdML v3
+  category: coding
+  aliases:
+  - epoch-ai:weirdml_v3_external
+- key: wino-grande
+  name: Winogrande
+  category: knowledge
+  aliases:
+  - epoch-ai:wino_grande_external
+- key: aa-intelligence-index
+  name: Artificial Analysis Intelligence Index
+  category: indices
+  unit: index
+  aliases:
+  - artificial-analysis:artificial_analysis_intelligence_index
+- key: aa-coding-index
+  name: Artificial Analysis Coding Index
+  category: indices
+  unit: index
+  aliases:
+  - artificial-analysis:artificial_analysis_coding_index
+- key: aa-agentic-index
+  name: Artificial Analysis Agentic Index
+  category: indices
+  unit: index
+  aliases:
+  - artificial-analysis:artificial_analysis_agentic_index
+- key: aa-mmmu-pro
+  name: MMMU-Pro (AA)
+  category: multimodal
+  aliases:
+  - artificial-analysis:mmmu_pro
+- key: aa-ifbench
+  name: IFBench (AA)
+  category: instruction_following
+  aliases:
+  - artificial-analysis:ifbench
+- key: aa-lcr
+  name: AA-LCR
+  category: long_context
+  aliases:
+  - artificial-analysis:aa_lcr
+- key: lmarena-text
+  name: LMArena Text
+  category: preference
+  unit: elo
+  aliases:
+  - lmarena:text
+- key: lmarena-text-style-control
+  name: LMArena Text (style control)
+  category: preference
+  unit: elo
+  aliases:
+  - lmarena:text_style_control
+- key: lmarena-vision
+  name: LMArena Vision
+  category: multimodal
+  unit: elo
+  aliases:
+  - lmarena:vision
+- key: lmarena-webdev
+  name: LMArena WebDev
+  category: coding
+  unit: elo
+  aliases:
+  - lmarena:webdev
+- key: aa-finance-and-accounting-index
+  name: Artificial Analysis Finance & Accounting Index
+  category: indices
+  unit: index
+  aliases:
+  - artificial-analysis:artificial_analysis_finance_and_accounting_index
+- key: aa-strategy-and-ops-index
+  name: Artificial Analysis Strategy & Ops Index
+  category: indices
+  unit: index
+  aliases:
+  - artificial-analysis:artificial_analysis_strategy_and_ops_index
+- key: aa-legal-index
+  name: Artificial Analysis Legal Index
+  category: indices
+  unit: index
+  aliases:
+  - artificial-analysis:artificial_analysis_legal_index
+- key: aa-healthcare-and-medical-index
+  name: Artificial Analysis Healthcare & Medical Index
+  category: indices
+  unit: index
+  aliases:
+  - artificial-analysis:artificial_analysis_healthcare_and_medical_index
+- key: aa-engineering-index
+  name: Artificial Analysis Engineering Index
+  category: indices
+  unit: index
+  aliases:
+  - artificial-analysis:artificial_analysis_engineering_index
+- key: aa-economics-index
+  name: Artificial Analysis Economics Index
+  category: indices
+  unit: index
+  aliases:
+  - artificial-analysis:artificial_analysis_economics_index
+

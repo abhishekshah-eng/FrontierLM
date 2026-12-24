@@ -1,0 +1,23 @@
+# OpenRouter benchmarks API: OpenRouter's own evals (GPQA, tau-bench, web search). Needs an
+# OpenRouter key. Field mapping follows OpenRouter's docs; check the first sync's results.
+slug: openrouter
+name: OpenRouter
+description: OpenRouter's own benchmark runs across the models it serves.
+homepage: https://openrouter.ai
+logo: /logos/sources/openrouter.svg
+license: Attribution required (see each item's citation)
+citation: "Benchmark data via OpenRouter — https://openrouter.ai/"
+runner: OpenRouter
+provenance: independent
+credential_env: OPENROUTER_API_KEY
+enabled: false
+schedule_hours: 24
+connector: json_api
+config:
+  url: https://openrouter.ai/api/v1/benchmarks
+  headers: {authorization: "Bearer {api_key}"}
+  query: {source: openrouter}
+  items: data
+  model: {key: model_id, name: model_name}
+  scores: [{path: accuracy, benchmark_field: benchmark_type}]
+  setting: benchmark_type
