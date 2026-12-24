@@ -15,6 +15,8 @@ import {
   siX,
 } from "simple-icons";
 
+import { ProviderLogo } from "./ProviderLogo";
+
 // Brand marks (simple-icons, CC0). The model family wins over the provider, so Gemini models
 // show the Gemini mark and Claude models the Claude mark. Unknown providers get a monogram tile.
 const BY_MODEL: [RegExp, SimpleIcon][] = [
@@ -50,6 +52,7 @@ export function resolveLogo(provider: string, model?: string): SimpleIcon | null
 /** Logo tile for a model (falls back to the provider's logo, then to a monogram). */
 export function ModelLogo({ provider, model, size = "md" }: { provider: string; model?: string; size?: "sm" | "md" }) {
   const icon = resolveLogo(provider, model);
+  if (!icon && provider.toLowerCase() === "azure") return <ProviderLogo provider="azure" size={size} />;
   const box = clsx(
     "inline-flex shrink-0 items-center justify-center rounded-md border border-line bg-tile",
     size === "md" ? "h-9 w-9" : "h-6 w-6",

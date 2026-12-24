@@ -8,10 +8,12 @@ from frontierlm.modules.experiments.models import Experiment, Run
 from frontierlm.modules.inference.models import InferenceAttempt, InferenceJob, InferenceResult
 from frontierlm.modules.inference_configs.models import InferenceConfig
 from frontierlm.modules.prompts.models import PromptTemplate, PromptVersion
-from frontierlm.modules.registry.models import Deployment, Model
+from frontierlm.modules.registry.models import AppSetting, Credential, Deployment, Model
 
 __all__ = [
+    "AppSetting",
     "Base",
+    "Credential",
     "Dataset",
     "DatasetAsset",
     "DatasetImport",

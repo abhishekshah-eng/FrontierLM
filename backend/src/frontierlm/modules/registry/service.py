@@ -10,6 +10,7 @@ from sqlalchemy.orm import selectinload
 from frontierlm.core.config import get_settings
 from frontierlm.core.errors import ConflictError, NotFoundError, ValidationError
 from frontierlm.modules.inference.adapters import ADAPTERS
+from frontierlm.modules.registry import credentials
 from frontierlm.modules.registry.models import Deployment, Model
 from frontierlm.modules.registry.schemas import (
     DeploymentCreate,
@@ -22,7 +23,9 @@ from frontierlm.modules.registry.schemas import (
 def deployment_out(d: Deployment) -> DeploymentOut:
     out = DeploymentOut.model_validate(d)
     out.credential_configured = (
-        d.credential_ref is None or get_settings().resolve_secret(d.credential_ref) is not None
+        d.credential_ref is None
+        or credentials.is_stored(d.credential_ref)
+        or get_settings().resolve_secret(d.credential_ref) is not None
     )
     return out
 
