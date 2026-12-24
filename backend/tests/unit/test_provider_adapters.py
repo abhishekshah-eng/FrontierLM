@@ -110,14 +110,14 @@ def test_connection_rules() -> None:
         Connection(provider="azure_openai", api_key="k", model_id="d")
     with pytest.raises(ValueError, match="http"):
         Connection(provider="openai", api_key="k", endpoint_url="ftp://x")
-    with pytest.raises(ValueError, match="choose a model"):
+    with pytest.raises(ValueError, match="model identifier"):
         IntegrationCreate(provider="gemini", api_key="k", display_name="G")
     assert repr(c.api_key) == "SecretStr('**********')"  # never logged
 
 
 def test_catalog_and_hints() -> None:
     ids = [p["id"] for p in catalog()]
-    assert ids == ["gemini", "openai", "anthropic", "azure_openai"]
+    assert ids == ["gemini", "vertex_ai", "openai", "anthropic", "azure_openai"]
     assert credentials.hint("sk-1234567890abcd") == "••••abcd"
     assert credentials.hint("short") == "••••"
     assert credentials.is_stored("cred:123") and not credentials.is_stored("GEMINI_API_KEY")

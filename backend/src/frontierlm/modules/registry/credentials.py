@@ -8,6 +8,7 @@ request is sent, and never returned by the API.
 
 from __future__ import annotations
 
+import json
 import uuid
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -55,6 +56,14 @@ async def decrypt(token: str) -> str:
 
 
 def hint(value: str) -> str:
+    """What may be shown of a secret. For OAuth credentials (JSON) that is the client id's
+    start, which is not secret; never any part of the client secret or refresh token."""
+    if value.lstrip().startswith("{"):
+        try:
+            client = str(json.loads(value).get("client_id") or "")
+        except (ValueError, AttributeError):
+            client = ""
+        return f"OAuth client {client[:12]}…" if client else "OAuth credentials"
     return "••••" + value[-4:] if len(value) >= 8 else "••••"
 
 

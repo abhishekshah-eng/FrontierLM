@@ -5,10 +5,10 @@ its deployment (and encrypted key) in one step.
 
 from __future__ import annotations
 
+import json
 import re
 import time
 from dataclasses import dataclass, field
-from decimal import Decimal
 from typing import Any, Literal
 
 import httpx
@@ -17,17 +17,23 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from frontierlm.core.config import get_settings
-from frontierlm.core.errors import ConflictError, ValidationError
+from frontierlm.core.errors import ValidationError
 from frontierlm.modules.inference.adapters import ADAPTERS
 from frontierlm.modules.inference.adapters.anthropic import API_VERSION as ANTHROPIC_VERSION
 from frontierlm.modules.inference.adapters.anthropic import DEFAULT_BASE_URL as ANTHROPIC_URL
 from frontierlm.modules.inference.adapters.openai_compatible import AZURE_DEFAULT_API_VERSION
+from frontierlm.modules.inference.adapters.vertex import (
+    DEFAULT_LOCATION,
+    TOKENS,
+    api_host,
+    parse_credentials,
+)
 from frontierlm.modules.inference.types import DeploymentSpec, InferenceError, InferenceRequest
 from frontierlm.modules.registry import credentials
 from frontierlm.modules.registry.capabilities import ModelCapabilities
 from frontierlm.modules.registry.models import Deployment, Model
 
-ProviderId = Literal["gemini", "openai", "anthropic", "azure_openai"]
+ProviderId = Literal["gemini", "vertex_ai", "openai", "anthropic", "azure_openai"]
 OPENAI_URL = "https://api.openai.com/v1"
 TEST_PROMPT = "Reply with the single word: OK"
 
@@ -36,7 +42,7 @@ TEST_PROMPT = "Reply with the single word: OK"
 class FieldSpec:
     key: str
     label: str
-    kind: Literal["text", "secret", "url", "select"] = "text"
+    kind: Literal["text", "secret", "url", "select", "textarea"] = "text"
     required: bool = False
     placeholder: str = ""
     help: str = ""
@@ -72,6 +78,30 @@ PROVIDERS: dict[str, Provider] = {
             True,
             [
                 FieldSpec(**{**_KEY.__dict__, "placeholder": "AIza…"}),
+                FieldSpec("model_id", "Model", "select", True, "gemini-2.5-flash"),
+            ],
+        ),
+        Provider(
+            "vertex_ai",
+            "Vertex AI",
+            "google",
+            "vertex_ai",
+            "Gemini models in your Google Cloud project, signed in with OAuth user credentials.",
+            "https://cloud.google.com/vertex-ai/generative-ai/docs/model-reference/inference",
+            "https://console.cloud.google.com/apis/credentials",
+            True,
+            [
+                FieldSpec("client_id", "Client ID", required=True, placeholder="…apps.googleusercontent.com"),
+                FieldSpec("client_secret", "Client secret", "secret", True, "GOCSPX-…"),
+                FieldSpec("refresh_token", "Refresh token", "secret", True, "1//…"),
+                FieldSpec("project_id", "Project ID", required=True, placeholder="my-gcp-project"),
+                FieldSpec(
+                    "location",
+                    "Region",
+                    placeholder=DEFAULT_LOCATION,
+                    help="Where the model runs, e.g. us-central1, europe-west4 or global.",
+                    default=DEFAULT_LOCATION,
+                ),
                 FieldSpec("model_id", "Model", "select", True, "gemini-2.5-flash"),
             ],
         ),
@@ -156,8 +186,16 @@ class Connection(BaseModel):
     endpoint_url: str | None = Field(None, max_length=500)
     api_version: str | None = Field(None, max_length=40, pattern=r"^[0-9a-z\-.]+$")
     organization: str | None = Field(None, max_length=100)
+    # Vertex AI (OAuth user credentials + where to run)
+    client_id: str | None = Field(None, max_length=300)
+    client_secret: SecretStr | None = None
+    refresh_token: SecretStr | None = None
+    project_id: str | None = Field(None, max_length=100, pattern=r"^[a-z][a-z0-9\-]{3,61}[a-z0-9]$")
+    location: str | None = Field(None, max_length=40, pattern=r"^[a-z0-9\-]+$")
 
-    @field_validator("endpoint_url", "organization", "credential_env", mode="before")
+    @field_validator(
+        "endpoint_url", "organization", "credential_env", "client_id", "project_id", "location", mode="before"
+    )
     @classmethod
     def _blank(cls, v: Any) -> Any:
         return (v.strip() or None) if isinstance(v, str) else v
@@ -173,9 +211,31 @@ class Connection(BaseModel):
     def _key(self) -> Connection:
         if self.provider == "azure_openai" and not self.endpoint_url:
             raise ValueError("Azure OpenAI needs the resource endpoint")
+        if self.provider == "vertex_ai" and not self.project_id:
+            raise ValueError("Vertex AI needs the Google Cloud project ID")
         return self
 
+    def typed_secret(self) -> str | None:
+        """The secret entered on the form (for Vertex AI: the three OAuth values as one JSON)."""
+        if self.provider == "vertex_ai":
+            parts = {
+                "client_id": (self.client_id or "").strip(),
+                "client_secret": self.client_secret.get_secret_value().strip() if self.client_secret else "",
+                "refresh_token": self.refresh_token.get_secret_value().strip() if self.refresh_token else "",
+            }
+            if not any(parts.values()):
+                return None
+            missing = [k.replace("_", " ") for k, v in parts.items() if not v]
+            if missing:
+                raise ValidationError(f"enter the {', '.join(missing)}")
+            return json.dumps({"type": "authorized_user", **parts})
+        if self.api_key and self.api_key.get_secret_value().strip():
+            return self.api_key.get_secret_value().strip()
+        return None
+
     def secret(self) -> str | None:
+        if typed := self.typed_secret():
+            return typed
         if self.api_key and self.api_key.get_secret_value().strip():
             return self.api_key.get_secret_value().strip()
         if self.credential_env:
@@ -187,7 +247,9 @@ class Connection(BaseModel):
         if not key:
             raise ValidationError(
                 f"environment variable {self.credential_env} is not set"
-                if self.credential_env and not self.api_key
+                if self.credential_env and not self.typed_secret()
+                else "enter the client ID, client secret and refresh token"
+                if self.provider == "vertex_ai"
                 else "enter an API key"
             )
         return key
@@ -196,6 +258,9 @@ class Connection(BaseModel):
         out: dict[str, Any] = {}
         if self.provider == "azure_openai":
             out["api_version"] = self.api_version or AZURE_DEFAULT_API_VERSION
+        if self.provider == "vertex_ai":
+            out["project_id"] = self.project_id
+            out["location"] = self.location or DEFAULT_LOCATION
         if self.provider == "openai":
             out["max_tokens_param"] = "max_completion_tokens"
             if self.organization:
@@ -221,28 +286,20 @@ class Connection(BaseModel):
 
 
 class IntegrationCreate(Connection):
+    """Saving a model: the connection, the model's full id (``model_id``) and a display name.
+    Rate limits and concurrency use defaults and are tuned later on the deployment."""
+
     display_name: str = Field(min_length=1, max_length=200)
-    slug: str | None = Field(None, max_length=100, pattern=r"^[a-z0-9][a-z0-9\-_.]{1,98}$")
-    identifier: str | None = Field(
-        None, max_length=150, description="Your own name for this model connection (unique)"
-    )
     description: str = Field("", max_length=2000)
     context_window: int | None = Field(None, ge=1)
-    input_price_per_mtok: Decimal | None = Field(None, ge=0)
-    output_price_per_mtok: Decimal | None = Field(None, ge=0)
-    rate_limit_rpm: int | None = Field(None, ge=1)
-    max_concurrency: int = Field(4, ge=1, le=512)
-
-    @field_validator("slug", "identifier", mode="before")
-    @classmethod
-    def _blank_names(cls, v: Any) -> Any:
-        return (v.strip() or None) if isinstance(v, str) else v
 
     @model_validator(mode="after")
     def _model(self) -> IntegrationCreate:
         if not self.model_id.strip():
             raise ValueError(
-                "choose a model" if self.provider != "azure_openai" else "enter the deployment name"
+                "enter the model identifier"
+                if self.provider != "azure_openai"
+                else "enter the deployment name"
             )
         return self
 
@@ -308,6 +365,8 @@ async def list_models(conn: Connection) -> list[dict[str, Any]]:
                     for m in r.json().get("models", [])
                     if "generateContent" in (m.get("supportedGenerationMethods") or [])
                 ]
+            if conn.provider == "vertex_ai":
+                return await _vertex_models(conn, key, http)
             if conn.provider == "openai":
                 headers = {"authorization": f"Bearer {key}"}
                 if conn.organization:
@@ -342,6 +401,40 @@ async def list_models(conn: Connection) -> list[dict[str, Any]]:
     return []  # Azure: deployments are named by the user
 
 
+# Shown when the publisher-model listing is not available to the account.
+VERTEX_GEMINI = [
+    ("gemini-2.5-pro", "Gemini 2.5 Pro", 1_048_576),
+    ("gemini-2.5-flash", "Gemini 2.5 Flash", 1_048_576),
+    ("gemini-2.5-flash-lite", "Gemini 2.5 Flash-Lite", 1_048_576),
+    ("gemini-2.0-flash-001", "Gemini 2.0 Flash", 1_048_576),
+    ("gemini-2.0-flash-lite-001", "Gemini 2.0 Flash-Lite", 1_048_576),
+]
+
+
+async def _vertex_models(conn: Connection, key: str, http: httpx.AsyncClient) -> list[dict[str, Any]]:
+    """Sign in (which checks the credentials), then list Google's Gemini models for the region."""
+    try:
+        creds = parse_credentials(key)
+        token = await TOKENS.get(creds, http)
+    except InferenceError as exc:
+        raise ValidationError(exc.message) from exc
+    location = conn.location or DEFAULT_LOCATION
+    r = await http.get(
+        f"{api_host(location, creds['universe_domain'])}/v1beta1/publishers/google/models",
+        params={"pageSize": 300, "listAllVersions": "false"},
+        headers={"authorization": f"Bearer {token}", "x-goog-user-project": conn.project_id or ""},
+    )
+    found: list[dict[str, Any]] = []
+    if r.status_code == 200:
+        for m in r.json().get("publisherModels", []):
+            mid = str(m.get("name", "")).rsplit("/", 1)[-1]
+            if mid.startswith("gemini") and "embedding" not in mid:
+                found.append({"id": mid, "label": mid})
+    if not found:
+        found = [{"id": i, "label": n, "context_window": c} for i, n, c in VERTEX_GEMINI]
+    return sorted(found, key=lambda m: m["id"], reverse=True)
+
+
 def _raise(r: httpx.Response) -> None:
     if r.status_code == 200:
         return
@@ -365,9 +458,9 @@ async def create_integration(session: AsyncSession, body: IntegrationCreate) -> 
     """A model (reused when its slug exists) plus a deployment holding the connection; a typed
     key is encrypted and stored, never echoed back."""
     p = PROVIDERS[body.provider]
-    if not body.secret():
-        body.need_secret()
-    slug = body.slug or _slugify(body.model_id if body.provider != "azure_openai" else body.display_name)
+    body.need_secret()
+    model_id = body.model_id.strip()
+    slug = _slugify(model_id.rsplit("/", 1)[-1] if body.provider != "azure_openai" else body.display_name)
     model = await session.scalar(select(Model).where(Model.slug == slug))
     if model is None:
         model = Model(
@@ -376,8 +469,6 @@ async def create_integration(session: AsyncSession, body: IntegrationCreate) -> 
             provider=p.vendor,
             family=None,
             context_window=body.context_window,
-            input_price_per_mtok=body.input_price_per_mtok,
-            output_price_per_mtok=body.output_price_per_mtok,
             description=body.description,
             capabilities=ModelCapabilities.model_validate({}).model_dump(),
             metadata_={"added_via": "ui", "integration": body.provider},
@@ -385,18 +476,16 @@ async def create_integration(session: AsyncSession, body: IntegrationCreate) -> 
         session.add(model)
         await session.flush()
 
-    name = body.identifier or f"{slug}@{body.provider}"
+    name = f"{model_id}@{body.provider}"[:150]
     if await session.scalar(select(Deployment).where(Deployment.name == name)):
-        if body.identifier:
-            raise ConflictError(f"the identifier '{name}' is already used by another model")
         n = 2
         while await session.scalar(select(Deployment).where(Deployment.name == f"{name}-{n}")):
             n += 1
         name = f"{name}-{n}"
 
     settings = body.deployment_settings() | {"integration": body.provider}
-    if body.api_key and body.api_key.get_secret_value().strip():
-        cred = await credentials.store(session, body.provider, body.api_key.get_secret_value().strip())
+    if typed := body.typed_secret():
+        cred = await credentials.store(session, body.provider, typed)
         ref: str | None = f"{credentials.PREFIX}{cred.id}"
         settings["key_hint"] = cred.hint
     else:
@@ -407,11 +496,11 @@ async def create_integration(session: AsyncSession, body: IntegrationCreate) -> 
             model_id=model.id,
             name=name,
             adapter=p.adapter,
-            provider_model_id=body.model_id.strip(),
+            provider_model_id=model_id,
             endpoint_url=body.endpoint(),
             credential_ref=ref,
-            rate_limit_rpm=body.rate_limit_rpm,
-            max_concurrency=body.max_concurrency,
+            rate_limit_rpm=None,
+            max_concurrency=4,
             settings=settings,
         )
     )
