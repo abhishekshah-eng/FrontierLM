@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { CornerDownRight, Download, FileCode2, FlaskConical, RefreshCw } from "lucide-react";
+import { Download, FileCode2, FlaskConical, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
@@ -57,6 +57,7 @@ export function CollectionPage() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.collection(slug) }),
   });
   const rows = useMemo(() => collectionTree(col.data?.datasets ?? []), [col.data]);
+  const byId = useMemo(() => new Map((col.data?.datasets ?? []).map((d) => [d.id, d])), [col.data]);
 
   if (col.isLoading) return <Spinner />;
   if (col.error) return <ErrorState error={col.error} />;
@@ -97,7 +98,7 @@ export function CollectionPage() {
         <Card>
           <CardHeader
             title="Datasets"
-            subtitle="Nested as their folders are. A dataset owns only the JSONL files in its own folder; nested datasets are separate."
+            subtitle="One per folder with JSONL files. A dataset owns only the JSONL files in its own folder; datasets in sub-folders are separate."
           />
           <div className="overflow-x-auto">
             <table className="table-base">
@@ -105,6 +106,7 @@ export function CollectionPage() {
                 <tr>
                   <th className="rownum">#</th>
                   <th>Dataset</th>
+                  <th>Parent</th>
                   <th>Folder</th>
                   <th>JSONL files</th>
                   <th>Task</th>
@@ -112,19 +114,28 @@ export function CollectionPage() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map(({ d, depth }, i) => {
+                {rows.map(({ d }, i) => {
+                  const parent = d.parent_id ? byId.get(d.parent_id) : undefined;
                   const rel = (d.root ?? "") === root ? "/" : `${(d.root ?? "").slice(root ? root.length + 1 : 0)}/`;
                   return (
                     <tr key={d.id}>
                       <td className="rownum">{i + 1}</td>
                       <td>
-                        <span className="flex items-center gap-1.5" style={{ paddingLeft: depth * 20 }}>
-                          {depth > 0 && <CornerDownRight className="h-3.5 w-3.5 shrink-0 text-stone-300" />}
+                        <span className="flex items-center gap-1.5">
                           <Link to={`/datasets/${d.slug}`} className="font-medium text-stone-900 hover:text-brand-700 hover:underline">
                             {d.name}
                           </Link>
                           {d.is_root && <Badge tone="brand">Root</Badge>}
                         </span>
+                      </td>
+                      <td className="text-sm text-stone-600">
+                        {parent ? (
+                          <Link to={`/datasets/${parent.slug}`} className="hover:text-brand-700 hover:underline">
+                            {parent.name}
+                          </Link>
+                        ) : (
+                          <span className="text-stone-400">—</span>
+                        )}
                       </td>
                       <td>
                         <button type="button" className="font-mono text-xs text-brand-700 hover:underline" onClick={() => setDir(d.root ?? root)}>

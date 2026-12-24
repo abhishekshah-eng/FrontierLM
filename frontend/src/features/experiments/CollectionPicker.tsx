@@ -1,9 +1,7 @@
 import clsx from "clsx";
-import { ChevronDown, ChevronRight, CornerDownRight } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
 import { Badge } from "@/components/ui/Badge";
-import { FileIcon } from "@/components/ui/FileIcon";
 import { collectionTree } from "@/features/datasets/CollectionPage";
 import { taskLabel } from "@/features/datasets/taskTypes";
 import type { Collection, CollectionDataset, CollectionVersion } from "@/lib/api/types";
@@ -41,8 +39,8 @@ function Check({ state, onChange, label, disabled }: { state: boolean | "some"; 
   );
 }
 
-/** Pick datasets (and single JSONL files) from a collection's tree. Ticking a dataset picks only
- * its own files; "with nested" also picks every dataset below it. */
+/** Pick datasets (and single JSONL files) from a collection, one row per dataset. Ticking a
+ * dataset picks only its own files; "Also N below" adds the datasets in its sub-folders. */
 export function CollectionPicker({
   collection,
   selection,
@@ -63,7 +61,6 @@ export function CollectionPicker({
   const records = (d: CollectionDataset) => latestReady(d)?.num_samples ?? 0;
   // datasets with records, plus empty ones (e.g. the root folder) that have some below them
   const shown = rows.filter(({ d }) => records(d) > 0 || (descendants.get(d.id) ?? []).some((id) => records(byId.get(id)!) > 0));
-  const [open, setOpen] = useState<Set<string>>(new Set());
 
   const own = (d: CollectionDataset): boolean | "some" => {
     const files = ownFiles(d);
@@ -103,75 +100,75 @@ export function CollectionPicker({
         <thead>
           <tr>
             <th className="w-10" />
-            <th>Dataset / JSONL file</th>
+            <th>Dataset</th>
+            <th>Parent</th>
+            <th>JSONL files</th>
             <th>Task</th>
             <th className="text-right">Records</th>
-            <th>Nested datasets</th>
+            <th>Sub-folders</th>
           </tr>
         </thead>
         <tbody>
-          {shown.flatMap(({ d, depth }) => {
+          {shown.map(({ d }) => {
             const files = ownFiles(d);
             const nested = (descendants.get(d.id) ?? []).filter((id) => records(byId.get(id)!) > 0);
-            const expanded = open.has(d.id);
             const hasRecords = records(d) > 0;
-            const row = (
-              <tr key={d.id}>
+            const parent = d.parent_id ? byId.get(d.parent_id) : undefined;
+            return (
+              <tr key={d.id} className={clsx(hasRecords && !selection[d.id] && "text-stone-600")}>
                 <td>
                   {hasRecords && <Check state={own(d)} label={`Select ${d.name}`} onChange={(on) => onSelection(withOwn(selection, d, on))} />}
                 </td>
-                <td>
-                  <span className="flex items-center gap-1.5" style={{ paddingLeft: depth * 20 }}>
-                    {depth > 0 && <CornerDownRight className="h-3.5 w-3.5 shrink-0 text-stone-300" />}
-                    {hasRecords ? (
-                      <button
-                        type="button"
-                        className="flex items-center gap-1 font-medium text-stone-900 hover:text-brand-700"
-                        onClick={() => setOpen((s) => new Set(s.has(d.id) ? [...s].filter((x) => x !== d.id) : [...s, d.id]))}
-                        aria-expanded={expanded}
-                      >
-                        {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-                        {d.name}
-                      </button>
-                    ) : (
-                      <span className="font-medium text-stone-500">{d.name}</span>
-                    )}
+                <td className="whitespace-normal">
+                  <span className="flex items-center gap-1.5">
+                    <span className={clsx("font-medium", hasRecords ? "text-stone-900" : "text-stone-500")}>{d.name}</span>
                     {d.is_root && <Badge>Root</Badge>}
-                    <span className="text-xs text-stone-400">
-                      {hasRecords ? `${files.length} ${files.length === 1 ? "file" : "files"}` : "folder only"}
-                    </span>
                   </span>
+                  {!hasRecords && <span className="text-xs text-stone-500">Folder only, no records</span>}
+                </td>
+                <td className="text-sm text-stone-600">{parent ? parent.name : <span className="text-stone-400">—</span>}</td>
+                <td className="whitespace-normal">
+                  <div className="flex max-w-[26rem] flex-wrap gap-1.5">
+                    {hasRecords &&
+                      files.map((f) => {
+                        const on = !!selection[d.id]?.has(f.split);
+                        return (
+                          <label
+                            key={f.split}
+                            className={clsx(
+                              "inline-flex cursor-pointer items-center gap-1.5 rounded border px-2 py-1 font-mono text-xs transition-colors",
+                              on ? "border-brand-300 bg-brand-50 text-brand-800" : "border-line bg-white text-stone-600 hover:border-stone-300",
+                            )}
+                            title={`${f.name} · ${fmtInt(f.records)} records`}
+                          >
+                            <input
+                              type="checkbox"
+                              className="h-3.5 w-3.5"
+                              checked={on}
+                              aria-label={`Select ${f.name}`}
+                              onChange={(e) => toggleFile(d, f.split, e.target.checked)}
+                            />
+                            {f.name}
+                            <span className="font-sans text-stone-400">{fmtInt(f.records)}</span>
+                          </label>
+                        );
+                      })}
+                  </div>
                 </td>
                 <td className="text-xs text-stone-600">{hasRecords ? taskLabel(d.task_type) : "—"}</td>
                 <td className="text-right tabular-nums">{hasRecords ? fmtInt(records(d)) : "—"}</td>
                 <td>
-                  {nested.length > 0 && (
+                  {nested.length > 0 ? (
                     <label className="flex cursor-pointer items-center gap-2 text-xs text-stone-700">
                       <Check state={nestedState(d)} label={`Include datasets nested in ${d.name}`} onChange={(on) => setNested(d, on)} />
-                      {hasRecords ? "With" : "Select"} {nested.length} nested
+                      {hasRecords ? "Also" : "Select"} {nested.length} below
                     </label>
+                  ) : (
+                    <span className="text-stone-400">—</span>
                   )}
                 </td>
               </tr>
             );
-            const fileRows = expanded
-              ? files.map((f) => (
-                  <tr key={`${d.id}:${f.split}`} className={clsx(!selection[d.id]?.has(f.split) && "text-stone-500")}>
-                    <td />
-                    <td>
-                      <label className="flex cursor-pointer items-center gap-2" style={{ paddingLeft: depth * 20 + 28 }}>
-                        <Check state={!!selection[d.id]?.has(f.split)} label={`Select ${f.name}`} onChange={(on) => toggleFile(d, f.split, on)} />
-                        <FileIcon name={f.name.includes(".") ? f.name : `${f.name}.jsonl`} />
-                        <span className="font-mono text-xs">{f.name}</span>
-                      </label>
-                    </td>
-                    <td className="text-xs text-stone-500">split · {f.split}</td>
-                    <td className="text-right tabular-nums">{fmtInt(f.records)}</td>
-                    <td />
-                  </tr>
-                ))
-              : [];
-            return [row, ...fileRows];
           })}
         </tbody>
       </table>

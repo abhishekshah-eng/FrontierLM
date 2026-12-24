@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { AlertTriangle, CornerDownRight } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { Badge } from "@/components/ui/Badge";
@@ -123,7 +123,7 @@ export function StructureStep({
       <Card>
         <CardHeader
           title="Datasets"
-          subtitle="One per folder with JSONL files, nested under the dataset folder above it. A dataset owns only the JSONL files in its own folder."
+          subtitle="One per folder with JSONL files. A dataset owns only the JSONL files in its own folder; datasets in sub-folders are separate."
         />
         <div className="overflow-x-auto">
           <table className="table-base">
@@ -132,6 +132,7 @@ export function StructureStep({
                 <th className="rownum">#</th>
                 <th className="w-10" />
                 <th>Dataset</th>
+                <th>Parent</th>
                 <th>Folder</th>
                 <th className="text-right">JSONL files</th>
                 <th className="text-right">Records</th>
@@ -139,7 +140,7 @@ export function StructureStep({
               </tr>
             </thead>
             <tbody>
-              {tree.map(({ d, depth }, i) => {
+              {tree.map(({ d }, i) => {
                 const files = d.files.filter((f) => f.include);
                 const rows = files.reduce((n, f) => n + (rowsOf(f.path) ?? 0), 0);
                 return (
@@ -157,8 +158,7 @@ export function StructureStep({
                       />
                     </td>
                     <td>
-                      <span className="flex items-center gap-1.5" style={{ paddingLeft: depth * 20 }}>
-                        {depth > 0 && <CornerDownRight className="h-3.5 w-3.5 shrink-0 text-stone-300" />}
+                      <span className="flex items-center gap-1.5">
                         <input
                           className="h-8 min-w-[10rem] rounded-md border border-transparent px-2 text-sm font-medium text-stone-900 hover:border-stone-300 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
                           value={d.name}
@@ -167,6 +167,9 @@ export function StructureStep({
                         />
                         {d.is_root && <Badge tone="brand">Root</Badge>}
                       </span>
+                    </td>
+                    <td className="text-sm text-stone-600">
+                      {d.parent && byKey.get(d.parent) ? byKey.get(d.parent)!.name : <span className="text-stone-400">—</span>}
                     </td>
                     <td>
                       <button type="button" className="font-mono text-xs text-brand-700 hover:underline" onClick={() => setDir(d.root)}>
