@@ -30,6 +30,7 @@ export const queryKeys = {
   hfSearch: (q: string) => ["hf", "search", q] as const,
   hfDescribe: (repo: string) => ["hf", "describe", repo] as const,
   prompts: ["prompts"] as const,
+  prompt: (slug: string) => ["prompts", "detail", slug] as const,
   models: ["models"] as const,
   providers: ["providers"] as const,
   model: (slug: string) => ["models", slug] as const,
@@ -116,7 +117,9 @@ export const useHfSearch = (q: string) =>
 export const useHfDescribe = (repo: string | null) =>
   useQuery({ queryKey: queryKeys.hfDescribe(repo ?? ""), queryFn: () => importsApi.hfDescribe(repo!), enabled: !!repo, staleTime: 300_000 });
 
-export const usePrompts = () => useQuery({ queryKey: queryKeys.prompts, queryFn: promptsApi.list });
+export const usePrompts = () => useQuery({ queryKey: queryKeys.prompts, queryFn: () => promptsApi.list() });
+export const usePrompt = (slug: string | undefined) =>
+  useQuery({ queryKey: queryKeys.prompt(slug ?? ""), queryFn: () => promptsApi.get(slug!), enabled: !!slug });
 export const useModels = () => useQuery({ queryKey: queryKeys.models, queryFn: registryApi.models });
 export const useProviders = () =>
   useQuery({ queryKey: queryKeys.providers, queryFn: registryApi.providers, staleTime: Infinity });

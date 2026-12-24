@@ -37,7 +37,13 @@ import type {
   ModelScore,
   Overview,
   Page,
+  PromptCreate,
+  PromptDetails,
+  PromptDraft,
+  PromptFileText,
   PromptTemplate,
+  PromptText,
+  PromptVersion,
   RunDetail,
   SampleDetail,
   SampleRow,
@@ -107,7 +113,17 @@ export const importsApi = {
 };
 
 export const promptsApi = {
-  list: () => apiFetch<PromptTemplate[]>("/prompts"),
+  list: (model?: string) => apiFetch<PromptTemplate[]>("/prompts", { query: { model } }),
+  get: (slug: string) => apiFetch<PromptTemplate>(`/prompts/${slug}`),
+  create: (body: PromptCreate) => apiFetch<PromptTemplate>("/prompts", { method: "POST", body }),
+  update: (slug: string, body: PromptDetails) => apiFetch<PromptTemplate>(`/prompts/${slug}`, { method: "PATCH", body }),
+  addVersion: (slug: string, body: PromptText) =>
+    apiFetch<PromptVersion>(`/prompts/${slug}/versions`, { method: "POST", body }),
+  editVersion: (slug: string, version: number, body: PromptText) =>
+    apiFetch<PromptVersion>(`/prompts/${slug}/versions/${version}`, { method: "PUT", body }),
+  render: (body: { system_prompt: string | null; user_template: string; sample_id?: UUID; num_shots?: number }) =>
+    apiFetch<PromptDraft>("/prompts/render", { method: "POST", body }),
+  extract: (file: File) => apiFetch<PromptFileText>("/prompts/extract", { method: "POST", body: file, query: { name: file.name } }),
 };
 
 export const registryApi = {

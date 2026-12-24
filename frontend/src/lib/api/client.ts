@@ -28,10 +28,13 @@ export async function apiFetch<T>(
   path: string,
   options: { method?: string; body?: unknown; query?: Query; signal?: AbortSignal } = {},
 ): Promise<T> {
+  // A Blob/File is sent as the raw request body; anything else as JSON.
+  const raw = options.body instanceof Blob;
   const res = await fetch(buildUrl(path, options.query), {
     method: options.method ?? "GET",
-    headers: options.body !== undefined ? { "Content-Type": "application/json" } : undefined,
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    headers:
+      options.body === undefined ? undefined : { "Content-Type": raw ? "application/octet-stream" : "application/json" },
+    body: options.body === undefined ? undefined : raw ? (options.body as Blob) : JSON.stringify(options.body),
     signal: options.signal,
   });
   if (!res.ok) {
