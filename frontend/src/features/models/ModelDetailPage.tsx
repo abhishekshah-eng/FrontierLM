@@ -11,7 +11,8 @@ import { EmptyState, ErrorState, Spinner } from "@/components/ui/States";
 import { ModelLogo } from "@/components/ui/ModelLogo";
 import { ConfigSummary } from "@/features/configs/ConfigSummary";
 import { ConditionsBadge } from "@/features/leaderboard/ConditionsBadge";
-import { useInferenceConfigs, useModel, useModelScores } from "@/hooks/queries";
+import { taskLabel } from "@/features/datasets/taskTypes";
+import { useInferenceConfigs, useModel, useModelScores, usePrompts } from "@/hooks/queries";
 import { fmtContext, fmtDate, fmtPct, fmtUsd, matchesQuery } from "@/lib/format";
 
 export function ModelDetailPage() {
@@ -19,11 +20,13 @@ export function ModelDetailPage() {
   const model = useModel(slug);
   const scores = useModelScores(slug);
   const configs = useInferenceConfigs({ model: slug });
+  const prompts = usePrompts();
   const [scoreQ, setScoreQ] = useState("");
 
   if (model.isLoading) return <Spinner />;
   if (model.error) return <ErrorState error={model.error} />;
   const m = model.data!;
+  const modelPrompts = (prompts.data ?? []).filter((p) => p.model?.slug === m.slug);
 
   return (
     <>
@@ -155,6 +158,73 @@ export function ModelDetailPage() {
                 </li>
               ))}
             </ul>
+          )}
+        </Card>
+        <Card className="lg:col-span-3">
+          <CardHeader
+            title="Prompts"
+            subtitle="Prompts written for this model"
+            actions={
+              <>
+                <Link
+                  className="link text-sm"
+                  to={`/prompts/new?model=${m.slug}`}
+                >
+                  New prompt
+                </Link>
+                <Link className="link text-sm" to={`/prompts?model=${m.slug}`}>
+                  Manage →
+                </Link>
+              </>
+            }
+          />
+          {!modelPrompts.length ? (
+            <EmptyState
+              title="No prompts for this model"
+              description="Experiments use prompts that work with any model unless you add one here."
+              action={
+                <Link className="link" to={`/prompts/new?model=${m.slug}`}>
+                  New prompt →
+                </Link>
+              }
+            />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="table-base">
+                <thead>
+                  <tr>
+                    <th>Prompt</th>
+                    <th>Task</th>
+                    <th className="text-right">Version</th>
+                    <th className="text-right">Experiments</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {modelPrompts.map((p) => (
+                    <tr key={p.id}>
+                      <td>
+                        <Link
+                          className="font-medium text-stone-900 hover:text-brand-700"
+                          to={`/prompts/${p.slug}`}
+                        >
+                          {p.name}
+                        </Link>
+                      </td>
+                      <td>
+                        <Badge tone="brand">{taskLabel(p.task_type)}</Badge>
+                      </td>
+                      <td className="text-right tabular-nums">
+                        v{p.versions[0]?.version ?? 0}
+                      </td>
+                      <td className="text-right tabular-nums">
+                        {p.versions.reduce((n, v) => n + v.experiments, 0) ||
+                          "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </Card>
       </div>

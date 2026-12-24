@@ -4,6 +4,7 @@ export const NAV = [
   { to: "/benchmarks", label: "Benchmarks" },
   { to: "/compare", label: "Compare" },
   { to: "/configs", label: "Configs" },
+  { to: "/prompts", label: "Prompts" },
   { to: "/experiments", label: "Experiments" },
 ];
 
@@ -19,6 +20,7 @@ export const SECTION_LABELS: Record<string, string> = {
   benchmarks: "Benchmarks",
   compare: "Compare",
   configs: "Configs",
+  prompts: "Prompts",
   experiments: "Experiments",
   datasets: "Datasets",
   methodology: "Methodology",

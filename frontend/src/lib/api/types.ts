@@ -331,6 +331,16 @@ export interface PromptVersion {
   notes: string;
   checksum: string;
   created_at: string;
+  edited_at: string | null;
+  /** Experiments that ran with this version; a used version can't be edited in place. */
+  experiments: number;
+}
+
+export interface PromptModel {
+  id: UUID;
+  slug: string;
+  display_name: string;
+  provider: string;
 }
 
 export interface PromptTemplate {
@@ -339,7 +349,44 @@ export interface PromptTemplate {
   name: string;
   description: string;
   task_type: string;
+  created_at: string;
+  updated_at: string | null;
+  model: PromptModel | null;
   versions: PromptVersion[];
+}
+
+export interface PromptText {
+  system_prompt: string | null;
+  user_template: string;
+  default_num_shots: number;
+  notes: string;
+}
+
+export interface PromptCreate extends PromptText {
+  name: string;
+  description: string;
+  task_type: string;
+  model_id: UUID | null;
+}
+
+export interface PromptDetails {
+  name?: string;
+  description?: string;
+  task_type?: string;
+  model_id?: UUID | null;
+}
+
+export interface PromptDraft {
+  variables: string[];
+  error: string | null;
+  messages: { role: string; content: string }[];
+}
+
+export interface PromptFileText {
+  name: string;
+  text: string;
+  pages: number | null;
+  truncated: boolean;
 }
 
 // ---- registry --------------------------------------------------------------------------------

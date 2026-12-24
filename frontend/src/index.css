@@ -41,6 +41,9 @@
   .table-base td.align-top {
     vertical-align: top;
   }
+  .table-base th.text-right {
+    text-align: right;
+  }
   .table-base td.whitespace-normal,
   .table-base th.whitespace-normal {
     white-space: normal;
