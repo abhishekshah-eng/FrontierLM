@@ -39,6 +39,7 @@ from frontierlm.modules.dataset_imports.assets import kind_from_name, sniff
 from frontierlm.modules.dataset_imports.collection import structure as st
 from frontierlm.modules.dataset_imports.collection.config import CollectionConfig, CollectionDataset
 from frontierlm.modules.dataset_imports.collection.index import FileIndex
+from frontierlm.modules.dataset_imports.collection.manifest import write_manifest
 from frontierlm.modules.dataset_imports.collection.paths import dirname, relative_to, under
 from frontierlm.modules.dataset_imports.collection.prepare import download_work, run_checks, totals, work_key
 from frontierlm.modules.dataset_imports.collection.refs import ASSET_URI, asset_uri, iter_refs
@@ -201,7 +202,11 @@ class CollectionPipeline(ImportPipeline):
             await self._create_collection(imp, cfg, index)
 
         for pos, d in enumerate(cfg.datasets):
-            if not d.include or d.key in self.ck["datasets"]:
+            if d.key in self.ck["datasets"]:
+                continue
+            if not d.include or not any(f.include for f in d.files):
+                if d.is_root:  # the collection's top folder is always a dataset, even without records
+                    await self._empty_dataset(cfg, d)
                 continue
             await self._beat(force=True, stage=f"dataset {d.name}", dataset=d.key)
             rules = checks[d.key]["prefix_rules"] if d.key in checks else []
@@ -210,6 +215,7 @@ class CollectionPipeline(ImportPipeline):
             )
 
         if not self.ck.get("linked"):
+            await self._link_parents(cfg)
             await self._link_files(cfg, index)
             await self._save_ck(linked=True)
         await self._finalize(imp, cfg, index, checks, seed)
@@ -351,6 +357,7 @@ class CollectionPipeline(ImportPipeline):
                 import_id=self.import_id,
                 source={**archive, "wrapper": imp.inspection.get("wrapper", "")},
                 summary={},
+                root_path=st.collection_root(cfg),
             )
             s.add(col)
             await s.flush()
@@ -367,10 +374,7 @@ class CollectionPipeline(ImportPipeline):
             from frontierlm.modules.dataset_imports.repository import ImportRepository
 
             repo = ImportRepository(s)
-            col_slug = self.ck["collection_slug"]
-            single = len(cfg.included()) == 1
-            base = col_slug if single or d.key == col_slug else f"{col_slug}-{d.key}"
-            slug = d.slug or await repo.unique_slug(base)
+            slug = d.slug or await repo.unique_slug(self._slug_base(cfg, d))
             ds = Dataset(
                 slug=slug,
                 name=d.name,
@@ -378,10 +382,11 @@ class CollectionPipeline(ImportPipeline):
                 task_type=spec.task_type.value,
                 modality="text",
                 category="custom",
-                source={"type": "collection", "collection": self.ck["collection_slug"], "root": d.root},
+                source=self._source(d),
                 loader="custom",
                 collection_id=uuid.UUID(self.ck["collection_id"]),
                 collection_path=d.root,
+                parent_id=self._parent_id(cfg, d),
             )
             s.add(ds)
             await s.flush()
@@ -403,6 +408,91 @@ class CollectionPipeline(ImportPipeline):
             row.checkpoint = dict(self.ck)
             s.expunge_all()
             return ds, dv
+
+    # ---- hierarchy --------------------------------------------------------------------------------
+    def _slug_base(self, cfg: CollectionConfig, d: CollectionDataset) -> str:
+        """The root dataset takes the collection's slug; the others '<collection>-<folder key>'."""
+        col_slug = self.ck["collection_slug"]
+        return col_slug if d.is_root or d.key == col_slug else f"{col_slug}-{d.key}"
+
+    def _source(self, d: CollectionDataset) -> dict[str, Any]:
+        return {
+            "type": "collection",
+            "collection": self.ck["collection_slug"],
+            "root": d.root,
+            "key": d.key,
+            "parent": d.parent,
+            "is_root": d.is_root,
+        }
+
+    def _parent_id(self, cfg: CollectionConfig, d: CollectionDataset) -> uuid.UUID | None:
+        """The nearest created dataset above ``d`` (a parent the user excluded is skipped)."""
+        by_key = {x.key: x for x in cfg.datasets}
+        cur = by_key.get(d.parent) if d.parent else None
+        seen: set[str] = set()
+        while cur is not None and cur.key not in seen:
+            seen.add(cur.key)
+            done = self.ck["datasets"].get(cur.key)
+            if done and done.get("dataset_id"):
+                return uuid.UUID(done["dataset_id"])
+            cur = by_key.get(cur.parent) if cur.parent else None
+        return None
+
+    async def _empty_dataset(self, cfg: CollectionConfig, d: CollectionDataset) -> None:
+        """A dataset without records (the collection's top folder when it has no JSONL files):
+        it exists for the hierarchy and owns the files around the nested datasets."""
+        async with session_scope() as s:
+            from frontierlm.modules.dataset_imports.repository import ImportRepository
+
+            slug = d.slug or await ImportRepository(s).unique_slug(self._slug_base(cfg, d))
+            ds = Dataset(
+                slug=slug,
+                name=d.name,
+                description=d.description,
+                task_type="none",
+                modality="text",
+                category="custom",
+                source=self._source(d),
+                loader="custom",
+                collection_id=uuid.UUID(self.ck["collection_id"]),
+                collection_path=d.root,
+                parent_id=self._parent_id(cfg, d),
+            )
+            s.add(ds)
+            await s.flush()
+            dv = DatasetVersion(
+                dataset_id=ds.id,
+                version=1,
+                status=DatasetVersionStatus.READY,
+                task_type="none",
+                num_samples=0,
+                splits={},
+                import_id=self.import_id,
+                import_options={"import_id": str(self.import_id), "files": [], "empty": True},
+            )
+            s.add(dv)
+            await s.flush()
+            datasets = dict(self.ck.get("datasets") or {})
+            datasets[d.key] = {
+                "dataset_id": str(ds.id),
+                "version_id": str(dv.id),
+                "report": {"rows_read": 0, "rows_written": 0, "invalid_records": 0, "splits": {}},
+            }
+            self.ck["datasets"] = datasets
+            row = await s.get(DatasetImport, self.import_id)
+            assert row is not None
+            row.checkpoint = dict(self.ck)
+
+    async def _link_parents(self, cfg: CollectionConfig) -> None:
+        """Set every created dataset's parent (also when a parent was created after its child)."""
+        async with session_scope() as s:
+            for d in cfg.datasets:
+                done = self.ck["datasets"].get(d.key)
+                if not done or not done.get("dataset_id"):
+                    continue
+                ds = await s.get(Dataset, uuid.UUID(done["dataset_id"]))
+                if ds is not None:
+                    ds.parent_id = self._parent_id(cfg, d)
 
     async def _build_dataset(
         self,
@@ -452,6 +542,7 @@ class CollectionPipeline(ImportPipeline):
                                         file=f.path,
                                         row=line,
                                         split_hint=f.split,
+                                        split_exact=True,
                                     )
                                 )
                                 continue
@@ -493,6 +584,7 @@ class CollectionPipeline(ImportPipeline):
                                     file=f.path,
                                     row=line,
                                     split_hint=f.split,
+                                    split_exact=True,
                                     subset_hint=f.subset,
                                     extra={"original_assets": originals} if originals else None,
                                 )
@@ -702,6 +794,7 @@ class CollectionPipeline(ImportPipeline):
             canonical_json(report).encode(),
             "application/json",
         )
+        await write_manifest(self.store, uuid.UUID(self.ck["collection_id"]))
 
 
 # ---- helpers ------------------------------------------------------------------------------------------
