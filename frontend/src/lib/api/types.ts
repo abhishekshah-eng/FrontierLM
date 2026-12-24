@@ -832,6 +832,11 @@ export interface ExternalSource extends ExternalSourceBrief {
   default_provenance: Provenance;
   credential_ref: string | null;
   credential_configured: boolean;
+  credential_url: string | null;
+  needs_key: boolean;
+  /** "stored": entered here, encrypted; "env": from the environment variable */
+  key_source: "stored" | "env" | null;
+  key_hint: string | null;
   enabled: boolean;
   schedule_hours: number | null;
   origin: string;

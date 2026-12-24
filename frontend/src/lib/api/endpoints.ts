@@ -136,6 +136,9 @@ export const externalApi = {
   sources: () => apiFetch<ExternalSource[]>("/external/sources"),
   patchSource: (slug: string, body: { enabled?: boolean; schedule_hours?: number; clear_schedule?: boolean }) =>
     apiFetch<ExternalSource[]>(`/external/sources/${slug}`, { method: "PATCH", body }),
+  saveKey: (slug: string, api_key: string) =>
+    apiFetch<ExternalSource[]>(`/external/sources/${slug}/key`, { method: "PUT", body: { api_key } }),
+  removeKey: (slug: string) => apiFetch<ExternalSource[]>(`/external/sources/${slug}/key`, { method: "DELETE" }),
   sync: (slug: string) => apiFetch<ExternalSyncRun>(`/external/sources/${slug}/sync`, { method: "POST" }),
   runs: (slug: string) => apiFetch<ExternalSyncRun[]>(`/external/sources/${slug}/runs`),
   categories: () => apiFetch<ExternalCategory[]>("/external/categories"),

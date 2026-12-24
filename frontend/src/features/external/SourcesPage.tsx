@@ -26,6 +26,7 @@ import type { ExternalBenchmark, ExternalSource } from "@/lib/api/types";
 import { fmtAgo, fmtDateTime, fmtInt, matchesQuery } from "@/lib/format";
 
 import { OrgLogo } from "./parts";
+import { SourceKey } from "./SourceKey";
 
 type Tab = "sources" | "matching" | "benchmarks";
 
@@ -139,15 +140,8 @@ function SourceRow({
           <div className="mt-1 flex flex-wrap gap-1.5">
             <Badge className="font-mono">{s.connector}</Badge>
             {s.license && <Badge tone="neutral">{s.license}</Badge>}
-            {s.credential_ref && !s.credential_configured && (
-              <Badge
-                tone="amber"
-                title="Add this variable to .env and restart the workers"
-              >
-                Needs {s.credential_ref}
-              </Badge>
-            )}
           </div>
+          {s.needs_key && <SourceKey source={s} />}
         </td>
         <td className="whitespace-normal align-top text-sm">
           {manual ? (
@@ -233,9 +227,7 @@ function SourceRow({
                 loading={sync.isPending || busy}
                 disabled={!s.credential_configured}
                 title={
-                  s.credential_configured
-                    ? undefined
-                    : `Add ${s.credential_ref} to .env first`
+                  s.credential_configured ? undefined : "Add an API key first"
                 }
                 onClick={() => sync.mutate(s.slug)}
               >

@@ -239,6 +239,9 @@ function useExternalMutation<A>(fn: (a: A) => Promise<unknown>) {
   return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: ext.all }) });
 }
 
+export const useSaveSourceKey = () =>
+  useExternalMutation((a: { slug: string; apiKey: string }) => externalApi.saveKey(a.slug, a.apiKey));
+export const useRemoveSourceKey = () => useExternalMutation((slug: string) => externalApi.removeKey(slug));
 export const useSyncSource = () => useExternalMutation((slug: string) => externalApi.sync(slug));
 export const usePatchSource = () =>
   useExternalMutation((a: { slug: string; enabled?: boolean; schedule_hours?: number; clear_schedule?: boolean }) => {
