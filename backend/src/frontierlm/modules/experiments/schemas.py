@@ -14,6 +14,13 @@ class BenchmarkProtocol(BaseModel):
     """How the benchmark is administered — part of the frozen manifest."""
 
     split: str = "test"
+    splits: list[str] | None = Field(
+        None,
+        min_length=1,
+        max_length=500,
+        description="Evaluate several splits at once (collection imports: one per JSONL file); "
+        "``split`` is then the first of them",
+    )
     num_shots: int = Field(0, ge=0, le=25)
     fewshot_split: str | None = "dev"
     generations_per_sample: int = Field(1, ge=1, le=32)
@@ -25,6 +32,17 @@ class BenchmarkProtocol(BaseModel):
     max_attempts: int = Field(6, ge=1, le=20)
 
     model_config = {"extra": "forbid"}
+
+    @model_validator(mode="after")
+    def _splits(self) -> BenchmarkProtocol:
+        if self.splits:
+            self.splits = list(dict.fromkeys(self.splits))
+            if self.split not in self.splits:
+                self.split = self.splits[0]
+        return self
+
+    def eval_splits(self) -> list[str]:
+        return self.splits or [self.split]
 
 
 class RunTarget(BaseModel):

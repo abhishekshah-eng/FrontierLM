@@ -56,7 +56,7 @@ async def plan_run(run_id: uuid.UUID) -> None:
                         DatasetSample.ordinal,
                     ).where(
                         DatasetSample.dataset_version_id == exp.dataset_version_id,
-                        DatasetSample.split == protocol["split"],
+                        DatasetSample.split.in_(protocol.get("splits") or [protocol["split"]]),
                     )
                 )
             ).all()
