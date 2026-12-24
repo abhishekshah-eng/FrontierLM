@@ -9,6 +9,7 @@ import { StatTile } from "@/components/ui/StatTile";
 import { TableToolbar } from "@/components/ui/TableToolbar";
 import { EmptyState, ErrorState, Spinner } from "@/components/ui/States";
 import { ModelLogo } from "@/components/ui/ModelLogo";
+import { BenchmarkLedger } from "@/features/external/BenchmarkLedger";
 import { ConfigSummary } from "@/features/configs/ConfigSummary";
 import { ConditionsBadge } from "@/features/leaderboard/ConditionsBadge";
 import { useInferenceConfigs, useModel, useModelScores } from "@/hooks/queries";
@@ -118,6 +119,8 @@ export function ModelDetailPage() {
           </ul>
         </Card>
       </div>
+
+      <BenchmarkLedger slug={m.slug} />
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card>
