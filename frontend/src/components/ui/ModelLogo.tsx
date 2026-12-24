@@ -17,6 +17,8 @@ import {
 
 import { ProviderLogo } from "./ProviderLogo";
 
+import { HuggingFaceMark } from "./HuggingFaceMark";
+
 // Brand marks (simple-icons, CC0). The model family wins over the provider, so Gemini models
 // show the Gemini mark and Claude models the Claude mark. Unknown providers get a monogram tile.
 const BY_MODEL: [RegExp, SimpleIcon][] = [
@@ -65,6 +67,12 @@ export function ModelLogo({ provider, model, size = "md" }: { provider: string; 
       </span>
     );
   }
+  if (icon === siHuggingface)
+    return (
+      <span className={box} title={provider}>
+        <HuggingFaceMark size={size === "md" ? 20 : 14} />
+      </span>
+    );
   const dark = ["000000", "191919"].includes(icon.hex);
   return (
     <span className={box} title={`${provider}${model ? ` · ${model}` : ""}`}>

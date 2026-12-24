@@ -1,6 +1,8 @@
 import clsx from "clsx";
 import { GitBranch, Globe, Upload } from "lucide-react";
-import { type SimpleIcon, siGithub, siHuggingface, siKaggle } from "simple-icons";
+import { type SimpleIcon, siGithub, siKaggle } from "simple-icons";
+
+import { HuggingFaceMark } from "@/components/ui/HuggingFaceMark";
 
 export type SourceKind = "huggingface" | "github" | "kaggle" | "url" | "upload" | "dataset_version";
 
@@ -51,7 +53,7 @@ export function sourceDetail(source: Record<string, unknown> | undefined | null)
   return "Uploaded files";
 }
 
-const BRAND: Partial<Record<SourceKind, SimpleIcon>> = { huggingface: siHuggingface, github: siGithub, kaggle: siKaggle };
+const BRAND: Partial<Record<SourceKind, SimpleIcon>> = { github: siGithub, kaggle: siKaggle };
 
 export function SourceLogo({ kind, size = "md" }: { kind: SourceKind; size?: "sm" | "md" }) {
   const icon = BRAND[kind];
@@ -60,6 +62,12 @@ export function SourceLogo({ kind, size = "md" }: { kind: SourceKind; size?: "sm
     size === "md" ? "h-9 w-9" : "h-6 w-6",
   );
   const px = size === "md" ? 18 : 13;
+  if (kind === "huggingface")
+    return (
+      <span className={box} title={SOURCE_LABEL[kind]}>
+        <HuggingFaceMark size={px + 2} />
+      </span>
+    );
   if (icon)
     return (
       <span className={box} title={SOURCE_LABEL[kind]}>

@@ -2,11 +2,11 @@ import clsx from "clsx";
 import { Check, Download, FileUp, Globe, Heart, Lock, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { siHuggingface } from "simple-icons";
 
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
+import { HuggingFaceMark } from "@/components/ui/HuggingFaceMark";
 import { Field, inputClass } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SearchInput } from "@/components/ui/SearchInput";
@@ -23,11 +23,7 @@ type Source = "upload" | "huggingface" | "url";
 const ACCEPT = ".csv,.tsv,.json,.jsonl,.ndjson,.parquet,.xlsx,.zip,.gz";
 
 function HfMark() {
-  return (
-    <svg viewBox="0 0 24 24" width={16} height={16} fill={`#${siHuggingface.hex}`} aria-hidden>
-      <path d={siHuggingface.path} />
-    </svg>
-  );
+  return <HuggingFaceMark size={16} />;
 }
 
 // ---- upload ---------------------------------------------------------------------------------------
