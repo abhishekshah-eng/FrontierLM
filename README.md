@@ -11,7 +11,7 @@ compare and methodology — but every score comes from our own reproducible runs
 Dataset version ─► Prompt version ─► Experiment (frozen manifest) ─► Jobs (sample × model)
       │                                                                  │  Redis Streams
       ▼                                                                  ▼
- S3 (Parquet)                                         Inference workers ─► Adapter (Gemini / vLLM / mock)
+ S3 (Parquet)                                         Inference workers ─► Adapter (Gemini / Vertex / vLLM)
  Postgres (samples)                                          │ results (stored once)
                                                              ▼
                               Evaluation workers ─► scores + metrics ─► Leaderboard / Compare / Inspector
@@ -26,12 +26,9 @@ docker compose exec api frontierlm dataset import mmlu    # or use the Datasets 
 ```
 
 Open **http://localhost:3000** → *Run benchmark* → pick MMLU, a sample scope (start with the smoke test or 10 per
-subject — the Gemini free tier allows only 5–15 requests/minute) and the Gemini models → *Start*.
+subject — the Gemini free tier allows only 5–15 requests/minute) and Gemini 2.5 Flash → *Start*.
 
 API docs: http://localhost:8000/api/v1/docs · Health: `/ready` · Queues: `/queues` · Prometheus: `/metrics`
-
-> No key yet? Select **Mock (random baseline)** after creating it (see *Offline smoke test* below) — it exercises
-> the entire pipeline with no network calls and should score ≈25% on MMLU.
 
 ## Local development
 
@@ -58,7 +55,7 @@ backend/src/frontierlm/
     registry/      models + capabilities · deployments (API/GPU, credential *ref*, RPM)
     inference_configs/  versioned YAML configs: parser, validation, sync, API
     experiments/   protocol, frozen manifest, lifecycle, progress, sample inspector
-    inference/     adapters (gemini, openai_compatible, mock), orchestrator, job executor
+    inference/     adapters (gemini, vertex, openai_compatible, anthropic), orchestrator, job executor
     evaluation/    evaluators (mcq_letter, exact_match), metrics (Wilson CI), re-scoring
     leaderboard/   rankings, comparable-conditions check, model scores, overview
   workers/       queue consumers (control, inference, evaluation) + reconciler
@@ -83,17 +80,6 @@ frontend/src/
 | Honest metrics | Accuracy over answered questions, coverage shown separately, Wilson 95% CI, conditions badge when rows are not apples-to-apples, no interpolation. |
 | Secrets | Deployments store the *name* of an env var (`GEMINI_API_KEY`), never the key. `.env` is git-ignored. |
 | Object storage | Any S3 API. Docker uses SeaweedFS (MinIO no longer publishes images); point `S3_*` at AWS S3 in production. |
-
-## Offline smoke test (no API key)
-
-```bash
-curl -X POST localhost:8000/api/v1/models -H 'content-type: application/json' \
-  -d '{"slug":"mock-random","display_name":"Mock (random baseline)","provider":"FrontierLM","model_type":"open_weight"}'
-curl -X POST localhost:8000/api/v1/deployments -H 'content-type: application/json' \
-  -d '{"model_slug":"mock-random","name":"mock-random (local)","adapter":"mock","provider_model_id":"mock","max_concurrency":16,"settings":{"failure_rate":0.1}}'
-```
-
-`failure_rate` injects retryable provider errors so you can watch retries and the failure-analysis panel.
 
 ## Adding things
 

@@ -1,4 +1,4 @@
-"""Idempotent seed data: MMLU prompts, Gemini models + capabilities, the mock baseline.
+"""Idempotent seed data: MMLU prompts, Gemini 2.5 Flash + capabilities.
 
 Inference configs are NOT seeded here — they live as YAML in ``configs/inference`` and are
 loaded with ``frontierlm configs sync``. Prices and free-tier rate limits are defaults at time
@@ -134,7 +134,7 @@ GEMINI_MODELS = [
     (
         "gemini-2.5-flash",
         "Gemini 2.5 Flash",
-        "gemini-2.5",
+        "Gemini 2.5",
         "0.30",
         "2.50",
         10,
@@ -145,37 +145,7 @@ GEMINI_MODELS = [
             max_output_tokens=65536,
         ),
     ),
-    (
-        "gemini-2.5-flash-lite",
-        "Gemini 2.5 Flash-Lite",
-        "gemini-2.5",
-        "0.10",
-        "0.40",
-        15,
-        ModelCapabilities(
-            thinking="optional",
-            thinking_control="budget",
-            thinking_budget_range=(512, 24576),
-            max_output_tokens=65536,
-        ),
-    ),
-    (
-        "gemini-2.5-pro",
-        "Gemini 2.5 Pro",
-        "gemini-2.5",
-        "1.25",
-        "10.00",
-        5,
-        ModelCapabilities(
-            thinking="required",
-            thinking_control="budget",
-            thinking_budget_range=(128, 32768),
-            max_output_tokens=65536,
-        ),
-    ),
 ]
-
-MOCK_SLUG = "mock-random"
 
 
 async def _upsert_model(session: AsyncSession, slug: str, **fields) -> Model:
@@ -227,25 +197,4 @@ async def seed(session: AsyncSession) -> None:
             max_concurrency=4,
         )
 
-    # Offline baseline: exercises the whole pipeline with no network calls (~25% on 4-way MCQ).
-    mock = await _upsert_model(
-        session,
-        MOCK_SLUG,
-        display_name="Mock (random baseline)",
-        provider="FrontierLM",
-        family="baseline",
-        model_type=ModelType.OPEN_WEIGHT,
-        description="Deterministic pseudo-random answers. Use it to test the pipeline without an API key.",
-        capabilities=ModelCapabilities().model_dump(mode="json"),
-    )
-    await _ensure_deployment(
-        session,
-        mock,
-        "mock-random (local)",
-        pathway=Pathway.GPU,
-        adapter="mock",
-        provider_model_id="mock",
-        max_concurrency=16,
-        settings={"failure_rate": 0.05, "latency_ms": 30},
-    )
     await session.flush()
