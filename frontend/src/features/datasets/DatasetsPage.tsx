@@ -1,11 +1,12 @@
 import { Database, Plus } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { CheckRow, FilterPanel, FilterSection } from "@/components/ui/Filters";
 import { MetaLine, PageHeader } from "@/components/ui/PageHeader";
+import { Pagination } from "@/components/ui/Pagination";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { SortSelect } from "@/components/ui/SortSelect";
 import { ErrorState, Spinner } from "@/components/ui/States";
@@ -21,6 +22,8 @@ import { MODALITY_LABEL, taskLabel } from "./taskTypes";
 
 type Sort = "updated" | "samples" | "name";
 type Tab = "datasets" | "imports";
+
+const PAGE_SIZE = 25;
 
 const latestReady = (d: Dataset) => [...d.versions].filter((v) => v.status === "ready").sort((a, b) => b.version - a.version)[0];
 const updatedAt = (d: Dataset) => d.versions.reduce((m, v) => (v.created_at > m ? v.created_at : m), d.created_at);
@@ -42,6 +45,7 @@ export function DatasetsPage() {
   const [tasks, setTasks] = useState<string[]>([]);
   const [modalities, setModalities] = useState<string[]>([]);
   const [sort, setSort] = useState<Sort>("updated");
+  const [offset, setOffset] = useState(0);
 
   const all = useMemo(() => datasets.data ?? [], [datasets.data]);
   const count = <T extends string>(fn: (d: Dataset) => T) => {
@@ -85,6 +89,10 @@ export function DatasetsPage() {
     };
     return list.sort(by[sort]);
   }, [all, sources, tasks, modalities, q, sort, filterCollection]);
+
+  // back to the first page whenever the filters or sort change
+  useEffect(() => setOffset(0), [sources, tasks, modalities, q, sort, filterCollection]);
+  const page = rows.slice(offset, offset + PAGE_SIZE);
 
   const totalSamples = all.reduce((n, d) => n + (latestReady(d)?.num_samples ?? 0), 0);
   const imported = new Set(all.map((d) => d.slug));
@@ -195,94 +203,97 @@ export function DatasetsPage() {
             ) : datasets.error ? (
               <ErrorState error={datasets.error} />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="table-base">
-                  <thead>
-                    <tr>
-                      <th>Dataset</th>
-                      <th>Task</th>
-                      <th>Modality</th>
-                      <th className="text-right">Records</th>
-                      <th>Splits</th>
-                      <th>Latest</th>
-                      <th>Updated</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((d) => {
-                      const v = latestReady(d);
-                      const newest = [...d.versions].sort((a, b) => b.version - a.version)[0];
-                      const kind = sourceKind(d.source);
-                      return (
-                        <tr key={d.id} className="cursor-pointer" onClick={() => navigate(`/datasets/${d.slug}`)}>
-                          <td>
-                            <div className="flex items-center gap-3">
-                              <SourceLogo kind={kind} />
-                              <div className="min-w-0">
-                                <div className="truncate font-medium text-stone-900">{d.name}</div>
-                                <div className="truncate text-xs text-stone-500">
-                                  {d.collection_id && collectionById.get(d.collection_id) ? (
-                                    <Link
-                                      to={`/collections/${collectionById.get(d.collection_id)!.slug}`}
-                                      onClick={(e) => e.stopPropagation()}
-                                      className="hover:text-brand-700 hover:underline"
-                                    >
-                                      Collection · {collectionById.get(d.collection_id)!.name}
-                                    </Link>
-                                  ) : (
-                                    sourceDetail(d.source)
-                                  )}
+              <>
+                <div className="overflow-x-auto">
+                  <table className="table-base">
+                    <thead>
+                      <tr>
+                        <th>Dataset</th>
+                        <th>Task</th>
+                        <th>Modality</th>
+                        <th className="text-right">Records</th>
+                        <th>Splits</th>
+                        <th>Latest</th>
+                        <th>Updated</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {page.map((d) => {
+                        const v = latestReady(d);
+                        const newest = [...d.versions].sort((a, b) => b.version - a.version)[0];
+                        const kind = sourceKind(d.source);
+                        return (
+                          <tr key={d.id} className="cursor-pointer" onClick={() => navigate(`/datasets/${d.slug}`)}>
+                            <td>
+                              <div className="flex items-center gap-3">
+                                <SourceLogo kind={kind} />
+                                <div className="min-w-0">
+                                  <div className="truncate font-medium text-stone-900">{d.name}</div>
+                                  <div className="truncate text-xs text-stone-500">
+                                    {d.collection_id && collectionById.get(d.collection_id) ? (
+                                      <Link
+                                        to={`/collections/${collectionById.get(d.collection_id)!.slug}`}
+                                        onClick={(e) => e.stopPropagation()}
+                                        className="hover:text-brand-700 hover:underline"
+                                      >
+                                        Collection · {collectionById.get(d.collection_id)!.name}
+                                      </Link>
+                                    ) : (
+                                      sourceDetail(d.source)
+                                    )}
+                                  </div>
                                 </div>
                               </div>
-                            </div>
-                          </td>
-                          <td>
-                            {d.task_type === "none" ? <span className="text-xs text-stone-500">Folder only</span> : <Badge tone="brand">{taskLabel(d.task_type)}</Badge>}
-                          </td>
-                          <td className="text-stone-600">{MODALITY_LABEL[d.modality] ?? d.modality}</td>
-                          <td className="text-right tabular-nums">{fmtInt(v?.num_samples)}</td>
-                          <td className="text-xs text-stone-600">
-                            {v ? Object.entries(v.splits).map(([k, n]) => `${k} ${fmtInt(n)}`).join(" · ") : "—"}
-                          </td>
-                          <td>
-                            {newest && newest.status !== "ready" ? (
-                              <StatusBadge status={newest.status} />
+                            </td>
+                            <td>
+                              {d.task_type === "none" ? <span className="text-xs text-stone-500">Folder only</span> : <Badge tone="brand">{taskLabel(d.task_type)}</Badge>}
+                            </td>
+                            <td className="text-stone-600">{MODALITY_LABEL[d.modality] ?? d.modality}</td>
+                            <td className="text-right tabular-nums">{fmtInt(v?.num_samples)}</td>
+                            <td className="text-xs text-stone-600">
+                              {v ? Object.entries(v.splits).map(([k, n]) => `${k} ${fmtInt(n)}`).join(" · ") : "—"}
+                            </td>
+                            <td>
+                              {newest && newest.status !== "ready" ? (
+                                <StatusBadge status={newest.status} />
+                              ) : (
+                                <span className="text-stone-700">
+                                  v{v?.version ?? "—"}
+                                  {d.versions.length > 1 && <span className="text-xs text-stone-500"> · {d.versions.length} versions</span>}
+                                </span>
+                              )}
+                            </td>
+                            <td className="text-xs text-stone-500">{fmtAgo(updatedAt(d))}</td>
+                          </tr>
+                        );
+                      })}
+                      {!rows.length && (
+                        <tr>
+                          <td colSpan={7} className="py-14 text-center text-sm text-stone-500">
+                            <Database className="mx-auto mb-2 h-5 w-5 text-stone-400" />
+                            {all.length ? (
+                              <>
+                                No datasets match.{" "}
+                                <button className="link" onClick={reset}>
+                                  Reset filters
+                                </button>
+                              </>
                             ) : (
-                              <span className="text-stone-700">
-                                v{v?.version ?? "—"}
-                                {d.versions.length > 1 && <span className="text-xs text-stone-500"> · {d.versions.length} versions</span>}
-                              </span>
+                              <>
+                                No datasets yet.{" "}
+                                <Link to="/datasets/import" className="link">
+                                  Import your first dataset
+                                </Link>
+                              </>
                             )}
                           </td>
-                          <td className="text-xs text-stone-500">{fmtAgo(updatedAt(d))}</td>
                         </tr>
-                      );
-                    })}
-                    {!rows.length && (
-                      <tr>
-                        <td colSpan={7} className="py-14 text-center text-sm text-stone-500">
-                          <Database className="mx-auto mb-2 h-5 w-5 text-stone-400" />
-                          {all.length ? (
-                            <>
-                              No datasets match.{" "}
-                              <button className="link" onClick={reset}>
-                                Reset filters
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              No datasets yet.{" "}
-                              <Link to="/datasets/import" className="link">
-                                Import your first dataset
-                              </Link>
-                            </>
-                          )}
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <Pagination total={rows.length} limit={PAGE_SIZE} offset={offset} onChange={setOffset} />
+              </>
             )}
           </div>
         </div>
