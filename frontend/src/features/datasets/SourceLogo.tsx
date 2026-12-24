@@ -56,7 +56,7 @@ const BRAND: Partial<Record<SourceKind, SimpleIcon>> = { huggingface: siHuggingf
 export function SourceLogo({ kind, size = "md" }: { kind: SourceKind; size?: "sm" | "md" }) {
   const icon = BRAND[kind];
   const box = clsx(
-    "inline-flex shrink-0 items-center justify-center rounded-md border border-line bg-white",
+    "inline-flex shrink-0 items-center justify-center rounded-md border border-line bg-tile",
     size === "md" ? "h-9 w-9" : "h-6 w-6",
   );
   const px = size === "md" ? 18 : 13;

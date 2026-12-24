@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import time
 from typing import Any, Literal
+from urllib.parse import quote
 
 import httpx
 from pydantic import Field
@@ -58,12 +59,32 @@ class OpenAICompatibleAdapter(InferenceAdapter):
     requires_api_key = False  # self-hosted vLLM often has no key
     options_model = OpenAICompatibleOptions
 
+    @property
+    def token_param(self) -> str:
+        """vLLM and most OpenAI-style servers take max_tokens; OpenAI's newer models only take
+        max_completion_tokens (set ``settings.max_tokens_param`` on the deployment)."""
+        return str(self.deployment.settings.get("max_tokens_param") or "max_tokens")
+
+    def url(self) -> str:
+        if not self.deployment.endpoint_url:
+            raise InferenceError(ErrorCode.CONFIG_ERROR, f"{self.name} deployment needs endpoint_url")
+        return f"{self.deployment.endpoint_url.rstrip('/')}/chat/completions"
+
+    def headers(self) -> dict[str, str]:
+        h = {"content-type": "application/json"}
+        if self.api_key:
+            h["authorization"] = f"Bearer {self.api_key}"
+        org = self.deployment.settings.get("organization")
+        if org:
+            h["openai-organization"] = str(org)
+        return h
+
     def build_payload(self, request: InferenceRequest) -> dict[str, Any]:
         p = request.params
         payload: dict[str, Any] = {
             "model": self.deployment.provider_model_id,
             "messages": request.messages,
-            "max_tokens": p.get("max_output_tokens", 1024),
+            self.token_param: p.get("max_output_tokens", 1024),
             "n": 1,
         }
         for key in ("temperature", "top_p", "seed"):
@@ -77,12 +98,7 @@ class OpenAICompatibleAdapter(InferenceAdapter):
         return payload
 
     async def generate(self, request: InferenceRequest) -> InferenceResponse:
-        if not self.deployment.endpoint_url:
-            raise InferenceError(ErrorCode.CONFIG_ERROR, "openai_compatible deployment needs endpoint_url")
-        url = f"{self.deployment.endpoint_url.rstrip('/')}/chat/completions"
-        headers = {"content-type": "application/json"}
-        if self.api_key:
-            headers["authorization"] = f"Bearer {self.api_key}"
+        url, headers = self.url(), self.headers()
         started = time.perf_counter()
         try:
             resp = await self.http.post(url, json=self.build_payload(request), headers=headers)
@@ -119,3 +135,37 @@ class OpenAICompatibleAdapter(InferenceAdapter):
             model_version=body.get("model"),
             raw=body,
         )
+
+
+class AzureOpenAIAdapter(OpenAICompatibleAdapter):
+    """Azure OpenAI: the deployment name is in the URL, the key goes in the api-key header.
+
+    ``endpoint_url`` is the resource endpoint (https://<resource>.openai.azure.com),
+    ``provider_model_id`` the Azure deployment name, ``settings.api_version`` the API version.
+    """
+
+    name = "azure_openai"
+    requires_api_key = True
+
+    @property
+    def token_param(self) -> str:
+        return str(self.deployment.settings.get("max_tokens_param") or "max_completion_tokens")
+
+    def url(self) -> str:
+        if not self.deployment.endpoint_url:
+            raise InferenceError(ErrorCode.CONFIG_ERROR, "Azure deployment needs the resource endpoint")
+        version = self.deployment.settings.get("api_version") or AZURE_DEFAULT_API_VERSION
+        base = self.deployment.endpoint_url.rstrip("/")
+        name = quote(self.deployment.provider_model_id, safe="")
+        return f"{base}/openai/deployments/{name}/chat/completions?api-version={quote(str(version))}"
+
+    def headers(self) -> dict[str, str]:
+        return {"content-type": "application/json", "api-key": self.api_key or ""}
+
+    def build_payload(self, request: InferenceRequest) -> dict[str, Any]:
+        payload = super().build_payload(request)
+        payload.pop("model", None)  # the deployment in the URL decides the model
+        return payload
+
+
+AZURE_DEFAULT_API_VERSION = "2024-10-21"

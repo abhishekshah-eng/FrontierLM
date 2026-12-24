@@ -1,22 +1,17 @@
-import { ArrowUpRight, FileCode2, Info, Link2, Plug } from "lucide-react";
+import { ArrowUpRight, FileCode2, Info, Link2, Plug, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { StatusDot } from "@/components/ui/Badge";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { CheckRow, FilterPanel, FilterSection, RadioRow } from "@/components/ui/Filters";
 import { ModelLogo } from "@/components/ui/ModelLogo";
-import { Notice } from "@/components/ui/Notice";
 import { MetaLine, PageHeader } from "@/components/ui/PageHeader";
-import { ScoreValue } from "@/components/ui/ScoreValue";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { SortSelect } from "@/components/ui/SortSelect";
 import { ErrorState, Spinner } from "@/components/ui/States";
 import { Tabs } from "@/components/ui/Tabs";
-import { Toggle } from "@/components/ui/Toggle";
-import { CompareButton } from "@/features/compare/CompareButton";
-import { useBenchmarks, useInferenceConfigs, useLeaderboard, useModels } from "@/hooks/queries";
-import type { LeaderboardRow, Model } from "@/lib/api/types";
+import { useInferenceConfigs, useModels } from "@/hooks/queries";
+import type { Model } from "@/lib/api/types";
 import { fmtContext, fmtUsd } from "@/lib/format";
 import { blendedPrice, modeLabel, modeOf } from "@/lib/models";
 
@@ -24,16 +19,13 @@ import { ModelCell } from "./ModelCell";
 
 type License = "any" | "proprietary" | "open_weight";
 type ModeFilter = "all" | "reasoning" | "standard";
-type Sort = "rank" | "price" | "context" | "name";
+type Sort = "price" | "context" | "name";
 
 const DEFAULTS = { providers: [] as string[], license: "any" as License, mode: "all" as ModeFilter, pathways: [] as string[] };
 
 export function ModelsPage() {
   const navigate = useNavigate();
   const models = useModels();
-  const benchmarks = useBenchmarks();
-  const primary = benchmarks.data?.[0];
-  const board = useLeaderboard(primary?.slug);
   const configs = useInferenceConfigs();
 
   const [q, setQ] = useState("");
@@ -42,15 +34,10 @@ export function ModelsPage() {
   const [license, setLicense] = useState<License>(DEFAULTS.license);
   const [mode, setMode] = useState<ModeFilter>(DEFAULTS.mode);
   const [pathways, setPathways] = useState<string[]>(DEFAULTS.pathways);
-  const [includeUnranked, setIncludeUnranked] = useState(true);
-  const [sort, setSort] = useState<Sort>("rank");
+  const [sort, setSort] = useState<Sort>("name");
   const [copied, setCopied] = useState(false);
 
   const all = useMemo(() => models.data ?? [], [models.data]);
-  const rowBySlug = useMemo(
-    () => Object.fromEntries((board.data?.rows ?? []).map((r) => [r.model.slug, r])) as Record<string, LeaderboardRow>,
-    [board.data],
-  );
   const configCount = useMemo(() => {
     const counts: Record<string, number> = {};
     (configs.data ?? []).forEach((c) => c.model && (counts[c.model.slug] = (counts[c.model.slug] ?? 0) + 1));
@@ -84,21 +71,16 @@ export function ModelsPage() {
     );
   }, [all, providers, license, mode, pathways, q]);
 
-  const ranked = filtered.filter((m) => rowBySlug[m.slug]);
-  const unranked = filtered.filter((m) => !rowBySlug[m.slug]);
   const sorted = useMemo(() => {
-    const list = [...ranked, ...(includeUnranked ? unranked : [])];
+    const list = [...filtered];
     const by: Record<Sort, (a: Model, b: Model) => number> = {
-      rank: (a, b) => (rowBySlug[a.slug]?.rank ?? 1e9) - (rowBySlug[b.slug]?.rank ?? 1e9) || a.display_name.localeCompare(b.display_name),
       price: (a, b) => (blendedPrice(a) ?? 1e9) - (blendedPrice(b) ?? 1e9),
       context: (a, b) => (b.context_window ?? 0) - (a.context_window ?? 0),
       name: (a, b) => a.display_name.localeCompare(b.display_name),
     };
     return list.sort(by[sort]);
-  }, [ranked, unranked, includeUnranked, sort, rowBySlug]);
+  }, [filtered, sort]);
 
-  const missingCreds = all.flatMap((m) => m.deployments.filter((d) => !d.credential_configured && d.credential_ref));
-  const missingRefs = [...new Set(missingCreds.map((d) => d.credential_ref))];
   const families = new Set(all.map((m) => m.family).filter(Boolean)).size;
   const month = new Date().toLocaleDateString(undefined, { month: "long", year: "numeric" });
 
@@ -109,6 +91,9 @@ export function ModelsPage() {
         meta={<MetaLine items={[[all.length, "models"], [providerCounts.length, "providers"], [families, "families"], month]} />}
         actions={
           <>
+            <Link to="/models/new" className={buttonClass("primary")}>
+              <Plus className="h-4 w-4" /> Add model
+            </Link>
             <Link to="/configs" className={buttonClass("secondary")}>
               <FileCode2 className="h-4 w-4" /> Inference configs <ArrowUpRight className="h-3.5 w-3.5 text-stone-500" />
             </Link>
@@ -135,25 +120,6 @@ export function ModelsPage() {
           </Button>
         </div>
       </PageHeader>
-
-      <div className="mb-6 space-y-3">
-        {missingRefs.length > 0 && (
-          <Notice
-            icon={<Info className="h-4 w-4" />}
-            label="Setup"
-            action={<Link to="/methodology">How credentials work →</Link>}
-          >
-            <span className="font-mono text-xs">{missingRefs.join(", ")}</span> not set — {missingCreds.length} deployment
-            {missingCreds.length === 1 ? "" : "s"} can't run until the key is added to <span className="font-mono text-xs">.env</span>.
-          </Notice>
-        )}
-        {unranked.length > 0 && primary && (
-          <Notice icon={<Info className="h-4 w-4" />} label="Not yet evaluated" action={<Link to="/experiments/new">Run a benchmark →</Link>}>
-            <span className="font-medium">{unranked.map((m) => m.display_name).slice(0, 3).join(", ")}</span>
-            {unranked.length > 3 && ` and ${unranked.length - 3} more`} have no {primary.name} score yet.
-          </Notice>
-        )}
-      </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-5">
         <FilterPanel onReset={reset}>
@@ -217,7 +183,6 @@ export function ModelsPage() {
               value={sort}
               onChange={setSort}
               options={[
-                { value: "rank", label: "Overall rank" },
                 { value: "price", label: "Price (low → high)" },
                 { value: "context", label: "Context window" },
                 { value: "name", label: "Name" },
@@ -226,10 +191,9 @@ export function ModelsPage() {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-3 text-sm text-stone-600">
             <span>
-              <span className="font-semibold text-stone-900">{ranked.length}</span> of{" "}
-              <span className="font-semibold text-stone-900">{all.filter((m) => rowBySlug[m.slug]).length}</span> ranked models
+              <span className="font-semibold text-stone-900">{filtered.length}</span> of{" "}
+              <span className="font-semibold text-stone-900">{all.length}</span> models
             </span>
-            <Toggle checked={includeUnranked} onChange={setIncludeUnranked} label={`Include ${unranked.length} unranked`} />
           </div>
 
           {models.isLoading ? (
@@ -241,13 +205,8 @@ export function ModelsPage() {
               <table className="table-base">
                 <thead>
                   <tr>
-                    <th className="w-12">Rank ↓</th>
+                    <th className="rownum">#</th>
                     <th>Model</th>
-                    <th title={primary ? `${primary.name} accuracy` : undefined}>
-                      <span className="inline-flex items-center gap-1">
-                        {primary?.name ?? "Score"} <Info className="h-3 w-3" />
-                      </span>
-                    </th>
                     <th>Context</th>
                     <th title="3:1 input:output blend, USD per 1M tokens">
                       <span className="inline-flex items-center gap-1">
@@ -255,28 +214,16 @@ export function ModelsPage() {
                       </span>
                     </th>
                     <th>Configs</th>
-                    <th />
                   </tr>
                 </thead>
                 <tbody>
-                  {sorted.map((m) => {
-                    const row = rowBySlug[m.slug];
+                  {sorted.map((m, i) => {
                     const n = configCount[m.slug] ?? 0;
                     return (
                       <tr key={m.id} className="cursor-pointer" onClick={() => navigate(`/models/${m.slug}`)}>
-                        <td className="text-stone-500">{row ? `#${row.rank}` : "—"}</td>
+                        <td className="rownum">{i + 1}</td>
                         <td>
                           <ModelCell slug={m.slug} name={m.display_name} provider={m.provider} detail={m.model_type === "open_weight" ? "Open weight" : "Proprietary"} />
-                        </td>
-                        <td>
-                          <ScoreValue score={row?.score} />
-                          <div className="mt-0.5">
-                            {row ? (
-                              <StatusDot tone={row.comparable ? "green" : "amber"}>{row.comparable ? "Comparable" : "Different conditions"}</StatusDot>
-                            ) : (
-                              <StatusDot tone="neutral">Not evaluated</StatusDot>
-                            )}
-                          </div>
                         </td>
                         <td>
                           <div className="tabular-nums">{fmtContext(m.context_window)}</div>
@@ -288,9 +235,6 @@ export function ModelsPage() {
                             {n ? `${n} config${n === 1 ? "" : "s"}` : "Add config"}
                           </Link>
                           <div className="text-xs text-stone-500">{m.family || m.slug}</div>
-                        </td>
-                        <td className="text-right">
-                          <CompareButton runId={row?.run_id} />
                         </td>
                       </tr>
                     );

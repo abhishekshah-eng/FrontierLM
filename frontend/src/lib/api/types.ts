@@ -996,3 +996,81 @@ export interface AssetReferenceRow {
 export interface ReferencesPage extends Page<AssetReferenceRow> {
   by_status: Partial<Record<MatchStatus, number>>;
 }
+
+// ---- provider integrations ("Add model") ----------------------------------------------------------
+export type ProviderId = "gemini" | "vertex_ai" | "openai" | "anthropic" | "azure_openai";
+
+export interface ProviderField {
+  key:
+    | "api_key"
+    | "model_id"
+    | "endpoint_url"
+    | "api_version"
+    | "organization"
+    | "client_id"
+    | "client_secret"
+    | "refresh_token"
+    | "project_id"
+    | "location";
+  label: string;
+  kind: "text" | "secret" | "url" | "select" | "textarea";
+  required: boolean;
+  placeholder: string;
+  help: string;
+  default: string | null;
+}
+
+export interface ProviderInfo {
+  id: ProviderId;
+  name: string;
+  vendor: string;
+  adapter: string;
+  description: string;
+  docs_url: string;
+  key_url: string;
+  lists_models: boolean;
+  fields: ProviderField[];
+}
+
+export interface ProviderConnection {
+  provider: ProviderId;
+  api_key?: string | null;
+  credential_env?: string | null;
+  model_id: string;
+  endpoint_url?: string | null;
+  api_version?: string | null;
+  organization?: string | null;
+  /** Vertex AI: OAuth user credentials and where to run */
+  client_id?: string | null;
+  client_secret?: string | null;
+  refresh_token?: string | null;
+  project_id?: string | null;
+  location?: string | null;
+}
+
+export interface ProviderModel {
+  id: string;
+  label: string;
+  context_window?: number | null;
+  description?: string;
+}
+
+export interface ConnectionTest {
+  ok: boolean;
+  latency_ms: number;
+  model_version?: string | null;
+  reply?: string;
+  finish_reason?: string;
+  input_tokens?: number | null;
+  output_tokens?: number | null;
+  code?: string;
+  message?: string;
+  status_code?: number | null;
+}
+
+/** Saving a model: ``model_id`` is its identifier, the provider's full model id. */
+export interface IntegrationCreate extends ProviderConnection {
+  display_name: string;
+  description?: string;
+  context_window?: number | null;
+}
