@@ -5,7 +5,7 @@ slug: artificial-analysis
 name: Artificial Analysis
 description: Independent evaluator that runs every model on the same harness.
 homepage: https://artificialanalysis.ai
-logo: /logos/sources/artificial-analysis.svg
+logo: /logos/sources/artificial-analysis.png
 license: Free API, attribution required (internal use)
 citation: "Data from Artificial Analysis — https://artificialanalysis.ai/"
 runner: Artificial Analysis

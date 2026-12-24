@@ -82,13 +82,13 @@ labs:
   name: xAI
   domains:
   - x.ai
-  logo: /logos/labs/xai.svg
+  logo: /logos/labs/xai.png
   homepage: https://x.ai
 - key: deepseek
   name: DeepSeek
   domains:
   - deepseek.com
-  logo: /logos/labs/deepseek.svg
+  logo: /logos/labs/deepseek.png
   homepage: https://www.deepseek.com
 - key: alibaba
   name: Alibaba
@@ -100,7 +100,7 @@ labs:
   - qwen.ai
   - qwenlm.github.io
   - alibabacloud.com
-  logo: /logos/labs/qwen.svg
+  logo: /logos/labs/qwen.png
   homepage: https://qwen.ai
 - key: mistral
   name: Mistral AI
@@ -141,7 +141,7 @@ labs:
   domains:
   - moonshot.ai
   - kimi.com
-  logo: /logos/labs/moonshot.svg
+  logo: /logos/labs/moonshot.png
   homepage: https://www.moonshot.ai
 - key: zhipu
   name: Z.ai
@@ -159,13 +159,13 @@ labs:
   domains:
   - minimax.io
   - minimaxi.com
-  logo: /logos/labs/minimax.svg
+  logo: /logos/labs/minimax.png
   homepage: https://www.minimax.io
 - key: cohere
   name: Cohere
   domains:
   - cohere.com
-  logo: /logos/labs/cohere.svg
+  logo: /logos/labs/cohere.png
   homepage: https://cohere.com
 benchmarks:
 - key: adversarial-nli
