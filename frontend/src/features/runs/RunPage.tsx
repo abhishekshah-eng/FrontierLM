@@ -7,12 +7,14 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { ScoreBar } from "@/components/ui/ScoreBar";
 import { StatTile } from "@/components/ui/StatTile";
-import { EmptyState, ErrorState, Spinner } from "@/components/ui/States";
+import { ErrorState, Spinner } from "@/components/ui/States";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ConfigSummary } from "@/features/configs/ConfigSummary";
-import { useDatasets, useRescore, useRun } from "@/hooks/queries";
+import { useDatasets, useRescore, useRun, useRunUsage } from "@/hooks/queries";
 import { fmtCompact, fmtMs, fmtPct, fmtScore, fmtUsd } from "@/lib/format";
 
+import { ResponsesTable } from "./ResponsesTable";
+import { RunUsageTiles } from "./RunUsageTiles";
 import { SampleInspector } from "./SampleInspector";
 import { SubjectBreakdown } from "./SubjectBreakdown";
 
@@ -23,7 +25,10 @@ export function RunPage() {
   const run = useRun(id);
   const datasets = useDatasets();
   const rescore = useRescore(id);
+  const live = ["pending", "running", "paused"].includes(run.data?.run.status ?? "");
+  const usage = useRunUsage(id, live);
   const [subset, setSubset] = useState("");
+  const [showScores, setShowScores] = useState(false);
   const inspectorRef = useRef<HTMLDivElement>(null);
 
   if (run.isLoading) return <Spinner />;
@@ -70,11 +75,20 @@ export function RunPage() {
         </div>
       </PageHeader>
 
-      {!metrics ? (
-        <Card>
-          <EmptyState title={d.run.status === "evaluating" ? "Scoring in progress…" : "No evaluation yet"} description="Scores appear when all inference jobs have finished and the evaluator has run." />
-        </Card>
-      ) : (
+      {usage.data && <RunUsageTiles u={usage.data} />}
+      <div className="mb-6">
+        <ResponsesTable runId={id} live={live} />
+      </div>
+
+      {metrics && (
+        <div className="mb-6">
+          <button className="link text-sm" onClick={() => setShowScores((v) => !v)}>
+            {showScores ? "Hide scores" : `Show scores (${d.evaluation?.evaluator ?? "evaluator"})`}
+          </button>
+        </div>
+      )}
+
+      {metrics && showScores && (
         <>
           <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-6">
             <div className="col-span-2 rounded-xl border border-stone-200 bg-white px-4 py-3 shadow-sm">
@@ -116,12 +130,14 @@ export function RunPage() {
         </>
       )}
 
-      <div ref={inspectorRef}>
-        <Card>
-          <CardHeader title="Sample inspector" subtitle="Every question, the exact prompt, the raw output and how it was scored" />
-          <SampleInspector runId={id} subset={subset} onSubsetChange={setSubset} subsets={Object.keys(metrics?.by_subset ?? {}).sort()} />
-        </Card>
-      </div>
+      {metrics && showScores && (
+        <div ref={inspectorRef}>
+          <Card>
+            <CardHeader title="Sample inspector" subtitle="Every question, the exact prompt, the raw output and how it was scored" />
+            <SampleInspector runId={id} subset={subset} onSubsetChange={setSubset} subsets={Object.keys(metrics?.by_subset ?? {}).sort()} />
+          </Card>
+        </div>
+      )}
     </>
   );
 }
