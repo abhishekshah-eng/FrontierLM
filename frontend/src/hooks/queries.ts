@@ -6,6 +6,7 @@ import {
   configsApi,
   datasetsApi,
   evaluationApi,
+  externalApi,
   importsApi,
   experimentsApi,
   leaderboardApi,
@@ -13,7 +14,7 @@ import {
   registryApi,
   runsApi,
 } from "@/lib/api/endpoints";
-import type { ExperimentCreate, ExperimentStatus, RunStatus, ScoreOutcome, UUID } from "@/lib/api/types";
+import type { ExperimentCreate, ExternalBenchmarkPatch, ManualScoreIn, ExperimentStatus, RunStatus, ScoreOutcome, UUID } from "@/lib/api/types";
 
 export const queryKeys = {
   overview: ["overview"] as const,
@@ -197,3 +198,59 @@ export function useRescore(runId: UUID) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["runs", runId] }),
   });
 }
+
+// ---- external benchmark scores ---------------------------------------------------------------
+const ext = {
+  all: ["external"] as const,
+  ledger: (slug: string) => ["external", "ledger", slug] as const,
+  sources: ["external", "sources"] as const,
+  runs: (slug: string) => ["external", "runs", slug] as const,
+  categories: ["external", "categories"] as const,
+  benchmarks: (q: object) => ["external", "benchmarks", q] as const,
+  models: (q: object) => ["external", "models", q] as const,
+};
+
+export const useLedger = (slug: string) =>
+  useQuery({ queryKey: ext.ledger(slug), queryFn: () => externalApi.ledger(slug), enabled: !!slug });
+
+/** Sources refresh while one of them is syncing. */
+export const useExternalSources = () =>
+  useQuery({
+    queryKey: ext.sources,
+    queryFn: externalApi.sources,
+    refetchInterval: (q) =>
+      q.state.data?.some((s) => s.last_status === "queued" || s.last_status === "running") ? 3000 : false,
+  });
+
+export const useSyncRuns = (slug: string | null) =>
+  useQuery({ queryKey: ext.runs(slug ?? ""), queryFn: () => externalApi.runs(slug!), enabled: !!slug });
+
+export const useExternalCategories = () =>
+  useQuery({ queryKey: ext.categories, queryFn: externalApi.categories, staleTime: 5 * 60_000 });
+
+export const useExternalBenchmarks = (q: { q?: string; category?: string } = {}) =>
+  useQuery({ queryKey: ext.benchmarks(q), queryFn: () => externalApi.benchmarks(q), placeholderData: keepPreviousData });
+
+export const useExternalModels = (q: { state?: string; source?: string; q?: string; limit?: number; offset?: number }) =>
+  useQuery({ queryKey: ext.models(q), queryFn: () => externalApi.models(q), placeholderData: keepPreviousData });
+
+function useExternalMutation<A>(fn: (a: A) => Promise<unknown>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: ext.all }) });
+}
+
+export const useSyncSource = () => useExternalMutation((slug: string) => externalApi.sync(slug));
+export const usePatchSource = () =>
+  useExternalMutation((a: { slug: string; enabled?: boolean; schedule_hours?: number; clear_schedule?: boolean }) => {
+    const { slug, ...body } = a;
+    return externalApi.patchSource(slug, body);
+  });
+export const usePatchExternalBenchmark = () =>
+  useExternalMutation((a: { key: string; body: ExternalBenchmarkPatch }) => externalApi.patchBenchmark(a.key, a.body));
+export const useLinkExternalModel = () =>
+  useExternalMutation((a: { id: UUID; model_slug?: string | null; ignore?: boolean }) => {
+    const { id, ...body } = a;
+    return externalApi.link(id, body);
+  });
+export const useAddExternalScore = () => useExternalMutation((body: ManualScoreIn) => externalApi.addScore(body));
+export const useDeleteExternalScore = () => useExternalMutation((id: UUID) => externalApi.deleteScore(id));
