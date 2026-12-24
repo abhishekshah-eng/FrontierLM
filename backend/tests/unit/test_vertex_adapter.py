@@ -123,7 +123,7 @@ def test_connection_builds_credentials_and_hides_them() -> None:
     }
     assert c.deployment_settings() == {"project_id": "my-proj", "location": "us-central1"}
     h = credentials.hint(c.need_secret())
-    assert "s3cret" not in h and "1//r" not in h and h.startswith("OAuth client abc")
+    assert "s3cret" not in h and "1//r" not in h and h.startswith("OAuth abc") and len(h) <= 20
     with pytest.raises(ValueError, match="project ID"):
         Connection(provider="vertex_ai", client_id="a")
     from frontierlm.core.errors import ValidationError

@@ -63,7 +63,7 @@ def hint(value: str) -> str:
             client = str(json.loads(value).get("client_id") or "")
         except (ValueError, AttributeError):
             client = ""
-        return f"OAuth client {client[:12]}…" if client else "OAuth credentials"
+        return f"OAuth {client[:12]}…" if client else "OAuth credentials"  # column holds 20
     return "••••" + value[-4:] if len(value) >= 8 else "••••"
 
 

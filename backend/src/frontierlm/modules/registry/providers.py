@@ -227,7 +227,9 @@ class Connection(BaseModel):
                 return None
             missing = [k.replace("_", " ") for k, v in parts.items() if not v]
             if missing:
-                raise ValidationError(f"enter the {', '.join(missing)}")
+                raise ValidationError(
+                    "enter the " + (" and ".join(missing) if len(missing) < 3 else ", ".join(missing))
+                )
             return json.dumps({"type": "authorized_user", **parts})
         if self.api_key and self.api_key.get_secret_value().strip():
             return self.api_key.get_secret_value().strip()
