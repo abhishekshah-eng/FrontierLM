@@ -6,6 +6,8 @@ import { BenchmarkDetailPage } from "@/features/benchmarks/BenchmarkDetailPage";
 import { BenchmarksPage } from "@/features/benchmarks/BenchmarksPage";
 import { ComparePage } from "@/features/compare/ComparePage";
 import { ConfigsPage } from "@/features/configs/ConfigsPage";
+import { PromptEditorPage } from "@/features/prompts/PromptEditorPage";
+import { PromptsPage } from "@/features/prompts/PromptsPage";
 import { DatasetDetailPage } from "@/features/datasets/DatasetDetailPage";
 import { DatasetsPage } from "@/features/datasets/DatasetsPage";
 import { ExperimentDetailPage } from "@/features/experiments/ExperimentDetailPage";
@@ -32,6 +34,9 @@ export const router = createBrowserRouter([
       { path: "/models/:slug", element: <ModelDetailPage /> },
       { path: "/compare", element: <ComparePage /> },
       { path: "/configs", element: <ConfigsPage /> },
+      { path: "/prompts", element: <PromptsPage /> },
+      { path: "/prompts/new", element: <PromptEditorPage key="new" /> },
+      { path: "/prompts/:slug", element: <PromptEditorPage key="edit" /> },
       { path: "/experiments", element: <ExperimentsPage /> },
       { path: "/experiments/new", element: <NewExperimentPage /> },
       { path: "/experiments/:id", element: <ExperimentDetailPage /> },
