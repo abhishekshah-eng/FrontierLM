@@ -10,12 +10,14 @@ from frontierlm.modules.inference.adapters.openai_compatible import (
     AzureOpenAIAdapter,
     OpenAICompatibleAdapter,
 )
+from frontierlm.modules.inference.adapters.vertex import VertexAIAdapter
 
 ADAPTERS: dict[str, type[InferenceAdapter]] = {
     GeminiAdapter.name: GeminiAdapter,
     OpenAICompatibleAdapter.name: OpenAICompatibleAdapter,
     AnthropicAdapter.name: AnthropicAdapter,
     AzureOpenAIAdapter.name: AzureOpenAIAdapter,
+    VertexAIAdapter.name: VertexAIAdapter,
     MockAdapter.name: MockAdapter,
 }
 
