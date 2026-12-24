@@ -175,7 +175,7 @@ export function DatasetDetailPage() {
             items={[
               taskLabel(d.task_type),
               MODALITY_LABEL[d.modality] ?? d.modality,
-              [fmtInt(current?.num_samples), "samples"],
+              [fmtInt(current?.num_samples), "records"],
               [versions.length, versions.length === 1 ? "version" : "versions"],
               `${SOURCE_LABEL[kind]} · ${sourceDetail(d.source)}`,
               ...(collection
@@ -223,7 +223,7 @@ export function DatasetDetailPage() {
           {d.collection_id && (
             <Tabs<Tab>
               tabs={[
-                { value: "samples", label: "Samples" },
+                { value: "samples", label: "Records" },
                 { value: "files", label: "Files" },
                 { value: "assets", label: "Asset map" },
               ]}
@@ -236,7 +236,7 @@ export function DatasetDetailPage() {
           <div className={tab === "samples" ? "overflow-hidden rounded-lg border border-line bg-white" : "hidden"}>
             <div className="flex items-center justify-between border-b border-line px-5 py-4">
               <div>
-                <h2 className="text-base font-semibold tracking-tight">Samples</h2>
+                <h2 className="text-base font-semibold tracking-tight">Records</h2>
                 <p className="mt-0.5 text-xs text-stone-500">
                   Canonical records of v{current?.version} · {current && Object.entries(current.splits).map(([k, n]) => `${k} ${fmtInt(n)}`).join(" · ")}
                 </p>
@@ -333,7 +333,7 @@ export function DatasetDetailPage() {
                       {!samples.data!.items.length && (
                         <tr>
                           <td colSpan={8} className="py-12 text-center text-sm text-stone-500">
-                            No samples match.
+                            No records match.
                           </td>
                         </tr>
                       )}
@@ -357,7 +357,7 @@ export function DatasetDetailPage() {
                   <tr>
                     <th>Version</th>
                     <th>Status</th>
-                    <th className="text-right">Samples</th>
+                    <th className="text-right">Records</th>
                     <th>Origin</th>
                     <th>Checksum</th>
                     <th>Created</th>

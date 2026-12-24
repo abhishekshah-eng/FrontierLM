@@ -93,7 +93,7 @@ export function DatasetsPage() {
     <>
       <PageHeader
         title="Datasets"
-        meta={<MetaLine items={[[all.length, "datasets"], [fmtInt(totalSamples), "samples"], [sourceCounts.length, "sources"]]} />}
+        meta={<MetaLine items={[[all.length, "datasets"], [fmtInt(totalSamples), "records"], [sourceCounts.length, "sources"]]} />}
         description="Upload files (CSV, JSON, JSONL, Parquet, Excel, ZIP), pull from Hugging Face or a URL, or sample an existing dataset. Every import is normalized to one canonical format and saved as an immutable, checksummed version."
         actions={
           <Link to="/datasets/import" className={buttonClass("primary")}>
@@ -169,7 +169,7 @@ export function DatasetsPage() {
                 onChange={setSort}
                 options={[
                   { value: "updated", label: "Recently updated" },
-                  { value: "samples", label: "Samples" },
+                  { value: "samples", label: "Records" },
                   { value: "name", label: "Name" },
                 ]}
               />
@@ -202,7 +202,7 @@ export function DatasetsPage() {
                       <th>Dataset</th>
                       <th>Task</th>
                       <th>Modality</th>
-                      <th className="text-right">Samples</th>
+                      <th className="text-right">Records</th>
                       <th>Splits</th>
                       <th>Latest</th>
                       <th>Updated</th>

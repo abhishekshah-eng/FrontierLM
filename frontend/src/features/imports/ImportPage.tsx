@@ -273,7 +273,7 @@ function ReportView({ imp }: { imp: DatasetImport }) {
     ["Valid", r.rows_valid, "text-emerald-700"],
     ["Invalid (skipped)", r.invalid_records, r.invalid_records ? "text-rose-700" : undefined],
     ["Duplicates skipped", r.duplicates_skipped],
-    ["Samples written", r.rows_written, "text-brand-700"],
+    ["Records written", r.rows_written, "text-brand-700"],
   ];
   return (
     <div className="space-y-5">

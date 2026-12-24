@@ -139,7 +139,7 @@ export function CollectionReportView({ imp }: { imp: DatasetImport }) {
         <StatStrip
           items={[
             ["Datasets", fmtInt(r.datasets?.length)],
-            ["Samples written", fmtInt(r.rows_written), "text-brand-700"],
+            ["Records written", fmtInt(r.rows_written), "text-brand-700"],
             ["Files", fmtInt(t.files)],
             ["Stored once", fmtInt(t.stored_blobs), undefined],
             ["Referenced", fmtInt(t.referenced), "text-emerald-700"],
