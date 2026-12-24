@@ -322,7 +322,7 @@ export function DatasetDetailPage() {
                             {isOpen && (
                               <tr className="hover:bg-transparent">
                                 <td className="rownum" />
-                                <td colSpan={hasSubsets ? 7 : 6} className="whitespace-normal bg-[#faf9f6] text-sm">
+                                <td colSpan={hasSubsets ? 7 : 6} className="whitespace-normal bg-subtle text-sm">
                                   <SampleBody input={s.input} reference={s.reference} assets={s.assets} />
                                 </td>
                               </tr>

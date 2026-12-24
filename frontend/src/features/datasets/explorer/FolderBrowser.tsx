@@ -74,7 +74,7 @@ export function FolderBrowser({
     <>
       <TableToolbar q={q} onQ={onQ} placeholder="Search file paths in every folder" />
       {!q && (
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-line bg-[#faf9f6] px-5 py-2.5">
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-line bg-subtle px-5 py-2.5">
           <button
             type="button"
             className={clsx("font-mono text-xs", crumbs.length ? "text-brand-700 hover:underline" : "font-semibold text-stone-900")}

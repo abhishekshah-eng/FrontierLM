@@ -84,7 +84,7 @@ export function FilesTab({ slug, root }: { slug: string; root: string | null | u
         />
       </TableToolbar>
 
-      <nav className="flex flex-wrap items-center gap-1 border-b border-line bg-[#faf9f6] px-5 py-2 text-sm" aria-label="Folder">
+      <nav className="flex flex-wrap items-center gap-1 border-b border-line bg-subtle px-5 py-2 text-sm" aria-label="Folder">
         <button className={clsx("font-mono text-xs", dir ? "text-brand-700 hover:underline" : "font-semibold text-stone-900")} onClick={() => setDir("")}>
           {root || "root"}/
         </button>
@@ -174,7 +174,7 @@ export function FilesTab({ slug, root }: { slug: string; root: string | null | u
                 <button
                   key={f.dir}
                   onClick={() => setDir(f.dir)}
-                  className="flex flex-col items-center gap-2 rounded-md border border-line px-3 py-4 text-center transition-colors hover:border-stone-300 hover:bg-[#faf9f6]"
+                  className="flex flex-col items-center gap-2 rounded-md border border-line px-3 py-4 text-center transition-colors hover:border-stone-300 hover:bg-subtle"
                 >
                   <FileIcon folder size="lg" />
                   <span className="w-full truncate font-mono text-xs font-medium text-stone-900">{f.name}/</span>
@@ -188,7 +188,7 @@ export function FilesTab({ slug, root }: { slug: string; root: string | null | u
                   target="_blank"
                   rel="noreferrer"
                   title={f.path}
-                  className="flex flex-col items-center gap-2 rounded-md border border-line px-3 py-4 text-center transition-colors hover:border-stone-300 hover:bg-[#faf9f6]"
+                  className="flex flex-col items-center gap-2 rounded-md border border-line px-3 py-4 text-center transition-colors hover:border-stone-300 hover:bg-subtle"
                 >
                   <FileIcon name={f.name} kind={f.kind} size="lg" />
                   <span className="w-full truncate font-mono text-xs text-stone-800">{f.name}</span>
