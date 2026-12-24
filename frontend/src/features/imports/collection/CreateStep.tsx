@@ -11,7 +11,8 @@ import { included, updateDataset } from "./plan";
 
 export const datasetSlugFor = (plan: CollectionPlan, key: string) => {
   const col = plan.slug || slugify(plan.name) || "collection";
-  return included(plan).length === 1 || key === col ? col : `${col}-${slugify(key)}`;
+  const d = plan.datasets.find((x) => x.key === key);
+  return d?.is_root || key === col ? col : `${col}-${slugify(key)}`;
 };
 
 /** Worst share of rows that will fail because a reference did not resolve (they are invalid at import). */
@@ -42,6 +43,7 @@ export function CreateStep({
   estimate: number | null | undefined;
 }) {
   const datasets = included(plan);
+  const emptyRoot = plan.datasets.find((d) => d.is_root && !datasets.includes(d));
   const t = inspection.totals;
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -79,6 +81,12 @@ export function CreateStep({
           <div className="border-b border-line px-5 py-4">
             <h2 className="text-base font-semibold tracking-tight">Datasets to create</h2>
             <p className="mt-0.5 text-xs text-stone-500">Each becomes its own dataset with an immutable v1, linked to the collection.</p>
+            {emptyRoot && (
+              <p className="mt-1 text-xs text-stone-500">
+                Plus the root dataset <span className="font-medium text-stone-700">{emptyRoot.name}</span> (
+                <span className="font-mono">{datasetSlugFor(plan, emptyRoot.key)}</span>): no records, it holds the files around the nested datasets.
+              </p>
+            )}
           </div>
           <div className="overflow-x-auto">
             <table className="table-base">

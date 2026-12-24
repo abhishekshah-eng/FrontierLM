@@ -167,7 +167,7 @@ export function CollectionWizard({ imp }: { imp: DatasetImport }) {
         ))}
       </nav>
 
-      {step === "structure" && <StructureStep plan={plan} onPlan={setPlan} inspection={inspection} />}
+      {step === "structure" && <StructureStep plan={plan} onPlan={setPlan} inspection={inspection} importId={imp.id} stamp={imp.updated_at} />}
       {step === "references" && (
         <ReferencesStep importId={imp.id} active={active?.key ?? ""} onActive={setActiveKey} plan={plan} onPlan={setPlan} inspection={inspection} stale={stale} onRecheck={() => recheck()} rechecking={saving} />
       )}
