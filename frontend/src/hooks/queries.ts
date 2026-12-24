@@ -28,6 +28,8 @@ export const queryKeys = {
   samples: (slug: string, v: number, q: object) => ["samples", slug, v, q] as const,
   collections: ["collections"] as const,
   collection: (slug: string) => ["collections", slug] as const,
+  collectionTree: (slug: string, q: object) => ["collections", slug, "tree", q] as const,
+  archiveTree: (id: string, q: object, stamp: string) => ["imports", id, "archive-tree", q, stamp] as const,
   files: (slug: string, q: object) => ["datasets", slug, "files", q] as const,
   references: (slug: string, v: number, q: object) => ["datasets", slug, "references", v, q] as const,
   imports: (q: object = {}) => ["imports", q] as const,
@@ -68,6 +70,26 @@ export const useDatasets = () =>
     queryKey: queryKeys.datasets,
     queryFn: datasetsApi.list,
     refetchInterval: (q) => (q.state.data?.some((d) => d.versions.some((v) => v.status === "importing")) ? 2000 : false),
+  });
+export const useCollectionTree = (
+  slug: string,
+  q: { dir?: string; q?: string; role?: string; limit?: number; offset?: number },
+) =>
+  useQuery({
+    queryKey: queryKeys.collectionTree(slug, q),
+    queryFn: () => collectionsApi.tree(slug, q),
+    placeholderData: keepPreviousData,
+  });
+/** ``stamp`` (the import's updated_at) refreshes the listing after the plan is saved. */
+export const useArchiveTree = (
+  id: string,
+  q: { dir?: string; q?: string; role?: string; limit?: number; offset?: number },
+  stamp: string,
+) =>
+  useQuery({
+    queryKey: queryKeys.archiveTree(id, q, stamp),
+    queryFn: () => importsApi.archiveTree(id, q),
+    placeholderData: keepPreviousData,
   });
 export const useCollections = () => useQuery({ queryKey: queryKeys.collections, queryFn: collectionsApi.list });
 export const useCollection = (slug: string | null | undefined) =>

@@ -50,6 +50,7 @@ export interface Dataset {
   versions: DatasetVersion[];
   collection_id?: UUID | null;
   collection_path?: string | null;
+  parent_id?: UUID | null;
 }
 
 export interface DatasetLoader {
@@ -454,6 +455,8 @@ export type RunStatus = "pending" | "running" | "paused" | "evaluating" | "compl
 
 export interface BenchmarkProtocol {
   split: string;
+  /** several splits at once (collection imports: one per JSONL file) */
+  splits?: string[] | null;
   num_shots: number;
   fewshot_split: string | null;
   generations_per_sample: number;
@@ -762,6 +765,10 @@ export interface CollectionDatasetPlan {
   key: string;
   name: string;
   root: string;
+  /** key of the dataset folder directly above this one (hierarchy only, not file ownership) */
+  parent?: string | null;
+  /** the collection's top folder: always created, even without JSONL files */
+  is_root?: boolean;
   include: boolean;
   files: CollectionFilePlan[];
   asset_fields: string[];
@@ -836,7 +843,7 @@ export interface CollectionTotals {
 }
 export interface DetectedDataset {
   asset_dirs: string[];
-  shared_root: boolean;
+  shared_root?: boolean;
   prefix_rules: { source: string; target: string }[];
   detected_fields: { path: string; rows: number; values: number; example: string; row_share: number }[];
 }
@@ -890,7 +897,68 @@ export interface Collection {
   import_id: UUID | null;
   source: Record<string, unknown>;
   summary: { totals?: CollectionTotals; flags?: string[] };
-  datasets: { id: UUID; slug: string; name: string; task_type: string; modality: string; root: string | null; versions: CollectionVersion[] }[];
+  root_path: string | null;
+  manifest_uri: string | null;
+  datasets: CollectionDataset[];
+}
+export interface CollectionDataset {
+  id: UUID;
+  slug: string;
+  name: string;
+  task_type: string;
+  modality: string;
+  root: string | null;
+  key: string | null;
+  parent_id: UUID | null;
+  is_root: boolean;
+  /** JSONL files this dataset owns (its own folder only), by original file name */
+  files: { name: string; path: string; split: string | null; records: number | null }[];
+  versions: CollectionVersion[];
+}
+export interface TreeFolder {
+  path: string;
+  name: string;
+  files: number;
+  bytes: number;
+  data_files: number;
+  dataset: { id: UUID; slug: string; name: string; is_root: boolean } | null;
+}
+export interface TreeFile {
+  path: string;
+  name: string;
+  role: string;
+  size: number;
+  kind: string | null;
+  mime: string | null;
+  sha256: string | null;
+  asset_id: UUID | null;
+  ref_count: number;
+  dataset_id: UUID | null;
+}
+export interface CollectionTree extends Page<TreeFile> {
+  dir: string;
+  root: string;
+  folders: TreeFolder[];
+  here: TreeFolder["dataset"];
+}
+/** The uploaded ZIP during review, straight from the import's file index. */
+export interface ArchiveTreeFile {
+  path: string;
+  dir: string;
+  name: string;
+  role: string;
+  note: string | null;
+  size: number;
+  kind: string | null;
+  mime: string | null;
+  ref_count: number;
+  split: string | null;
+}
+export interface ArchiveTree extends Page<ArchiveTreeFile> {
+  dir: string;
+  root: string;
+  folders: { dir: string; name: string; files: number; bytes: number; referenced: number; data: number }[];
+  totals: { files: number; bytes: number; referenced: number; data: number };
 }
 export interface DatasetFileRow {
   id: UUID;

@@ -3,7 +3,9 @@
 import { API_BASE, apiFetch } from "./client";
 import type {
   BenchmarkInfo,
+  ArchiveTree,
   Collection,
+  CollectionTree,
   CollectionPlan,
   Dataset,
   FilesPage,
@@ -69,7 +71,13 @@ export type FilesQuery = { dir?: string; q?: string; role?: string; referenced?:
 export const collectionsApi = {
   list: () => apiFetch<Collection[]>("/collections"),
   get: (slug: string) => apiFetch<Collection>(`/collections/${slug}`),
+  tree: (slug: string, q: { dir?: string; q?: string; role?: string; limit?: number; offset?: number }) =>
+    apiFetch<CollectionTree>(`/collections/${slug}/files`, { query: q }),
+  regenerateManifest: (slug: string) =>
+    apiFetch<{ manifest_uri: string }>(`/collections/${slug}/manifest`, { method: "POST" }),
 };
+export const manifestUrl = (slug: string, download = false) =>
+  `${API_BASE}/collections/${slug}/manifest${download ? "?download=true" : ""}`;
 
 export const assetUrl = (assetId: string) => `${API_BASE}/assets/${assetId}`;
 export const assetThumbUrl = (assetId: string, w = 160) => `${API_BASE}/assets/${assetId}/thumb?w=${w}`;
@@ -109,6 +117,8 @@ export const importsApi = {
   configure: (id: UUID, body: ImportConfig) => apiFetch<DatasetImport>(`/imports/${id}/config`, { method: "PUT", body }),
   preview: (id: UUID, mapping: Partial<MappingSpec>, dataset?: string) =>
     apiFetch<PreviewResult>(`/imports/${id}/preview`, { method: "POST", body: { mapping, dataset } }),
+  archiveTree: (id: UUID, q: { dir?: string; q?: string; role?: string; limit?: number; offset?: number }) =>
+    apiFetch<ArchiveTree>(`/imports/${id}/archive-tree`, { query: q }),
   recheck: (id: UUID, collection: CollectionPlan) =>
     apiFetch<DatasetImport>(`/imports/${id}/collection/recheck`, { method: "POST", body: { collection } }),
   estimate: (id: UUID, sampling: Partial<SamplingSpec>) =>
