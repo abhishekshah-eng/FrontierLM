@@ -34,6 +34,11 @@ class Dataset(UUIDPrimaryKey, CreatedAt, Base):
         ForeignKey("dataset_collections.id", ondelete="SET NULL"), index=True
     )
     collection_path: Mapped[str | None] = mapped_column(Text)  # dataset root folder in the archive
+    # the dataset folder directly above this one (hierarchy only: a parent doesn't own its
+    # children's files). The collection's root dataset has none; walk parents to reach it.
+    parent_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("datasets.id", ondelete="SET NULL"), index=True
+    )
 
     versions: Mapped[list[DatasetVersion]] = relationship(
         back_populates="dataset", order_by="DatasetVersion.version.desc()"
@@ -85,7 +90,7 @@ class DatasetSample(UUIDPrimaryKey, Base):
     dataset_version_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("dataset_versions.id", ondelete="CASCADE")
     )
-    split: Mapped[str] = mapped_column(String(50))
+    split: Mapped[str] = mapped_column(String(200))  # collection imports: the JSONL file's name
     ordinal: Mapped[int] = mapped_column(Integer)
     external_id: Mapped[str] = mapped_column(String(200))
     subset: Mapped[str | None] = mapped_column(String(100))  # e.g. MMLU subject
@@ -113,6 +118,8 @@ class DatasetCollection(UUIDPrimaryKey, CreatedAt, Base):
     )
     source: Mapped[dict[str, Any]] = mapped_column(default=dict)  # archive name, key, sha256, size
     summary: Mapped[dict[str, Any]] = mapped_column(default=dict)  # counts, folders, report
+    root_path: Mapped[str | None] = mapped_column(Text)  # the collection's top folder in the archive
+    manifest_uri: Mapped[str | None] = mapped_column(String(500))  # collection.yaml in the object store
 
 
 class DatasetFile(UUIDPrimaryKey, Base):
