@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { Button, buttonClass } from "@/components/ui/Button";
-import { CheckRow, FilterPanel, FilterSection, RadioRow } from "@/components/ui/Filters";
+import { CheckRow, FilterPanel, FilterSection } from "@/components/ui/Filters";
 import { ModelLogo } from "@/components/ui/ModelLogo";
 import { MetaLine, PageHeader } from "@/components/ui/PageHeader";
 import { SearchInput } from "@/components/ui/SearchInput";
@@ -17,11 +17,11 @@ import { blendedPrice, modeLabel, modeOf } from "@/lib/models";
 
 import { ModelCell } from "./ModelCell";
 
-type License = "any" | "proprietary" | "open_weight";
+type License = "proprietary" | "open_weight";
 type ModeFilter = "all" | "reasoning" | "standard";
 type Sort = "price" | "context" | "name";
 
-const DEFAULTS = { providers: [] as string[], license: "any" as License, mode: "all" as ModeFilter, pathways: [] as string[] };
+const DEFAULTS = { providers: [] as string[], license: [] as License[], mode: "all" as ModeFilter, pathways: [] as string[] };
 
 export function ModelsPage() {
   const navigate = useNavigate();
@@ -31,7 +31,7 @@ export function ModelsPage() {
   const [q, setQ] = useState("");
   const [providerQ, setProviderQ] = useState("");
   const [providers, setProviders] = useState<string[]>(DEFAULTS.providers);
-  const [license, setLicense] = useState<License>(DEFAULTS.license);
+  const [license, setLicense] = useState<License[]>(DEFAULTS.license);
   const [mode, setMode] = useState<ModeFilter>(DEFAULTS.mode);
   const [pathways, setPathways] = useState<string[]>(DEFAULTS.pathways);
   const [sort, setSort] = useState<Sort>("name");
@@ -64,7 +64,7 @@ export function ModelsPage() {
     return all.filter(
       (m) =>
         (!providers.length || providers.includes(m.provider)) &&
-        (license === "any" || m.model_type === license) &&
+        (!license.length || license.includes(m.model_type as License)) &&
         (mode === "all" || modeOf(m.capabilities) === mode) &&
         (!pathways.length || m.deployments.some((d) => pathways.includes(d.pathway))) &&
         (!needle || `${m.display_name} ${m.provider} ${m.slug} ${m.family}`.toLowerCase().includes(needle)),
@@ -143,12 +143,16 @@ export function ModelsPage() {
           <FilterSection title="Weights & license">
             {(
               [
-                ["any", "Any license"],
                 ["proprietary", "Proprietary"],
                 ["open_weight", "Open weight"],
               ] as const
             ).map(([v, l]) => (
-              <RadioRow key={v} name="license" checked={license === v} onChange={() => setLicense(v)} label={l} />
+              <CheckRow
+                key={v}
+                checked={license.includes(v)}
+                onChange={() => setLicense((l) => (l.includes(v) ? l.filter((x) => x !== v) : [...l, v]))}
+                label={l}
+              />
             ))}
           </FilterSection>
           <FilterSection title="Mode">
