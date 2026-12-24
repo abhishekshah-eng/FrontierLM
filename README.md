@@ -11,7 +11,7 @@ compare and methodology — but every score comes from our own reproducible runs
 Dataset version ─► Prompt version ─► Experiment (frozen manifest) ─► Jobs (sample × model)
       │                                                                  │  Redis Streams
       ▼                                                                  ▼
- S3 (Parquet)                                         Inference workers ─► Adapter (Gemini / vLLM / mock)
+ S3 (Parquet)                                         Inference workers ─► Adapter (Gemini / Vertex / vLLM)
  Postgres (samples)                                          │ results (stored once)
                                                              ▼
                               Evaluation workers ─► scores + metrics ─► Leaderboard / Compare / Inspector
@@ -55,7 +55,7 @@ backend/src/frontierlm/
     registry/      models + capabilities · deployments (API/GPU, credential *ref*, RPM)
     inference_configs/  versioned YAML configs: parser, validation, sync, API
     experiments/   protocol, frozen manifest, lifecycle, progress, sample inspector
-    inference/     adapters (gemini, openai_compatible, mock), orchestrator, job executor
+    inference/     adapters (gemini, vertex, openai_compatible, anthropic), orchestrator, job executor
     evaluation/    evaluators (mcq_letter, exact_match), metrics (Wilson CI), re-scoring
     leaderboard/   rankings, comparable-conditions check, model scores, overview
   workers/       queue consumers (control, inference, evaluation) + reconciler
