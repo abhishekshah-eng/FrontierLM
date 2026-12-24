@@ -250,7 +250,7 @@ async def inspect_collection(
             "wrapper": detected["wrapper"],
             "flags": detected["flags"],
             "detected": {
-                d["key"]: {k: d[k] for k in ("detected_fields", "asset_dirs", "prefix_rules", "shared_root")}
+                d["key"]: {k: d[k] for k in ("detected_fields", "asset_dirs", "prefix_rules")}
                 for d in detected["datasets"]
             },
             "datasets": per_dataset,

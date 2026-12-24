@@ -59,6 +59,8 @@ class CollectionConfig(_Strict):
 
     @model_validator(mode="after")
     def _consistent(self) -> CollectionConfig:
+        if len([d for d in self.datasets if d.include]) > 1:
+            raise ValueError("a ZIP imports as one dataset: include a single dataset")
         keys = [d.key for d in self.datasets]
         if len(keys) != len(set(keys)):
             raise ValueError("dataset keys must be unique")

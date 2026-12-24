@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
+import os
 import re
+import tempfile
 import uuid
 from pathlib import PurePosixPath
 from typing import Any
@@ -41,6 +44,18 @@ from frontierlm.modules.datasets.models import Dataset, DatasetVersion, DatasetV
 
 log = get_logger(__name__)
 _ENTRY_CACHE: dict[uuid.UUID, tuple[Any, dict[str, Any]]] = {}
+_INDEX_CACHE: dict[uuid.UUID, tuple[Any, str]] = {}  # import → (updated_at, local index.db path)
+
+
+def _index_cache_path(import_id: uuid.UUID, stamp: int) -> str:
+    folder = os.path.join(tempfile.gettempdir(), "frontierlm-index")
+    os.makedirs(folder, exist_ok=True)
+    return os.path.join(folder, f"{import_id}-{stamp}.db")
+
+
+def _remove(path: str) -> None:
+    with contextlib.suppress(OSError):
+        os.remove(path)
 
 
 def _pydantic_errors(exc: PydanticValidationError, prefix: str) -> list[str]:
@@ -366,6 +381,90 @@ class ImportService:
         await self._publish("recheck_collection", imp)
         return imp
 
+    async def _local_index(self, imp: DatasetImport) -> str:
+        """The import's file index, downloaded once per change to a local temp file."""
+        import asyncio
+
+        from frontierlm.modules.dataset_imports.collection.prepare import work_key
+
+        hit = _INDEX_CACHE.get(imp.id)
+        if hit and hit[0] == imp.updated_at and await asyncio.to_thread(os.path.exists, hit[1]):
+            return hit[1]
+        target = await asyncio.to_thread(_index_cache_path, imp.id, int(imp.updated_at.timestamp() * 1000))
+        await self.store.download_file(work_key(imp.id, "index.db"), target)
+        stale = [hit[1]] if hit else []
+        _INDEX_CACHE[imp.id] = (imp.updated_at, target)
+        while len(_INDEX_CACHE) > 16:
+            stale.append(_INDEX_CACHE.pop(next(iter(_INDEX_CACHE)))[1])
+        for p in stale:
+            await asyncio.to_thread(_remove, p)
+        return target
+
+    async def archive_tree(
+        self,
+        import_id: uuid.UUID,
+        folder: str,
+        q: str | None,
+        role: str | None,
+        referenced: bool | None,
+        limit: int,
+        offset: int,
+    ) -> dict[str, Any]:
+        """One folder of the uploaded ZIP, as uploaded, with the split each JSONL file becomes."""
+        import asyncio
+
+        from frontierlm.modules.dataset_imports.assets import kind_from_name
+        from frontierlm.modules.dataset_imports.collection.index import FileIndex
+
+        imp = await self.get(import_id)
+        if imp.inspection.get("mode") != "collection":
+            raise NotFoundError("not a ZIP dataset import")
+        db = await self._local_index(imp)
+
+        def read() -> dict[str, Any]:
+            idx = FileIndex(db)
+            try:
+                return idx.listing(
+                    folder.strip("/"), q=q, role=role, referenced=referenced, limit=limit, offset=offset
+                )
+            finally:
+                idx.close()
+
+        out = await asyncio.to_thread(read)
+        splits = {
+            f["path"]: f["split"] if f.get("include", True) and d.get("include", True) else None
+            for d in (imp.collection or {}).get("datasets", [])
+            for f in d.get("files", [])
+        }
+        root = (imp.inspection or {}).get("wrapper", "")
+        items = []
+        for e in out["items"]:
+            guess = kind_from_name(e["name"])
+            items.append(
+                {
+                    "path": e["path"],
+                    "dir": e["dir"],
+                    "name": e["name"],
+                    "role": e["role"],
+                    "note": e["note"],
+                    "size": e["size"],
+                    "kind": e["kind"] or (guess[0] if guess else None),
+                    "mime": e["mime"] or (guess[1] if guess else None),
+                    "ref_count": e["ref_count"],
+                    "split": splits.get(e["path"]),
+                }
+            )
+        return {
+            "items": items,
+            "total": out["total"],
+            "limit": limit,
+            "offset": offset,
+            "dir": folder.strip("/"),
+            "root": root,
+            "folders": out["folders"],
+            "totals": out["totals"],
+        }
+
     async def archive_file(self, import_id: uuid.UUID, path: str, width: int | None) -> tuple[bytes, str]:
         """A file straight from the uploaded ZIP (two range reads), optionally as a thumbnail."""
         import asyncio
@@ -388,6 +487,21 @@ class ImportService:
             while len(_ENTRY_CACHE) > 32:
                 _ENTRY_CACHE.pop(next(iter(_ENTRY_CACHE)))
         meta = entries[1].get(path)
+        if meta is None:
+            from frontierlm.modules.dataset_imports.collection.index import FileIndex
+
+            db = await self._local_index(imp)
+
+            def lookup() -> dict[str, Any] | None:
+                idx = FileIndex(db)
+                try:
+                    return idx.by_path(path)
+                finally:
+                    idx.close()
+
+            row = await asyncio.to_thread(lookup)
+            if row and row["role"] != "ignored":
+                meta = {k: row[k] for k in ("offset", "csize", "size", "method", "flags", "crc")}
         archive = next((f for f in imp.files if f.get("status") == "uploaded"), None)
         if meta is None or archive is None:
             raise NotFoundError(f"'{path}' is not available for preview")

@@ -231,6 +231,21 @@ async def archive_file(
     return Response(data, media_type=mime, headers={"Cache-Control": "private, max-age=3600"})
 
 
+@router.get("/{import_id}/archive-tree")
+async def archive_tree(
+    import_id: uuid.UUID,
+    dir: str = Query("", max_length=2000, description="archive folder to list"),
+    q: str | None = Query(None, max_length=200, description="search file paths in every folder"),
+    role: str | None = Query(None, pattern=r"^(asset|data|metadata|data_unsupported)$"),
+    referenced: bool | None = None,
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    session: AsyncSession = Depends(get_session),
+) -> dict[str, Any]:
+    """The uploaded ZIP as it is: one folder's files and sub-folders, with each JSONL's split."""
+    return await ImportService(session).archive_tree(import_id, dir, q, role, referenced, limit, offset)
+
+
 @router.post("/{import_id}/estimate", response_model=SamplingEstimate)
 async def estimate(
     import_id: uuid.UUID,

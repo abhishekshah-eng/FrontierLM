@@ -339,6 +339,65 @@ class FileIndex:
         rows = sorted(out.values(), key=lambda r: (r["dir"], r["role"]))
         return rows[:limit]
 
+    def listing(
+        self,
+        folder: str,
+        *,
+        q: str | None = None,
+        role: str | None = None,
+        referenced: bool | None = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        """One folder of the archive as uploaded: its files (paged) and its immediate sub-folders
+        with recursive counts. With ``q``, files whose path contains it, in every folder."""
+        where, args = ["role != 'ignored'"], []
+        if q:
+            where.append("instr(path_fold, ?) > 0")
+            args.append(q.casefold())
+        else:
+            where.append("dir = ?")
+            args.append(folder)
+        if role:
+            where.append("role = ?")
+            args.append(role)
+        if referenced is not None:
+            where.append("ref_count > 0" if referenced else "ref_count = 0")
+        sql = " AND ".join(where)
+        total = self.conn.execute(f"SELECT count(*) FROM entries WHERE {sql}", args).fetchone()[0]
+        items = list(self.entries(sql, args, order=f"path LIMIT {int(limit)} OFFSET {int(offset)}"))
+        prefix = folder + "/" if folder else ""
+        children: dict[str, list[int]] = {}
+        totals = {"files": 0, "bytes": 0, "referenced": 0, "data": 0}
+        for d, n, size, refd, data in self.conn.execute(
+            "SELECT dir, count(*), coalesce(sum(size), 0), sum(ref_count > 0), sum(role = 'data') "
+            "FROM entries WHERE role != 'ignored' GROUP BY dir"
+        ):
+            totals["files"] += n
+            totals["bytes"] += size
+            totals["referenced"] += refd
+            totals["data"] += data
+            if q or d == folder or not d.startswith(prefix):
+                continue
+            child = prefix + d[len(prefix) :].split("/", 1)[0]
+            acc = children.setdefault(child, [0, 0, 0, 0])
+            acc[0] += n
+            acc[1] += size
+            acc[2] += refd
+            acc[3] += data
+        folders = [
+            {
+                "dir": k,
+                "name": k.rsplit("/", 1)[-1],
+                "files": v[0],
+                "bytes": v[1],
+                "referenced": v[2],
+                "data": v[3],
+            }
+            for k, v in sorted(children.items())
+        ]
+        return {"items": items, "total": total, "folders": folders, "totals": totals}
+
     def snapshot(self, target: Path) -> None:
         """Consistent copy of the database (for checkpoints and re-checks)."""
         target.unlink(missing_ok=True)

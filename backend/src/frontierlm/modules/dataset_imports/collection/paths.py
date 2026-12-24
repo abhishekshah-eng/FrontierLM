@@ -15,14 +15,12 @@ from urllib.parse import unquote, urlsplit
 
 JUNK_NAMES = {".DS_Store", "Thumbs.db", "desktop.ini", ".gitkeep", ".gitattributes"}
 JUNK_DIRS = {"__MACOSX", ".git", ".svn", ".ipynb_checkpoints", "__pycache__"}
-DATA_DIR_NAMES = {"data", "manifests", "manifest", "splits", "annotations", "jsonl", "labels", "meta"}
 JSONL_SUFFIXES = (".jsonl", ".ndjson", ".jsonl.gz", ".ndjson.gz")
 METADATA_SUFFIXES = (".json", ".yaml", ".yml", ".md", ".txt", ".toml", ".cfg", ".ini")
 OTHER_DATA_SUFFIXES = (".csv", ".tsv", ".parquet", ".xlsx", ".csv.gz", ".tsv.gz", ".json.gz")
 
 # Extensions that name the same kind of file; a reference "x.jpeg" never matches "x.png".
 _EXT_FAMILY = {"jpeg": "jpg", "jpe": "jpg", "tiff": "tif", "htm": "html", "yml": "yaml", "mpeg": "mpg"}
-_SHARD = re.compile(r"[-_.]?\d{3,}[-_]of[-_]\d{3,}$")
 _DRIVE = re.compile(r"^[A-Za-z]:/")
 
 
@@ -95,18 +93,49 @@ def common_dir(paths: list[str]) -> str:
     return "/".join(out)
 
 
-def split_label(file_path: str) -> str:
-    """Split from a data file's name: the stem, lower-cased, without shard suffixes.
-
-    'manifests/train_sample.jsonl' → 'train_sample'; 'train-00001-of-00004.jsonl' → 'train'.
-    Kept literal on purpose (val stays 'val'): users relabel in the structure step if needed.
-    """
-    name = basename(file_path).lower()
-    for suffix in (".gz", ".jsonl", ".ndjson"):
-        name = name.removesuffix(suffix)
-    name = _SHARD.sub("", name)
-    name = re.sub(r"[^a-z0-9]+", "_", name).strip("_")
+def _split_name(text: str) -> str:
+    name = re.sub(r"[^a-z0-9_.\-]+", "_", text.lower()).strip("_.-")
     return name[:50] or "data"
+
+
+def split_label(file_path: str) -> str:
+    """Split from a data file's name: its name without the extension, lower-cased.
+
+    'manifests/train_sample.jsonl' → 'train_sample'; 'train-00001-of-00004.jsonl' stays
+    'train-00001-of-00004'. No names are special; users relabel in the structure step.
+    """
+    name = basename(file_path)
+    for suffix in sorted(JSONL_SUFFIXES, key=len, reverse=True):
+        if name.lower().endswith(suffix):
+            name = name[: -len(suffix)]
+            break
+    return _split_name(name)
+
+
+def unique_splits(paths: list[str], root: str = "") -> dict[str, str]:
+    """Split per data file: the file name, or, when several files share a name, the file's path
+    relative to ``root`` ('a/train.jsonl' → 'a.train') so every file stays its own split."""
+    by_name: dict[str, list[str]] = {}
+    for p in paths:
+        by_name.setdefault(split_label(p), []).append(p)
+    out: dict[str, str] = {}
+    for name, group in by_name.items():
+        for p in group:
+            if len(group) == 1:
+                out[p] = name
+                continue
+            rel_dir = dirname(relative_to(p, root) if under(p, root) else p)
+            out[p] = _split_name(f"{rel_dir.replace('/', '.')}.{name}" if rel_dir else name)
+    # the path-based names can still collide after cleaning (or truncation): number them
+    seen: dict[str, int] = {}
+    for p in sorted(out):
+        s = out[p]
+        if s in seen:
+            seen[s] += 1
+            out[p] = f"{s[:45]}-{seen[s]}"
+        else:
+            seen[s] = 1
+    return out
 
 
 @dataclass(slots=True, frozen=True)

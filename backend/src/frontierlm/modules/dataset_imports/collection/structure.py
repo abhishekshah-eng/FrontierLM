@@ -1,17 +1,17 @@
-"""Detecting the datasets inside an archive, and checking every reference against the index.
+"""Detecting the dataset inside an archive, and checking every reference against the index.
 
-Detection is a proposal the user reviews; every judgement call is recorded as a flag instead of
-being applied silently.
+The uploaded ZIP is one dataset. Detection is a proposal the user reviews; judgement calls are
+recorded as flags instead of being applied silently.
 
-1. Ignore junk (__MACOSX, ._*, .DS_Store…) and unwrap the single folder most ZIPs are wrapped in.
-2. Group JSONL files by folder. Each group's *structural root* is its folder, or the parent when the
-   folder has a data-like name (data/, manifests/, splits/…).
-3. Sample references from each group and resolve them archive-wide. A root grows to also cover
-   the folders its references land in — unless that would swallow another group's root (then the
-   referenced files stay shared by the collection).
-4. Groups with the same root form one dataset. Files in one folder are splits of one dataset when
-   their names look like splits (train/val/test…); otherwise each file becomes its own dataset.
-5. Files outside every dataset root are shared: any dataset may reference them.
+1. Ignore junk (__MACOSX, ._*, .DS_Store…). The dataset root is the single folder the ZIP is
+   wrapped in, or the archive root.
+2. Every JSONL file under the root, at any depth, is a split named after the file
+   ('test.jsonl' → 'test'). Files sharing a name get their folder path in the split
+   ('a/train.jsonl' → 'a.train'). No folder or file names are special.
+3. Every other file under the root belongs to the dataset too, in one asset namespace: records
+   may reference any of them by a path relative to their own file or to the root.
+4. Sample references to find the fields that hold paths and the prefix rules that map absolute
+   paths written on another machine into the archive.
 """
 
 from __future__ import annotations
@@ -33,14 +33,12 @@ from frontierlm.modules.dataset_imports.collection.config import (
 )
 from frontierlm.modules.dataset_imports.collection.index import SHARED, FileIndex
 from frontierlm.modules.dataset_imports.collection.paths import (
-    DATA_DIR_NAMES,
     basename,
     common_dir,
     dirname,
     normalize_ref,
-    relative_to,
     split_label,
-    under,
+    unique_splits,
 )
 from frontierlm.modules.dataset_imports.collection.refs import detect_fields, iter_refs
 from frontierlm.modules.dataset_imports.collection.resolver import (
@@ -51,10 +49,6 @@ from frontierlm.modules.dataset_imports.collection.resolver import (
 )
 
 SAMPLE_RECORDS = 200
-SPLIT_TOKENS = {
-    "train", "training", "test", "testing", "val", "valid", "validation", "dev", "eval",
-    "evaluation", "holdout", "sample", "samples", "calib", "calibration", "heldout", "small", "mini",
-}  # fmt: skip
 MAX_ISSUES_PER_DATASET = 500
 MAX_PREVIEW_ROWS = 60
 
@@ -85,22 +79,6 @@ def _title(text: str) -> str:
     return (words[:1].upper() + words[1:]) if words else "Dataset"
 
 
-def _split_like(path: str) -> bool:
-    tokens = set(re.split(r"[^a-z]+", split_label(path)))
-    return bool(tokens & SPLIT_TOKENS) or bool(re.search(r"\d{3,}[-_]of[-_]\d{3,}", path))
-
-
-@dataclass
-class _Group:
-    dir: str
-    files: list[str]
-    struct_root: str
-    fields: list[dict[str, Any]] = field(default_factory=list)
-    asset_dirs: Counter[str] = field(default_factory=Counter)
-    pairs: list[tuple[str, str]] = field(default_factory=list)
-    root: str = ""
-
-
 def wrapper_root(index: FileIndex) -> str:
     row = index.conn.execute(
         "SELECT min(path), max(path), count(*) FROM entries WHERE role != 'ignored'"
@@ -125,136 +103,55 @@ def sample_records(local: Path, limit: int = SAMPLE_RECORDS) -> list[dict[str, A
 
 
 def detect(index: FileIndex, local_jsonl: dict[str, Path]) -> dict[str, Any]:
-    """Proposed structure: datasets with roots, files (split/subset), asset fields and flags."""
-    wrapper = wrapper_root(index)
+    """Proposed structure: one dataset rooted at the archive's wrapper folder, a split per file."""
+    root = wrapper_root(index)
     flags: list[str] = []
-    data_files = sorted(local_jsonl)
-    groups: dict[str, _Group] = {}
-    for p in data_files:
-        d = dirname(p)
-        g = groups.get(d)
-        if g is None:
-            struct = dirname(d) if basename(d).lower() in DATA_DIR_NAMES and under(dirname(d), wrapper) else d
-            if not under(struct, wrapper):
-                struct = wrapper
-            g = groups[d] = _Group(dir=d, files=[], struct_root=struct)
-        g.files.append(p)
+    files = sorted(local_jsonl)
+    splits = unique_splits(files, root)
+    renamed = [p for p in files if splits[p] != split_label(p)]
+    if renamed:
+        flags.append(
+            f"{len(renamed)} JSONL files share a name with another file, so their splits include "
+            "the folder path ("
+            + ", ".join(f"{p} → {splits[p]}" for p in renamed[:3])
+            + (", …" if len(renamed) > 3 else "")
+            + ")."
+        )
 
-    # 3. sample references archive-wide (no dataset isolation yet)
-    probe = ReferenceResolver(index, scope=None, allow_filename=False)
-    for g in groups.values():
-        records: list[dict[str, Any]] = []
-        for p in g.files[:3]:
-            records += sample_records(local_jsonl[p], SAMPLE_RECORDS // min(len(g.files), 3))
-        g.fields = detect_fields(records)
-        paths = [f["path"] for f in g.fields]
-        for rec in records:
+    records: list[dict[str, Any]] = []
+    per_file = max(SAMPLE_RECORDS // max(min(len(files), 10), 1), 20)
+    for p in files[:10]:
+        records += sample_records(local_jsonl[p], per_file)
+    fields = detect_fields(records)
+    paths = [f["path"] for f in fields]
+
+    # sample references, archive-wide, for the prefix rules and the folders assets live in
+    probe = ReferenceResolver(index, scope=None, root=root, allow_filename=False)
+    asset_dirs: Counter[str] = Counter()
+    pairs: list[tuple[str, str]] = []
+    for p in files[:10]:
+        for rec in sample_records(local_jsonl[p], per_file):
             for _, ref, _ in iter_refs(rec, paths):
-                r = probe.resolve(ref, g.dir)
+                r = probe.resolve(ref, dirname(p))
                 if r.resolved and r.path:
-                    g.asset_dirs[dirname(r.path)] += 1
+                    asset_dirs[dirname(r.path)] += 1
                     if r.status == MatchStatus.SUFFIX_MATCH:
                         norm = normalize_ref(ref).path
                         if norm:
-                            g.pairs.append((norm, r.path))
+                            pairs.append((norm, r.path))
 
-    struct_roots = {g.struct_root for g in groups.values()}
-    for g in groups.values():
-        g.root = g.struct_root
-        if g.asset_dirs:
-            grown = common_dir([g.struct_root, *g.asset_dirs])
-            others = struct_roots - {g.struct_root}
-            if any(under(o, grown) for o in others):
-                outside = sorted(d for d in g.asset_dirs if not under(d, g.struct_root))
-                owned = [d for d in outside if any(under(d, o) for o in others)]
-                flags.append(
-                    f"'{g.struct_root or '(archive root)'}' references files outside its own folder ("
-                    + ", ".join(outside[:3])
-                    + ("" if len(outside) <= 3 else ", …")
-                    + "). "
-                    + (
-                        "Those belong to another dataset, and datasets only resolve their own files: "
-                        "pin them manually or move the folder."
-                        if owned
-                        else "They stay shared by the collection, so this dataset can still use them."
-                    )
-                )
-            elif under(grown, wrapper):
-                g.root = grown
-
-    # 4. datasets: same root → one dataset; non-split-like sibling files → one dataset each
-    by_root: dict[str, list[_Group]] = defaultdict(list)
-    for g in groups.values():
-        by_root[g.root].append(g)
-    datasets: list[dict[str, Any]] = []
-    used_keys: set[str] = set()
-
-    def add(name: str, root: str, files: list[str], gs: list[_Group], shared_root: bool) -> None:
-        base = _slug(name)
-        key, n = base, 2
-        while key in used_keys:
-            key, n = f"{base}-{n}", n + 1
-        used_keys.add(key)
-        field_paths: list[str] = []
-        for g in gs:
-            for f in g.fields:
-                if f["path"] not in field_paths:
-                    field_paths.append(f["path"])
-        datasets.append(
-            {
-                "key": key,
-                "name": name,
-                "root": root,
-                "shared_root": shared_root,
-                "files": [
-                    {
-                        "path": p,
-                        "split": "test" if len(files) == 1 and not _split_like(p) else split_label(p),
-                        "subset": _subset(p, root),
-                        "include": True,
-                    }
-                    for p in files
-                ],
-                "asset_fields": field_paths,
-                "detected_fields": [f for g in gs for f in g.fields],
-                "asset_dirs": sorted({d for g in gs for d in g.asset_dirs}),
-                "prefix_rules": detect_prefix_rules([pr for g in gs for pr in g.pairs]),
-            }
-        )
-
-    for root, gs in sorted(by_root.items()):
-        files = sorted(p for g in gs for p in g.files)
-        root_name = basename(root) or basename(wrapper) or "dataset"
-        if len(files) > 1 and not any(_split_like(p) for p in files):
-            flags.append(
-                f"{len(files)} files in '{root or '(archive root)'}' don't look like splits "
-                "(train/val/test…), so each became its own dataset — merge them if they belong together."
-            )
-            for p in files:
-                add(_title(split_label(p)), root, [p], gs, True)
-        else:
-            if len(files) > 1 and not all(_split_like(p) for p in files):
-                flags.append(
-                    f"In '{root or '(archive root)'}', "
-                    + ", ".join(basename(p) for p in files if not _split_like(p))
-                    + " were treated as splits of the same dataset."
-                )
-            add(_title(root_name), root, files, gs, False)
-    roots = sorted({d["root"] for d in datasets})
-    for a in roots:
-        for b in roots:
-            if a != b and under(b, a):
-                flags.append(
-                    f"Dataset folder '{b}' is inside '{a or '(archive root)'}'; they were kept separate "
-                    "and files under it belong to the inner dataset."
-                )
-    return {"wrapper": wrapper, "datasets": datasets, "flags": flags}
-
-
-def _subset(path: str, root: str) -> str | None:
-    rel_dir = dirname(relative_to(path, root)) if under(path, root) else dirname(path)
-    parts = [p for p in rel_dir.split("/") if p and p.lower() not in DATA_DIR_NAMES]
-    return "/".join(parts)[:100] or None
+    name = basename(root) or "dataset"
+    dataset = {
+        "key": _slug(name),
+        "name": _title(name),
+        "root": root,
+        "files": [{"path": p, "split": splits[p], "subset": None, "include": True} for p in files],
+        "asset_fields": paths,
+        "detected_fields": fields,
+        "asset_dirs": sorted(asset_dirs),
+        "prefix_rules": detect_prefix_rules(pairs),
+    }
+    return {"wrapper": root, "datasets": [dataset] if files else [], "flags": flags}
 
 
 def default_config(
