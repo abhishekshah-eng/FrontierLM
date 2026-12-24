@@ -59,3 +59,11 @@ def test_only_input_images_are_sent() -> None:
 
 def test_which_adapters_send_images() -> None:
     assert {name for name, cls in ADAPTERS.items() if cls.supports_images} == {"gemini", "vertex_ai", "mock"}
+
+
+def test_long_answers_fit_the_score_columns() -> None:
+    from frontierlm.modules.evaluation.service import ANSWER_CHARS, _clip
+
+    long = '{"needs_reupload": false, "lrn": "' + "9" * 300 + '"}'
+    assert len(_clip(long) or "") == ANSWER_CHARS and (_clip(long) or "").endswith("…")
+    assert _clip("A") == "A" and _clip(None) is None

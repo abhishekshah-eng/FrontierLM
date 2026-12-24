@@ -24,6 +24,16 @@ from frontierlm.modules.inference.models import InferenceJob, InferenceResult, J
 log = get_logger(__name__)
 
 
+
+ANSWER_CHARS = 200  # sample_scores.extracted_answer / expected_answer column size
+
+
+def _clip(text: str | None) -> str | None:
+    """Long answers (e.g. JSON objects) are shortened for the score row; the full text stays on the result."""
+    if text is None or len(text) <= ANSWER_CHARS:
+        return text
+    return text[: ANSWER_CHARS - 1] + "…"
+
 class EvaluationService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
@@ -139,8 +149,8 @@ async def run_evaluation(evaluation_run_id: uuid.UUID) -> None:
                         "outcome": outcome.value,
                         "score": score,
                         "is_correct": correct,
-                        "extracted_answer": extracted,
-                        "expected_answer": expected,
+                        "extracted_answer": _clip(extracted),
+                        "expected_answer": _clip(expected),
                         "details": details,
                     }
                 )
