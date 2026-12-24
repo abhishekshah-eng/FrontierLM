@@ -9,7 +9,10 @@ import { ErrorState, Spinner } from "@/components/ui/States";
 import { Tabs } from "@/components/ui/Tabs";
 import { ModelLogo } from "@/components/ui/ModelLogo";
 import { ConfigSummary } from "@/features/configs/ConfigSummary";
+import { CollectionPicker, latestReady, type Selection } from "@/features/experiments/CollectionPicker";
+import { experimentsApi } from "@/lib/api/endpoints";
 import {
+  useCollections,
   useCreateExperiment,
   useDatasets,
   useEvaluators,
@@ -30,7 +33,10 @@ const EVALUATOR_FOR_TASK: Record<string, string> = {
   classification: "exact_match",
   multimodal_qa: "exact_match",
   generation: "exact_match",
+  chat: "exact_match",
 };
+
+type Source = "dataset" | "collection";
 
 export function NewExperimentPage() {
   const navigate = useNavigate();
@@ -52,6 +58,27 @@ export function NewExperimentPage() {
   const [evaluator, setEvaluator] = useState("mcq_letter");
   const [targets, setTargets] = useState<Record<string, string>>({}); // deployment_id → config_id
   const [provider, setProvider] = useState("all");
+  const collections = useCollections();
+  const usableCollections = useMemo(
+    () => (collections.data ?? []).filter((c) => c.datasets.some((d) => (latestReady(d)?.num_samples ?? 0) > 0)),
+    [collections.data],
+  );
+  const [source, setSource] = useState<Source>(params.get("collection") ? "collection" : "dataset");
+  const [collectionSlug, setCollectionSlug] = useState(params.get("collection") ?? "");
+  const collection = usableCollections.find((c) => c.slug === collectionSlug) ?? usableCollections[0];
+  const [selection, setSelection] = useState<Selection>({});
+  const [creating, setCreating] = useState<{ done: number; total: number; error?: string } | null>(null);
+  const picked = useMemo(
+    () =>
+      (collection?.datasets ?? [])
+        .map((d) => ({ d, splits: [...(selection[d.id] ?? [])] }))
+        .filter((x) => x.splits.length > 0),
+    [collection, selection],
+  );
+  const pickedSamples = picked.reduce(
+    (n, { d, splits }) => n + splits.reduce((m, sp) => m + (latestReady(d)?.splits?.[sp] ?? 0), 0),
+    0,
+  );
 
   const readyDatasets = useMemo(() => (datasets.data ?? []).filter((d) => d.versions.some((v) => v.status === "ready")), [datasets.data]);
   const dataset = readyDatasets.find((d) => d.slug === datasetSlug);
@@ -82,9 +109,9 @@ export function NewExperimentPage() {
     setPromptVersionId(chosen?.versions[0]?.id ?? "");
   }, [dataset?.slug]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const numSubjects = version ? Object.keys(version.subsets).length : 0;
+  const numSubjects = source === "dataset" && version ? Object.keys(version.subsets).length : 0;
   const hasSubjects = numSubjects > 0;
-  const testSize = version?.splits?.[split] ?? 0;
+  const testSize = source === "collection" ? pickedSamples : (version?.splits?.[split] ?? 0);
   const smokeSize = hasSubjects ? numSubjects * 2 : 10;
   const samplesPerRun =
     scope === "full" ? testSize : scope === "smoke" ? Math.min(smokeSize, testSize) : Math.min(hasSubjects ? numSubjects * perSubject : perSubject, testSize);
@@ -114,7 +141,53 @@ export function NewExperimentPage() {
       return next;
     });
 
+  const promptFor = (taskType: string, slug: string) => {
+    const list = (prompts.data ?? []).filter((p) => p.task_type === taskType);
+    const chosen = list.find((p) => p.slug.startsWith(`${slug}-`)) ?? list.find((p) => p.slug.startsWith("generic-")) ?? list[0];
+    return chosen;
+  };
+  const targetList = () => Object.entries(targets).map(([deployment_id, inference_config_id]) => ({ deployment_id, inference_config_id }));
+
+  /** One experiment per selected dataset, each on the JSONL files (splits) picked for it. */
+  const submitCollection = async () => {
+    setCreating({ done: 0, total: picked.length });
+    const ids: string[] = [];
+    try {
+      for (const { d, splits } of picked) {
+        const p = promptFor(d.task_type, d.slug);
+        if (!p) throw new Error(`No prompt for ${humanize(d.task_type)} tasks (${d.name})`);
+        const exp = await experimentsApi.create({
+          name: `${name || collection!.name} · ${d.name}`,
+          dataset_slug: d.slug,
+          dataset_version: latestReady(d)?.version,
+          prompt_version_id: p.versions[0].id,
+          protocol: {
+            split: splits[0],
+            splits,
+            num_shots: 0,
+            fewshot_split: null,
+            max_samples_per_subset: null,
+            max_samples: scope === "full" ? null : scope === "smoke" ? 10 : perSubject,
+            sample_seed: seed,
+            evaluator: EVALUATOR_FOR_TASK[d.task_type] ?? "exact_match",
+          },
+          targets: targetList(),
+          start: true,
+        });
+        ids.push(exp.id);
+        setCreating({ done: ids.length, total: picked.length });
+      }
+      navigate(ids.length === 1 ? `/experiments/${ids[0]}` : "/experiments");
+    } catch (e) {
+      setCreating({ done: ids.length, total: picked.length, error: (e as Error).message });
+    }
+  };
+
   const submit = () => {
+    if (source === "collection") {
+      void submitCollection();
+      return;
+    }
     create.mutate(
       {
         name: name || `${dataset?.name ?? datasetSlug} · ${new Date().toLocaleString()}`,
@@ -136,7 +209,7 @@ export function NewExperimentPage() {
     );
   };
 
-  if (datasets.isLoading || prompts.isLoading || models.isLoading || configs.isLoading) return <Spinner />;
+  if (datasets.isLoading || prompts.isLoading || models.isLoading || configs.isLoading || collections.isLoading) return <Spinner />;
   if (!readyDatasets.length) {
     return (
       <Card className="p-8 text-center text-sm text-stone-600">
@@ -154,7 +227,50 @@ export function NewExperimentPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <Card>
-            <CardHeader title="1 · Benchmark & prompt" />
+            <CardHeader
+              title="1 · Benchmark & prompt"
+              actions={
+                usableCollections.length > 0 && (
+                  <Tabs
+                    tabs={[
+                      { value: "dataset", label: "Dataset" },
+                      { value: "collection", label: "Collection" },
+                    ]}
+                    value={source}
+                    onChange={setSource}
+                  />
+                )
+              }
+            />
+            {source === "collection" && collection ? (
+              <div className="space-y-4 p-5">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Experiment name" hint="Each dataset's name is added to it.">
+                    <input className={`${inputClass} w-full`} placeholder={collection.name} value={name} onChange={(e) => setName(e.target.value)} />
+                  </Field>
+                  <Field label="Collection" hint="Pick datasets or single JSONL files below; referenced assets come along automatically.">
+                    <select
+                      className={`${inputClass} w-full`}
+                      value={collection.slug}
+                      onChange={(e) => {
+                        setCollectionSlug(e.target.value);
+                        setSelection({});
+                      }}
+                    >
+                      {usableCollections.map((c) => (
+                        <option key={c.slug} value={c.slug}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                </div>
+                <CollectionPicker collection={collection} selection={selection} onSelection={setSelection} />
+                <p className="text-xs text-stone-500">
+                  Prompt and evaluator are chosen per dataset from its task type. Each selected dataset becomes its own experiment.
+                </p>
+              </div>
+            ) : (
             <div className="grid gap-4 p-5 sm:grid-cols-2">
               <Field label="Experiment name">
                 <input className={`${inputClass} w-full`} placeholder="e.g. MMLU baseline — Gemini 2.5" value={name} onChange={(e) => setName(e.target.value)} />
@@ -193,6 +309,7 @@ export function NewExperimentPage() {
                 </select>
               </Field>
             </div>
+            )}
           </Card>
 
           <Card>
@@ -201,7 +318,7 @@ export function NewExperimentPage() {
               {([
                 ["smoke", "Smoke test", hasSubjects ? `2 per subject (~${smokeSize} questions)` : `${smokeSize} samples`],
                 ["per_subject", hasSubjects ? "Stratified sample" : "Sample", hasSubjects ? "N questions per subject, seeded and reproducible" : "N samples, seeded and reproducible"],
-                ["full", `Full ${split} split`, `All ${fmtInt(testSize)} samples`],
+                ["full", source === "collection" ? "Everything selected" : `Full ${split} split`, `All ${fmtInt(testSize)} samples`],
               ] as [Scope, string, string][]).map(([value, label, hint]) => (
                 <label key={value} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${scope === value ? "border-brand-400 bg-brand-50/50" : "border-stone-200"}`}>
                   <input type="radio" className="mt-1" checked={scope === value} onChange={() => setScope(value)} />
@@ -286,11 +403,26 @@ export function NewExperimentPage() {
           <Card className="sticky top-20">
             <CardHeader title="Summary" />
             <dl className="space-y-2 p-5 text-sm">
-              <div className="flex justify-between"><dt className="text-stone-500">Benchmark</dt><dd className="font-medium">{dataset?.name}</dd></div>
-              <div className="flex justify-between"><dt className="text-stone-500">Prompt</dt><dd className="font-medium">{prompt?.slug}@v{promptVersion?.version}</dd></div>
+              {source === "collection" ? (
+                <>
+                  <div className="flex justify-between"><dt className="text-stone-500">Collection</dt><dd className="font-medium">{collection?.name}</dd></div>
+                  <div className="flex justify-between"><dt className="text-stone-500">Datasets</dt><dd className="font-medium">{picked.length}</dd></div>
+                  {picked.map(({ d, splits }) => (
+                    <div key={d.id} className="flex justify-between gap-3 text-xs text-stone-500">
+                      <dt className="truncate">{d.name}</dt>
+                      <dd className="truncate text-right font-mono">{splits.join(", ")}</dd>
+                    </div>
+                  ))}
+                </>
+              ) : (
+                <>
+                  <div className="flex justify-between"><dt className="text-stone-500">Benchmark</dt><dd className="font-medium">{dataset?.name}</dd></div>
+                  <div className="flex justify-between"><dt className="text-stone-500">Prompt</dt><dd className="font-medium">{prompt?.slug}@v{promptVersion?.version}</dd></div>
+                </>
+              )}
               <div className="flex justify-between"><dt className="text-stone-500">Shots</dt><dd className="font-medium">{numShots}</dd></div>
               <div className="flex justify-between"><dt className="text-stone-500">Questions / run</dt><dd className="font-medium tabular-nums">{fmtInt(samplesPerRun)}</dd></div>
-              <div className="flex justify-between"><dt className="text-stone-500">Runs</dt><dd className="font-medium">{selectedTargets}</dd></div>
+              <div className="flex justify-between"><dt className="text-stone-500">Runs</dt><dd className="font-medium">{selectedTargets * (source === "collection" ? picked.length : 1)}</dd></div>
               <div className="flex justify-between border-t border-stone-100 pt-2"><dt className="text-stone-500">Total API calls</dt><dd className="font-semibold tabular-nums">{fmtInt(samplesPerRun * selectedTargets)}</dd></div>
               {deployments.filter(({ d }) => targets[d.id] && d.rate_limit_rpm).map(({ model, d }) => (
                 <div key={d.id} className="flex justify-between text-xs text-stone-500">
@@ -306,11 +438,21 @@ export function NewExperimentPage() {
               </div>
             )}
             {create.error && <ErrorState error={create.error} />}
+            {creating?.error && (
+              <div className="mx-5 mb-3 rounded-lg bg-rose-50 p-3 text-xs text-rose-800">
+                Created {creating.done} of {creating.total}: {creating.error}
+              </div>
+            )}
             <div className="p-5 pt-0">
-              <Button className="w-full" disabled={!selectedTargets || !promptVersionId} loading={create.isPending} onClick={submit}>
+              <Button
+                className="w-full"
+                disabled={!selectedTargets || (source === "collection" ? !picked.length : !promptVersionId)}
+                loading={create.isPending || (!!creating && !creating.error)}
+                onClick={submit}
+              >
                 Start benchmark
               </Button>
-              <p className="mt-2 text-center text-xs text-stone-500">{scope === "full" ? `Full ${split} split` : scope === "smoke" ? "Smoke test" : hasSubjects ? `${perSubject} per subject` : `${perSubject} samples`} · seed {seed}</p>
+              <p className="mt-2 text-center text-xs text-stone-500">{source === "collection" ? `${picked.length} ${picked.length === 1 ? "experiment" : "experiments"} · ` : ""}{scope === "full" ? (source === "collection" ? "Everything selected" : `Full ${split} split`) : scope === "smoke" ? "Smoke test" : hasSubjects ? `${perSubject} per subject` : `${perSubject} samples`} · seed {seed}</p>
             </div>
           </Card>
         </div>
