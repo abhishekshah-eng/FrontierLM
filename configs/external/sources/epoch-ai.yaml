@@ -17,6 +17,8 @@ config:
   url: https://epoch.ai/data/benchmark_data.zip
   exclude: [benchmark_metadata.csv, model_metadata.csv, processed_data_for_eci.csv, edi_scores.csv]
   # Epoch describes its own files: which column holds the score, its scale and the benchmark name.
+  # …and names its models: model id → display name and developer.
+  models: {file: model_metadata.csv, key_column: model_version, name_column: display_name, lab_column: organization}
   manifest: {file: benchmark_metadata.csv, file_column: source_file, score_column: score_column, name_column: benchmark, scale_column: scale}
   columns:
     model_key: [Model version]

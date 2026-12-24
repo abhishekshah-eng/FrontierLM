@@ -45,6 +45,17 @@ class Manifest(BaseModel):
     scale_column: str | None = Field(None, description="score × scale = fraction of the maximum")
 
 
+class ModelDirectory(BaseModel):
+    """A file in the archive that names the models (id → display name, developer)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    file: str
+    key_column: str
+    name_column: str
+    lab_column: str | None = None
+
+
 @dataclass(frozen=True, slots=True)
 class FileInfo:
     score_column: str | None
@@ -60,6 +71,7 @@ class CsvArchiveSettings(ConnectorSettings):
     rules: list[Rule] = Field(default_factory=list)
     benchmark_key: str = Field("{stem}", description="'{stem}' = the file name without .csv")
     manifest: Manifest | None = None
+    models: ModelDirectory | None = None
 
 
 class CsvArchiveConnector(Connector):
@@ -70,6 +82,7 @@ class CsvArchiveConnector(Connector):
         data = await download(ctx, settings.url)
         files = _files(data, settings.url)
         info = _manifest(files, settings.manifest) if settings.manifest else {}
+        names = _model_directory(files, settings.models) if settings.models else {}
         for path, text in files:
             name = PurePosixPath(path).name
             if not any(fnmatch.fnmatchcase(name, p) for p in settings.include):
@@ -93,6 +106,11 @@ class CsvArchiveConnector(Connector):
                     update["scale"], update["unit"] = meta.scale * 100, rule.unit or "%"
                 rule = rule.model_copy(update=update)
             for rec in parse_csv(text, cols, rule, key, name):
+                if rec.model_key in names:
+                    display, lab = names[rec.model_key]
+                    if rec.model_name == rec.model_key and display:
+                        rec.model_name = display
+                    rec.lab = rec.lab or lab
                 yield rec
 
 
@@ -110,6 +128,19 @@ def _manifest(files: list[tuple[str, str]], m: Manifest) -> dict[str, FileInfo]:
             name=(row.get(m.name_column) or "").strip() or None if m.name_column else None,
             scale=to_float(row.get(m.scale_column)) if m.scale_column else None,
         )
+    return out
+
+
+def _model_directory(files: list[tuple[str, str]], m: ModelDirectory) -> dict[str, tuple[str, str | None]]:
+    text = next((t for p, t in files if PurePosixPath(p).name == m.file), None)
+    if text is None:
+        return {}
+    out: dict[str, tuple[str, str | None]] = {}
+    for row in csv.DictReader(io.StringIO(text)):
+        key = (row.get(m.key_column) or "").strip()
+        if key:
+            lab = (row.get(m.lab_column) or "").strip() or None if m.lab_column else None
+            out[key] = ((row.get(m.name_column) or "").strip(), lab)
     return out
 
 
