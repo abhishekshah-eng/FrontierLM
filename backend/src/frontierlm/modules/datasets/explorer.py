@@ -16,7 +16,7 @@ from datetime import datetime
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import Text, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -51,6 +51,15 @@ class CollectionVersionOut(BaseModel):
     subsets: dict[str, Any]
 
 
+class CollectionFileOut(BaseModel):
+    """A JSONL file a dataset owns (its own folder only), shown by its original file name."""
+
+    name: str
+    path: str
+    split: str | None
+    records: int | None
+
+
 class CollectionDatasetOut(BaseModel):
     id: uuid.UUID
     slug: str
@@ -58,6 +67,10 @@ class CollectionDatasetOut(BaseModel):
     task_type: str
     modality: str
     root: str | None
+    key: str | None = None
+    parent_id: uuid.UUID | None = None
+    is_root: bool = False
+    files: list[CollectionFileOut] = []
     versions: list[CollectionVersionOut]
 
 
@@ -70,6 +83,8 @@ class CollectionOut(BaseModel):
     import_id: uuid.UUID | None
     source: dict[str, Any]
     summary: dict[str, Any]
+    root_path: str | None = None
+    manifest_uri: str | None = None
     datasets: list[CollectionDatasetOut]
 
 
@@ -124,7 +139,11 @@ class ReferencesPage(Page[ReferenceOut]):
 # ---- collections --------------------------------------------------------------------------------------
 async def _collection_out(session: AsyncSession, col: DatasetCollection) -> CollectionOut:
     datasets = (
-        await session.scalars(select(Dataset).where(Dataset.collection_id == col.id).order_by(Dataset.name))
+        await session.scalars(
+            select(Dataset)
+            .where(Dataset.collection_id == col.id)
+            .order_by(Dataset.collection_path, Dataset.name)
+        )
     ).all()
     versions = (
         await session.scalars(
@@ -145,6 +164,8 @@ async def _collection_out(session: AsyncSession, col: DatasetCollection) -> Coll
         import_id=col.import_id,
         source=col.source,
         summary=col.summary,
+        root_path=col.root_path,
+        manifest_uri=col.manifest_uri,
         datasets=[
             CollectionDatasetOut(
                 id=d.id,
@@ -153,6 +174,11 @@ async def _collection_out(session: AsyncSession, col: DatasetCollection) -> Coll
                 task_type=d.task_type,
                 modality=d.modality,
                 root=d.collection_path,
+                key=(d.source or {}).get("key"),
+                parent_id=d.parent_id,
+                is_root=bool((d.source or {}).get("is_root"))
+                or (d.parent_id is None and d.collection_path == col.root_path),
+                files=_own_files(by_ds.get(d.id, [])),
                 versions=[
                     CollectionVersionOut(
                         version=v.version,
@@ -169,6 +195,23 @@ async def _collection_out(session: AsyncSession, col: DatasetCollection) -> Coll
     )
 
 
+def _own_files(versions: list[DatasetVersion]) -> list[CollectionFileOut]:
+    """The JSONL files of a dataset's latest ready version (its own folder only)."""
+    ready = [v for v in versions if v.status == DatasetVersionStatus.READY]
+    if not ready:
+        return []
+    v = ready[0]
+    return [
+        CollectionFileOut(
+            name=str(f.get("path", "")).rsplit("/", 1)[-1],
+            path=str(f.get("path", "")),
+            split=f.get("split"),
+            records=(v.splits or {}).get(f.get("split") or ""),
+        )
+        for f in (v.import_options or {}).get("files") or []
+    ]
+
+
 @collections_router.get("", response_model=list[CollectionOut])
 async def list_collections(session: AsyncSession = Depends(get_session)) -> list[CollectionOut]:
     cols = (
@@ -183,6 +226,150 @@ async def get_collection(slug: str, session: AsyncSession = Depends(get_session)
     if col is None:
         raise NotFoundError(f"Collection '{slug}' not found")
     return await _collection_out(session, col)
+
+
+@collections_router.get("/{slug}/manifest")
+async def get_manifest(
+    slug: str,
+    download: bool = False,
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """``collection.yaml``, generated from the current state of the collection."""
+    from frontierlm.modules.dataset_imports.collection.manifest import FILE_NAME, build_manifest, to_yaml
+
+    col = await session.scalar(select(DatasetCollection).where(DatasetCollection.slug == slug))
+    if col is None:
+        raise NotFoundError(f"Collection '{slug}' not found")
+    text = to_yaml(await build_manifest(session, col.id))
+    headers = {"Content-Disposition": f'attachment; filename="{slug}-{FILE_NAME}"'} if download else {}
+    return Response(text, media_type="application/yaml; charset=utf-8", headers=headers)
+
+
+@collections_router.post("/{slug}/manifest")
+async def regenerate_manifest(slug: str, session: AsyncSession = Depends(get_session)) -> dict[str, Any]:
+    """Regenerate and store ``collection.yaml`` (e.g. after the collection's datasets changed)."""
+    from frontierlm.modules.dataset_imports.collection.manifest import write_manifest
+
+    col = await session.scalar(select(DatasetCollection).where(DatasetCollection.slug == slug))
+    if col is None:
+        raise NotFoundError(f"Collection '{slug}' not found")
+    await session.commit()  # the writer uses its own sessions
+    key = await write_manifest(get_object_store(), col.id)
+    return {"manifest_uri": key}
+
+
+class TreeFolderOut(BaseModel):
+    path: str
+    name: str
+    files: int
+    bytes: int
+    data_files: int
+    dataset: dict[str, Any] | None = None  # set when this folder is a dataset's folder
+
+
+class TreeFileOut(BaseModel):
+    path: str
+    name: str
+    role: str
+    size: int
+    kind: str | None
+    mime: str | None
+    sha256: str | None
+    asset_id: uuid.UUID | None
+    ref_count: int
+    dataset_id: uuid.UUID | None
+
+
+class CollectionTreeOut(Page[TreeFileOut]):
+    dir: str
+    root: str
+    folders: list[TreeFolderOut]
+    here: dict[str, Any] | None  # the dataset whose folder this is, if any
+
+
+@collections_router.get("/{slug}/files", response_model=CollectionTreeOut)
+async def collection_tree(
+    slug: str,
+    dir: str | None = Query(
+        None, max_length=2000, description="archive folder; default: the collection root"
+    ),
+    q: str | None = Query(None, max_length=200, description="search file paths in every folder"),
+    role: str | None = Query(None, pattern=r"^(asset|data|metadata|data_unsupported)$"),
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    session: AsyncSession = Depends(get_session),
+) -> CollectionTreeOut:
+    """The collection's original folder hierarchy: one folder's files and sub-folders, with the
+    dataset each dataset folder holds."""
+    col = await session.scalar(select(DatasetCollection).where(DatasetCollection.slug == slug))
+    if col is None:
+        raise NotFoundError(f"Collection '{slug}' not found")
+    root = col.root_path or ""
+    folder = (dir if dir is not None else root).strip("/")
+    prefix = folder + "/" if folder else ""
+    base = [DatasetFile.collection_id == col.id, DatasetFile.role != "ignored"]
+    rest = func.substr(DatasetFile.path, len(prefix) + 1)
+    filters = list(base)
+    if q:
+        filters.append(DatasetFile.path.ilike(_like(q), escape="\\"))
+    else:
+        if prefix:
+            filters.append(func.substr(DatasetFile.path, 1, len(prefix)) == prefix)
+        filters.append(func.strpos(rest, "/") == 0)
+    if role:
+        filters.append(DatasetFile.role == role)
+    total = int(await session.scalar(select(func.count()).select_from(DatasetFile).where(*filters)) or 0)
+    rows = (
+        await session.scalars(
+            select(DatasetFile).where(*filters).order_by(DatasetFile.path).limit(limit).offset(offset)
+        )
+    ).all()
+
+    datasets = (await session.scalars(select(Dataset).where(Dataset.collection_id == col.id))).all()
+
+    def brief(d: Dataset) -> dict[str, Any]:
+        return {"id": str(d.id), "slug": d.slug, "name": d.name, "is_root": d.parent_id is None}
+
+    by_path = {d.collection_path or "": d for d in datasets}
+    folders: list[TreeFolderOut] = []
+    if not q:
+        child = func.split_part(rest, "/", 1)
+        grouped = await session.execute(
+            select(
+                child,
+                func.count(),
+                func.coalesce(func.sum(DatasetFile.size), 0),
+                func.count().filter(DatasetFile.role == "data"),
+            )
+            .where(*base, *([func.substr(DatasetFile.path, 1, len(prefix)) == prefix] if prefix else []))
+            .where(func.strpos(rest, "/") > 0)
+            .group_by(child)
+            .order_by(child)
+        )
+        for name, n, size, data in grouped:
+            path = prefix + name
+            ds = by_path.get(path)
+            folders.append(
+                TreeFolderOut(
+                    path=path,
+                    name=name,
+                    files=int(n),
+                    bytes=int(size),
+                    data_files=int(data),
+                    dataset=brief(ds) if ds else None,
+                )
+            )
+    here = by_path.get(folder)
+    return CollectionTreeOut(
+        items=[TreeFileOut.model_validate(r, from_attributes=True) for r in rows],
+        total=total,
+        limit=limit,
+        offset=offset,
+        dir=folder,
+        root=root,
+        folders=folders,
+        here=brief(here) if here else None,
+    )
 
 
 # ---- files -----------------------------------------------------------------------------------------------

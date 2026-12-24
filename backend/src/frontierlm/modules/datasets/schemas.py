@@ -42,6 +42,7 @@ class DatasetOut(ORMModel):
     versions: list[DatasetVersionOut] = []
     collection_id: uuid.UUID | None = None
     collection_path: str | None = None
+    parent_id: uuid.UUID | None = None
 
 
 class DatasetImportRequest(BaseModel):
