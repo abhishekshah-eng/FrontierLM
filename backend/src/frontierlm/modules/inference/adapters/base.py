@@ -39,6 +39,7 @@ class InferenceAdapter(ABC):
     name: ClassVar[str]
     requires_api_key: ClassVar[bool] = True
     options_model: ClassVar[type[ProviderOptions]] = NoOptions
+    supports_images: ClassVar[bool] = False  # can send ``InferenceRequest.images``
 
     def __init__(self, deployment: DeploymentSpec, *, api_key: str | None, http: httpx.AsyncClient) -> None:
         if self.requires_api_key and not api_key:

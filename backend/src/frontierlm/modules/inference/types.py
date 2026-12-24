@@ -66,12 +66,27 @@ class FinishReason(StrEnum):
     OTHER = "other"
 
 
+@dataclass(frozen=True, slots=True)
+class ImageInput:
+    """An image sent with the final user message (bytes are never stored with the result)."""
+
+    mime: str
+    data: bytes
+    sha256: str
+    asset_id: str | None = None
+
+    def ref(self) -> dict[str, Any]:
+        return {"asset_id": self.asset_id, "sha256": self.sha256, "mime": self.mime, "bytes": len(self.data)}
+
+
 @dataclass(slots=True)
 class InferenceRequest:
     messages: list[dict[str, str]]  # [{"role": "system"|"user"|"assistant", "content": "..."}]
     params: dict[str, Any]  # common generation settings (temperature, max_output_tokens, ...)
     options: dict[str, Any] = field(default_factory=dict)  # this adapter's provider_options block
     trace_id: str | None = None
+    # Images for the last user message, placed before its text (the record's input media).
+    images: list[ImageInput] = field(default_factory=list)
 
 
 @dataclass(slots=True)

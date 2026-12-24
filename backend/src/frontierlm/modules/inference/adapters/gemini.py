@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import time
 from typing import Any, Literal
 
@@ -80,11 +81,18 @@ _FINISH = {
 
 def build_payload(request: InferenceRequest) -> dict[str, Any]:
     system = [m["content"] for m in request.messages if m["role"] == "system"]
-    contents = [
+    contents: list[dict[str, Any]] = [
         {"role": "model" if m["role"] == "assistant" else "user", "parts": [{"text": m["content"]}]}
         for m in request.messages
         if m["role"] != "system"
     ]
+    if request.images:
+        # Image(s) first, then the instruction, in the final user turn (Gemini's recommended order).
+        last = next(c for c in reversed(contents) if c["role"] == "user")
+        last["parts"] = [
+            {"inlineData": {"mimeType": img.mime, "data": base64.b64encode(img.data).decode("ascii")}}
+            for img in request.images
+        ] + last["parts"]
     p = request.params
     gen: dict[str, Any] = {"maxOutputTokens": p.get("max_output_tokens", 1024), "candidateCount": 1}
     for src, dst in (("temperature", "temperature"), ("top_p", "topP"), ("top_k", "topK"), ("seed", "seed")):
@@ -177,6 +185,7 @@ def classify_gemini_error(resp: httpx.Response) -> InferenceError:
 class GeminiAdapter(InferenceAdapter):
     name = "gemini"
     options_model = GeminiOptions
+    supports_images = True
 
     async def generate(self, request: InferenceRequest) -> InferenceResponse:
         base = (self.deployment.endpoint_url or get_settings().gemini_base_url).rstrip("/")

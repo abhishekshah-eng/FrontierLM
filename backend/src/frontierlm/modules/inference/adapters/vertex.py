@@ -148,6 +148,7 @@ async def refresh_access_token(creds: dict[str, str], http: httpx.AsyncClient) -
 class VertexAIAdapter(InferenceAdapter):
     name = "vertex_ai"
     options_model = GeminiOptions
+    supports_images = True
 
     def __init__(self, deployment: DeploymentSpec, *, api_key: str | None, http: httpx.AsyncClient) -> None:
         super().__init__(deployment, api_key=api_key, http=http)

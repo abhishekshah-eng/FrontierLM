@@ -24,6 +24,7 @@ from frontierlm.modules.datasets.models import DatasetSample
 from frontierlm.modules.experiments.models import Experiment, Run, RunStatus
 from frontierlm.modules.experiments.service import refresh_experiment_status
 from frontierlm.modules.inference.adapters import ADAPTERS, InferenceAdapter
+from frontierlm.modules.inference.media import load_input_images
 from frontierlm.modules.inference.models import InferenceAttempt, InferenceJob, InferenceResult, JobStatus
 from frontierlm.modules.inference.orchestrator import try_finalize_run
 from frontierlm.modules.inference.types import (
@@ -282,6 +283,7 @@ class JobExecutor:
                         "messages": request.messages,
                         "params": request.params,
                         "options": request.options,
+                        "images": [img.ref() for img in request.images],
                     },
                     output_text=resp.text,
                     finish_reason=resp.finish_reason.value,
@@ -326,6 +328,12 @@ class JobExecutor:
             async with session_scope() as session:
                 sample = await session.get(DatasetSample, job.sample_id)
                 assert sample is not None
+                images = await load_input_images(session, sample.assets)
+            if images and not ADAPTERS[adapter_name].supports_images:
+                raise InferenceError(
+                    ErrorCode.CONFIG_ERROR,
+                    f"the {adapter_name} adapter can't send images yet; this dataset's records have images",
+                )
             messages = render_messages(
                 system_prompt=ctx.system_prompt,
                 user_template=ctx.user_template,
@@ -337,6 +345,7 @@ class JobExecutor:
                 params=ctx.params,
                 options=ctx.options,
                 trace_id=job.trace_id,
+                images=images,
             )
             adapter = self._adapter(ctx.deployment)
         except ValidationError as exc:

@@ -26,6 +26,7 @@ from frontierlm.modules.inference.types import (
 class MockAdapter(InferenceAdapter):
     name = "mock"
     requires_api_key = False
+    supports_images = True
 
     async def generate(self, request: InferenceRequest) -> InferenceResponse:
         settings = self.deployment.settings
