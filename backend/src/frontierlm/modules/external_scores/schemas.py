@@ -185,7 +185,7 @@ class ManualScoreIn(BaseModel):
     value: float
     setting: str = Field("", max_length=300)
     provenance: Provenance = Provenance.LAB
-    runner: str | None = Field(None, max_length=200, description="Defaults to the model's lab")
+    runner: str = Field(min_length=1, max_length=200, description="The lab or team that published the number")
     source_url: HttpUrl
     source_label: str | None = Field(None, max_length=300)
     as_of: date | None = None

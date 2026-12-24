@@ -492,9 +492,9 @@ class ExternalService:
             self.session.add(em)
             await self.session.flush()
 
-        labs = await LabIndex.load(self.session)
-        lab = labs.find(model.provider)
-        runner = (body.runner or "").strip() or (lab.name if lab else model.provider)
+        runner = body.runner.strip()
+        if not runner:
+            raise ValidationError("say which lab or team reported this number")
         existing = await self.session.scalar(
             select(ExternalScore).where(
                 ExternalScore.source_id == source.id,

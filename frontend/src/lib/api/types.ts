@@ -963,7 +963,8 @@ export interface ManualScoreIn {
   value: number;
   setting?: string;
   provenance?: Provenance;
-  runner?: string;
+  /** the lab or team that published the number */
+  runner: string;
   source_url: string;
   source_label?: string;
   as_of?: string;

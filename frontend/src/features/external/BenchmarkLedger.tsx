@@ -119,11 +119,7 @@ function LedgerBody({ ledger, q }: { ledger: Ledger; q: string }) {
         <CategorySection key={g.key} group={g} defaultOpen={i === 0 || !!q} />
       ))}
       {!!labRows.length && (
-        <LabReported
-          rows={labRows}
-          lab={ledger.lab?.name ?? ledger.model.provider}
-          defaultOpen={!groups.length || !!q}
-        />
+        <LabReported rows={labRows} defaultOpen={!groups.length || !!q} />
       )}
     </>
   );
@@ -309,11 +305,9 @@ function CategorySection({
 
 function LabReported({
   rows,
-  lab,
   defaultOpen,
 }: {
   rows: LedgerRow[];
-  lab: string;
   defaultOpen: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -321,11 +315,11 @@ function LabReported({
   return (
     <section>
       <SectionHeader
-        label={`Reported by ${lab}`}
+        label="Other lab-reported results"
         count={rows.length}
         open={open}
         onToggle={() => setOpen((o) => !o)}
-        hint="The developer's own numbers. Shown for reference; they never count towards rankings."
+        hint="Numbers a lab published (the model's developer or another lab, e.g. in a paper), not run by the benchmark's maintainers or an independent evaluator. Shown for reference; never ranked."
       />
       {open && (
         <div className="overflow-x-auto">

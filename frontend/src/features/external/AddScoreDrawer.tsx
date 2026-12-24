@@ -56,7 +56,7 @@ export function AddScoreDrawer({
           : { benchmark_key: bench }),
         value: Number(form.value),
         setting: form.setting.trim() || undefined,
-        runner: form.runner.trim() || undefined,
+        runner: form.runner.trim(),
         source_url: form.source_url.trim(),
         source_label: form.source_label.trim() || undefined,
         as_of: form.as_of || undefined,
@@ -77,14 +77,17 @@ export function AddScoreDrawer({
     (bench === NEW ? form.name.trim() : bench) &&
     form.value !== "" &&
     !Number.isNaN(Number(form.value)) &&
-    form.source_url.trim();
+    form.source_url.trim() &&
+    form.runner.trim();
 
   return (
     <Drawer open={open} onClose={onClose} title="Add a lab-reported score">
       <form onSubmit={submit} className="space-y-4">
         <p className="text-sm text-stone-600">
-          For numbers the developer published themselves. They appear under
-          “Reported by {labName ?? "the lab"}” and are never ranked.
+          For numbers a lab published: the model's developer (system card,
+          launch post) or another lab (a paper, a blog post). They appear under
+          “Other lab-reported results”, credited to whoever reported them, and
+          are never ranked.
         </p>
         <Field label="Benchmark">
           <select
@@ -195,12 +198,26 @@ export function AddScoreDrawer({
               placeholder="e.g. System card"
             />
           </Field>
-          <Field label="Reported by">
+          <Field
+            label="Reported by"
+            hint={
+              labName && form.runner.trim() !== labName ? (
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => setForm((f) => ({ ...f, runner: labName }))}
+                >
+                  It was {labName}
+                </button>
+              ) : undefined
+            }
+          >
             <input
               className={`${inputClass} w-full`}
               value={form.runner}
               onChange={set("runner")}
-              placeholder={labName ?? "The model's developer"}
+              placeholder="The lab or team that published it"
+              required
             />
           </Field>
         </div>
