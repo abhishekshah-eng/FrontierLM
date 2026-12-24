@@ -86,7 +86,7 @@ export function ProviderLogo({ provider, size = "md" }: { provider: ProviderId |
   return (
     <span
       className={clsx(
-        "inline-flex shrink-0 items-center justify-center rounded-md border border-line bg-white",
+        "inline-flex shrink-0 items-center justify-center rounded-md border border-line bg-tile",
         size === "lg" ? "h-11 w-11" : size === "md" ? "h-9 w-9" : "h-6 w-6",
       )}
     >

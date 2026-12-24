@@ -1,9 +1,10 @@
 import clsx from "clsx";
-import { BookOpen, ChevronDown, FlaskConical, Menu, Search } from "lucide-react";
+import { BookOpen, ChevronDown, FlaskConical, Menu, Moon, Search, Sun } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 
 import { CompareTray } from "@/features/compare/CompareTray";
+import { useTheme } from "@/hooks/useTheme";
 
 import { Breadcrumbs } from "./Breadcrumbs";
 import { CommandPalette } from "./CommandPalette";
@@ -94,6 +95,7 @@ export function AppLayout() {
               <span className="flex-1 text-left">Search</span>
               <span className="kbd">Ctrl K</span>
             </button>
+            <ThemeToggle />
             <Link
               to="/experiments/new"
               className="flex h-10 items-center gap-2 whitespace-nowrap rounded-md bg-brand-700 px-4 text-sm font-medium text-white hover:bg-brand-800"
@@ -138,5 +140,21 @@ export function AppLayout() {
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       <CompareTray />
     </div>
+  );
+}
+
+function ThemeToggle() {
+  const { theme, toggle } = useTheme();
+  const label = theme === "dark" ? "Switch to light mode" : "Switch to dark mode";
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      title={label}
+      aria-label={label}
+      className="flex h-10 w-10 items-center justify-center rounded-md border border-stone-300 bg-white text-stone-700 hover:border-stone-400 hover:text-stone-900"
+    >
+      {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+    </button>
   );
 }

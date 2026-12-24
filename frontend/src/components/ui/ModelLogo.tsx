@@ -54,13 +54,13 @@ export function ModelLogo({ provider, model, size = "md" }: { provider: string; 
   const icon = resolveLogo(provider, model);
   if (!icon && provider.toLowerCase() === "azure") return <ProviderLogo provider="azure" size={size} />;
   const box = clsx(
-    "inline-flex shrink-0 items-center justify-center rounded-md border border-line bg-white",
+    "inline-flex shrink-0 items-center justify-center rounded-md border border-line bg-tile",
     size === "md" ? "h-9 w-9" : "h-6 w-6",
   );
   if (!icon) {
     const initials = provider.replace(/[^A-Za-z0-9 ]/g, "").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "?";
     return (
-      <span className={clsx(box, "font-semibold text-brand-700", size === "md" ? "text-xs" : "text-[9px]")} title={provider}>
+      <span className={clsx(box, "font-semibold text-[#3b3689]", size === "md" ? "text-xs" : "text-[9px]")} title={provider}>
         {initials}
       </span>
     );
