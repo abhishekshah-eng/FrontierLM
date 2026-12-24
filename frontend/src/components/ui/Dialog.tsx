@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 
-/** Centred modal: dimmed backdrop, Escape or a backdrop click closes it. */
+/** Modal centred on the page; the page behind stays undimmed. Escape or a click outside closes it. */
 export function Dialog({
   open,
   onClose,
@@ -23,12 +23,12 @@ export function Dialog({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 pt-[12vh]"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4"
       role="dialog"
       aria-modal="true"
     >
       <div
-        className="fixed inset-0 bg-stone-900/40 backdrop-blur-[1px]"
+        className="fixed inset-0"
         onClick={onClose}
       />
       <div className="relative w-full max-w-xl rounded-xl border border-line bg-white shadow-2xl">
