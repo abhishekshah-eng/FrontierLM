@@ -146,6 +146,8 @@ export function DatasetDetailPage() {
   const kind = sourceKind(d.source);
   const hasSubsets = !!current && Object.keys(current.subsets).length > 0;
   const collection = d.collection_id ? collections.data?.find((c) => c.id === d.collection_id) : undefined;
+  const parent = d.parent_id ? collection?.datasets.find((x) => x.id === d.parent_id) : undefined;
+  const children = collection?.datasets.filter((x) => x.parent_id === d.id) ?? [];
 
   const derive = async () => {
     if (!current) return;
@@ -178,11 +180,19 @@ export function DatasetDetailPage() {
               `${SOURCE_LABEL[kind]} · ${sourceDetail(d.source)}`,
               ...(collection
                 ? [
-                    <Link key="c" className="link" to={`/datasets?collection=${collection.slug}`}>
+                    <Link key="c" className="link" to={`/collections/${collection.slug}`}>
                       Collection · {collection.name}
                     </Link>,
                   ]
                 : []),
+              ...(parent
+                ? [
+                    <Link key="p" className="link" to={`/datasets/${parent.slug}`}>
+                      Inside · {parent.name}
+                    </Link>,
+                  ]
+                : []),
+              ...(children.length ? [`${children.length} nested ${children.length === 1 ? "dataset" : "datasets"}`] : []),
             ]}
           />
         }

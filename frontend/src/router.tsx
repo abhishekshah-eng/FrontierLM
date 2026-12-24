@@ -6,6 +6,7 @@ import { BenchmarkDetailPage } from "@/features/benchmarks/BenchmarkDetailPage";
 import { BenchmarksPage } from "@/features/benchmarks/BenchmarksPage";
 import { ComparePage } from "@/features/compare/ComparePage";
 import { ConfigsPage } from "@/features/configs/ConfigsPage";
+import { CollectionPage } from "@/features/datasets/CollectionPage";
 import { DatasetDetailPage } from "@/features/datasets/DatasetDetailPage";
 import { DatasetsPage } from "@/features/datasets/DatasetsPage";
 import { ExperimentDetailPage } from "@/features/experiments/ExperimentDetailPage";
@@ -37,6 +38,7 @@ export const router = createBrowserRouter([
       { path: "/datasets", element: <DatasetsPage /> },
       { path: "/datasets/import", element: <NewImportPage /> },
       { path: "/datasets/:slug", element: <DatasetDetailPage /> },
+      { path: "/collections/:slug", element: <CollectionPage /> },
       { path: "/imports", element: <Navigate to="/datasets?tab=imports" replace /> },
       { path: "/imports/:id", element: <ImportPage /> },
       { path: "/methodology", element: <MethodologyPage /> },
