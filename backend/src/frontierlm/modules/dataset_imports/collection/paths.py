@@ -93,48 +93,44 @@ def common_dir(paths: list[str]) -> str:
     return "/".join(out)
 
 
-def _split_name(text: str) -> str:
-    name = re.sub(r"[^a-z0-9_.\-]+", "_", text.lower()).strip("_.-")
-    return name[:50] or "data"
+MAX_SPLIT = 180  # leaves room for ':<row>' in record IDs (200 characters)
 
 
-def split_label(file_path: str) -> str:
-    """Split from a data file's name: its name without the extension, lower-cased.
+def clean_split(text: str) -> str:
+    """A split name as given, minus characters that can't appear in one (separators, control
+    characters); case and spaces are kept."""
+    name = re.sub(r"[\x00-\x1f/\\]+", "_", text).strip()
+    return name[:MAX_SPLIT] or "data"
 
-    'manifests/train_sample.jsonl' → 'train_sample'; 'train-00001-of-00004.jsonl' stays
-    'train-00001-of-00004'. No names are special; users relabel in the structure step.
-    """
+
+def file_stem(file_path: str) -> str:
+    """A JSONL file's name without its extension: 'Train Set.jsonl' → 'Train Set'."""
     name = basename(file_path)
     for suffix in sorted(JSONL_SUFFIXES, key=len, reverse=True):
         if name.lower().endswith(suffix):
-            name = name[: -len(suffix)]
-            break
-    return _split_name(name)
+            return name[: -len(suffix)]
+    return name
 
 
-def unique_splits(paths: list[str], root: str = "") -> dict[str, str]:
-    """Split per data file: the file name, or, when several files share a name, the file's path
-    relative to ``root`` ('a/train.jsonl' → 'a.train') so every file stays its own split."""
-    by_name: dict[str, list[str]] = {}
+def split_label(file_path: str) -> str:
+    """Split of a data file: its original file name without the extension, case kept.
+
+    'manifests/train_sample.jsonl' → 'train_sample'; 'Train Set.jsonl' → 'Train Set'. No names are
+    special; users relabel in the structure step.
+    """
+    return clean_split(file_stem(file_path))
+
+
+def folder_splits(paths: list[str]) -> dict[str, str]:
+    """Splits for the JSONL files of one folder. Names are unique there, so only 'a.jsonl' next to
+    'a.jsonl.gz' can clash: those keep their full file name."""
+    by_label: dict[str, list[str]] = {}
     for p in paths:
-        by_name.setdefault(split_label(p), []).append(p)
+        by_label.setdefault(split_label(p), []).append(p)
     out: dict[str, str] = {}
-    for name, group in by_name.items():
+    for label, group in by_label.items():
         for p in group:
-            if len(group) == 1:
-                out[p] = name
-                continue
-            rel_dir = dirname(relative_to(p, root) if under(p, root) else p)
-            out[p] = _split_name(f"{rel_dir.replace('/', '.')}.{name}" if rel_dir else name)
-    # the path-based names can still collide after cleaning (or truncation): number them
-    seen: dict[str, int] = {}
-    for p in sorted(out):
-        s = out[p]
-        if s in seen:
-            seen[s] += 1
-            out[p] = f"{s[:45]}-{seen[s]}"
-        else:
-            seen[s] = 1
+            out[p] = label if len(group) == 1 else clean_split(basename(p))
     return out
 
 
