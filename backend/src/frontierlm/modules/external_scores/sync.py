@@ -248,13 +248,11 @@ async def run_sync(run_id: uuid.UUID, http: httpx.AsyncClient | None = None) -> 
         run.status, run.started_at = SyncStatus.RUNNING, datetime.now(UTC)
         source.last_status = SyncStatus.RUNNING
     own = http is None
-    client = http or httpx.AsyncClient(timeout=httpx.Timeout(120, connect=20), follow_redirects=True)
+    client = http or httpx.AsyncClient(timeout=httpx.Timeout(120, connect=30), follow_redirects=True)
     try:
         stats = await _pull(run_id, client)
     except Exception as exc:  # recorded on the run and the source; never crashes the worker
-        message = (
-            str(exc) if isinstance(exc, ValidationError | ConfigError) else f"{type(exc).__name__}: {exc}"
-        )
+        message = _failure_message(exc)
         log.warning("external.sync_failed", run_id=str(run_id), error=message[:500])
         async with session_scope() as session:
             run = await session.get(ExternalSyncRun, run_id)
@@ -271,6 +269,25 @@ async def run_sync(run_id: uuid.UUID, http: httpx.AsyncClient | None = None) -> 
     log.info(
         "external.sync_done", run_id=str(run_id), **{k: v for k, v in stats.items() if isinstance(v, int)}
     )
+
+
+def _failure_message(exc: Exception) -> str:
+    """What went wrong, in words a person can act on."""
+    if isinstance(exc, ValidationError | ConfigError):
+        return str(exc)
+    if isinstance(exc, httpx.TransportError):
+        try:
+            host = exc.request.url.host
+        except RuntimeError:
+            host = "the source"
+        why = (
+            "the connection timed out" if isinstance(exc, httpx.TimeoutException) else "the connection failed"
+        )
+        detail = f" ({exc})" if str(exc) else ""
+        return (
+            f"couldn't reach {host}: {why} after several tries{detail}; it will be retried on the next sync"
+        )
+    return f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
 
 
 async def _pull(run_id: uuid.UUID, http: httpx.AsyncClient) -> dict[str, Any]:

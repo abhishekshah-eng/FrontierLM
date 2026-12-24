@@ -216,22 +216,36 @@ def render(template: str | None, item: Any) -> str | None:
     return None if missing else out
 
 
-async def download(ctx: FetchContext, url: str, headers: dict[str, str] | None = None) -> bytes:
-    async with ctx.http.stream(
-        "GET", url, headers={"user-agent": USER_AGENT, **(headers or {})}, follow_redirects=True
-    ) as r:
-        if r.status_code >= 400:
-            raise ValidationError(f"{url} answered {r.status_code}")
-        chunks, size = [], 0
-        async for chunk in r.aiter_bytes():
-            size += len(chunk)
-            if size > MAX_DOWNLOAD_BYTES:
-                raise ValidationError(f"{url} is larger than {MAX_DOWNLOAD_BYTES // 2**20} MB")
-            chunks.append(chunk)
-    return b"".join(chunks)
-
-
 RETRY_STATUS = {429, 500, 502, 503, 504}
+
+
+async def download(
+    ctx: FetchContext, url: str, headers: dict[str, str] | None = None, attempts: int = 4
+) -> bytes:
+    """GET a file whole, retrying timeouts, dropped connections and 429/5xx with backoff."""
+    hdrs = {"user-agent": USER_AGENT, **(headers or {})}
+    for attempt in range(attempts):
+        last = attempt == attempts - 1
+        try:
+            async with ctx.http.stream("GET", url, headers=hdrs, follow_redirects=True) as r:
+                if r.status_code in RETRY_STATUS and not last:
+                    wait = to_float(r.headers.get("retry-after")) or 2**attempt
+                    await asyncio.sleep(min(wait, 30))
+                    continue
+                if r.status_code >= 400:
+                    raise ValidationError(f"{url} answered {r.status_code}")
+                chunks, size = [], 0
+                async for chunk in r.aiter_bytes():
+                    size += len(chunk)
+                    if size > MAX_DOWNLOAD_BYTES:
+                        raise ValidationError(f"{url} is larger than {MAX_DOWNLOAD_BYTES // 2**20} MB")
+                    chunks.append(chunk)
+                return b"".join(chunks)
+        except httpx.TransportError:  # includes timeouts; the partial body is discarded
+            if last:
+                raise
+            await asyncio.sleep(2**attempt)
+    raise AssertionError("unreachable")
 
 
 def _brief(text: str) -> str:

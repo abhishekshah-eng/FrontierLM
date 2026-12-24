@@ -375,3 +375,52 @@ async def test_obviously_wrong_keys_are_refused() -> None:
     for bad in ("short", "has a space in it"):
         with pytest.raises(ValidationError):
             await keys.save(object(), _source(), bad)  # type: ignore[arg-type]
+
+
+# ---- network failures -----------------------------------------------------------------------------
+async def test_downloads_retry_dropped_connections_and_5xx(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    from frontierlm.modules.external_scores.connectors import base
+
+    async def no_sleep(_s: float) -> None:
+        pass
+
+    monkeypatch.setattr(base.asyncio, "sleep", no_sleep)
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise httpx.ConnectTimeout("handshake timed out", request=request)
+        if calls == 2:
+            return httpx.Response(503)
+        return httpx.Response(200, content=b"data")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        ctx = base.FetchContext(http=http, source_slug="x", api_key=None)
+        assert await base.download(ctx, "https://example.org/f.zip") == b"data"
+    assert calls == 3
+
+
+async def test_downloads_give_up_after_the_last_try(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    from frontierlm.modules.external_scores.connectors import base
+    from frontierlm.modules.external_scores.sync import _failure_message
+
+    async def no_sleep(_s: float) -> None:
+        pass
+
+    monkeypatch.setattr(base.asyncio, "sleep", no_sleep)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectTimeout("", request=request)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        ctx = base.FetchContext(http=http, source_slug="x", api_key=None)
+        with pytest.raises(httpx.ConnectTimeout) as info:
+            await base.download(ctx, "https://epoch.ai/data/x.zip", attempts=2)
+    message = _failure_message(info.value)
+    assert message.startswith("couldn't reach epoch.ai: the connection timed out")
