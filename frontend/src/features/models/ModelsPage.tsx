@@ -15,6 +15,7 @@ import type { Model } from "@/lib/api/types";
 import { fmtContext, fmtUsd } from "@/lib/format";
 import { blendedPrice, modeLabel, modeOf } from "@/lib/models";
 
+import { FamilyCell } from "./FamilyCell";
 import { ModelCell } from "./ModelCell";
 
 type License = "any" | "proprietary" | "open_weight";
@@ -81,7 +82,16 @@ export function ModelsPage() {
     return list.sort(by[sort]);
   }, [filtered, sort]);
 
-  const families = new Set(all.map((m) => m.family).filter(Boolean)).size;
+  const familyKey = (m: Model) => m.family?.trim().toLowerCase() || null;
+  const byFamily = useMemo(() => {
+    const groups = new Map<string, Model[]>();
+    all.forEach((m) => {
+      const k = familyKey(m);
+      if (k) groups.set(k, [...(groups.get(k) ?? []), m]);
+    });
+    return groups;
+  }, [all]);
+  const families = byFamily.size;
   const month = new Date().toLocaleDateString(undefined, { month: "long", year: "numeric" });
 
   return (
@@ -213,6 +223,7 @@ export function ModelsPage() {
                         Blended $ / 1M <Info className="h-3 w-3" />
                       </span>
                     </th>
+                    <th>Model family</th>
                     <th>Configs</th>
                   </tr>
                 </thead>
@@ -230,11 +241,16 @@ export function ModelsPage() {
                           <div className="text-xs text-stone-500">{modeLabel(m.capabilities)}</div>
                         </td>
                         <td className="tabular-nums">{fmtUsd(blendedPrice(m))}</td>
+                        <td>
+                          <FamilyCell model={m} siblings={(byFamily.get(familyKey(m) ?? "") ?? []).filter((s) => s.id !== m.id)} />
+                        </td>
                         <td onClick={(e) => e.stopPropagation()}>
                           <Link to={`/configs?model=${m.slug}`} className="text-sm font-medium text-brand-700 hover:underline">
                             {n ? `${n} config${n === 1 ? "" : "s"}` : "Add config"}
                           </Link>
-                          <div className="text-xs text-stone-500">{m.family || m.slug}</div>
+                          <div className="text-xs text-stone-500">
+                            {m.deployments.length} connection{m.deployments.length === 1 ? "" : "s"}
+                          </div>
                         </td>
                       </tr>
                     );
