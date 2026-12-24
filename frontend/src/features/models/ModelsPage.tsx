@@ -6,7 +6,6 @@ import { StatusDot } from "@/components/ui/Badge";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { CheckRow, FilterPanel, FilterSection, RadioRow } from "@/components/ui/Filters";
 import { ModelLogo } from "@/components/ui/ModelLogo";
-import { Notice } from "@/components/ui/Notice";
 import { MetaLine, PageHeader } from "@/components/ui/PageHeader";
 import { ScoreValue } from "@/components/ui/ScoreValue";
 import { SearchInput } from "@/components/ui/SearchInput";
@@ -97,8 +96,6 @@ export function ModelsPage() {
     return list.sort(by[sort]);
   }, [ranked, unranked, includeUnranked, sort, rowBySlug]);
 
-  const missingCreds = all.flatMap((m) => m.deployments.filter((d) => !d.credential_configured && d.credential_ref));
-  const missingRefs = [...new Set(missingCreds.map((d) => d.credential_ref))];
   const families = new Set(all.map((m) => m.family).filter(Boolean)).size;
   const month = new Date().toLocaleDateString(undefined, { month: "long", year: "numeric" });
 
@@ -135,25 +132,6 @@ export function ModelsPage() {
           </Button>
         </div>
       </PageHeader>
-
-      <div className="mb-6 space-y-3">
-        {missingRefs.length > 0 && (
-          <Notice
-            icon={<Info className="h-4 w-4" />}
-            label="Setup"
-            action={<Link to="/methodology">How credentials work →</Link>}
-          >
-            <span className="font-mono text-xs">{missingRefs.join(", ")}</span> not set — {missingCreds.length} deployment
-            {missingCreds.length === 1 ? "" : "s"} can't run until the key is added to <span className="font-mono text-xs">.env</span>.
-          </Notice>
-        )}
-        {unranked.length > 0 && primary && (
-          <Notice icon={<Info className="h-4 w-4" />} label="Not yet evaluated" action={<Link to="/experiments/new">Run a benchmark →</Link>}>
-            <span className="font-medium">{unranked.map((m) => m.display_name).slice(0, 3).join(", ")}</span>
-            {unranked.length > 3 && ` and ${unranked.length - 3} more`} have no {primary.name} score yet.
-          </Notice>
-        )}
-      </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-5">
         <FilterPanel onReset={reset}>
