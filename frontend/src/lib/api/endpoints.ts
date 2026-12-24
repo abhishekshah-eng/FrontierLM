@@ -25,6 +25,11 @@ import type {
   ExperimentProgress,
   ExperimentSummary,
   ConfigValidation,
+  ConnectionTest,
+  IntegrationCreate,
+  ProviderConnection,
+  ProviderInfo,
+  ProviderModel,
   InferenceConfig,
   InferenceConfigDetail,
   Leaderboard,
@@ -108,6 +113,13 @@ export const promptsApi = {
 export const registryApi = {
   models: () => apiFetch<Model[]>("/models"),
   model: (slug: string) => apiFetch<Model>(`/models/${slug}`),
+  providers: () => apiFetch<ProviderInfo[]>("/providers"),
+  providerModels: (body: ProviderConnection) =>
+    apiFetch<ProviderModel[]>("/providers/models", { method: "POST", body }),
+  testConnection: (body: ProviderConnection) =>
+    apiFetch<ConnectionTest>("/providers/test", { method: "POST", body }),
+  createIntegration: (body: IntegrationCreate) =>
+    apiFetch<Model>("/integrations", { method: "POST", body }),
 };
 
 export const configsApi = {
