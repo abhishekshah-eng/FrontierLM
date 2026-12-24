@@ -12,5 +12,4 @@ export type Mode = "reasoning" | "standard";
 export const modeOf = (caps: ModelCapabilities | undefined): Mode =>
   caps?.thinking && caps.thinking !== "none" ? "reasoning" : "standard";
 
-export const modeLabel = (caps: ModelCapabilities | undefined) =>
-  caps?.thinking === "required" ? "Reasoning (always on)" : caps?.thinking === "optional" ? "Reasoning" : "Standard";
+export const modeLabel = (caps: ModelCapabilities | undefined) => (modeOf(caps) === "reasoning" ? "Reasoning" : "Standard");
