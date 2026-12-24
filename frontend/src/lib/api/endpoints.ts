@@ -42,6 +42,10 @@ import type {
   PromptDraft,
   PromptFileText,
   PromptTemplate,
+  ResponseDetail,
+  ResponseQuery,
+  ResponseRow,
+  RunUsage,
   PromptText,
   PromptVersion,
   RunDetail,
@@ -68,8 +72,6 @@ export const datasetsApi = {
   samples: (slug: string, version: number, q: { split?: string; subset?: string; q?: string; limit?: number; offset?: number }) =>
     apiFetch<Page<DatasetSample>>(`/datasets/${slug}/versions/${version}/samples`, { query: q }),
 };
-
-export const assetUrl = (assetId: string) => `${API_BASE}/assets/${assetId}`;
 
 type ImportConfig = {
   mapping?: Partial<MappingSpec>;
@@ -166,7 +168,14 @@ export const runsApi = {
   evaluations: (id: UUID) => apiFetch<EvaluationRun[]>(`/runs/${id}/evaluations`),
   rescore: (id: UUID, evaluator?: string) =>
     apiFetch<EvaluationRun>(`/runs/${id}/evaluations`, { method: "POST", body: { evaluator } }),
+  responses: (id: UUID, q: ResponseQuery) =>
+    apiFetch<Page<ResponseRow>>(`/runs/${id}/responses`, { query: { ...q, differs: q.differs || undefined } }),
+  response: (id: UUID, jobId: UUID) => apiFetch<ResponseDetail>(`/runs/${id}/responses/${jobId}`),
+  usage: (id: UUID) => apiFetch<RunUsage>(`/runs/${id}/usage`),
+  exportUrl: (id: UUID, fmt: "csv" | "jsonl") => `${API_BASE}/runs/${id}/responses.${fmt}`,
 };
+
+export const assetUrl = (assetId: string) => `${API_BASE}/assets/${assetId}`;
 
 export const evaluationApi = {
   evaluators: () => apiFetch<Evaluator[]>("/evaluators"),

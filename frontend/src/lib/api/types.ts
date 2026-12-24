@@ -849,3 +849,79 @@ export interface IntegrationCreate extends ProviderConnection {
   description?: string;
   context_window?: number | null;
 }
+
+// ---- run responses (raw model outputs, no scoring) -----------------------------------------------
+export type ResponseStatus = "pending" | "queued" | "running" | "succeeded" | "failed" | "cancelled";
+
+export interface ImageRef {
+  asset_id: string | null;
+  sha256: string | null;
+  mime: string | null;
+  size: number | null;
+}
+
+export interface ResponseRow {
+  job_id: UUID;
+  sample_id: UUID;
+  ordinal: number;
+  external_id: string;
+  split: string;
+  status: ResponseStatus;
+  reference: string | null;
+  response: string | null;
+  finish_reason: string | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  reasoning_tokens: number | null;
+  latency_ms: number | null;
+  cost_usd: number | null;
+  attempts: number;
+  error_code: string | null;
+  error_message: string | null;
+  images: ImageRef[];
+  finished_at: string | null;
+}
+
+export interface ResponseDetail extends ResponseRow {
+  input: Record<string, unknown>;
+  reference_raw: Record<string, unknown>;
+  metadata: Record<string, unknown>;
+  messages: { role: string; content: string }[];
+  params: Record<string, unknown>;
+  options: Record<string, unknown>;
+  model_version: string | null;
+  provider_request_id: string | null;
+  attempt_log: { attempt: number; error_code: string; error_message: string; status_code: number | null; latency_ms: number | null; at: string }[];
+}
+
+export interface RunUsage {
+  total: number;
+  by_status: Partial<Record<ResponseStatus, number>>;
+  responses: number;
+  input_tokens: number;
+  output_tokens: number;
+  reasoning_tokens: number;
+  avg_input_tokens: number | null;
+  avg_output_tokens: number | null;
+  avg_reasoning_tokens: number | null;
+  cost_usd: number | null;
+  avg_cost_usd: number | null;
+  projected_cost_usd: number | null;
+  latency_avg_ms: number | null;
+  latency_p50_ms: number | null;
+  latency_p95_ms: number | null;
+  latency_max_ms: number | null;
+  duration_s: number | null;
+  throughput_per_min: number | null;
+  finish_reasons: Record<string, number>;
+  errors: Record<string, number>;
+  price: { input_per_mtok: number | null; output_per_mtok: number | null };
+}
+
+export interface ResponseQuery {
+  status?: string;
+  search?: string;
+  differs?: boolean;
+  limit?: number;
+  offset?: number;
+}

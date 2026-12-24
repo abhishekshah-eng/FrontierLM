@@ -13,7 +13,7 @@ import {
   registryApi,
   runsApi,
 } from "@/lib/api/endpoints";
-import type { ExperimentCreate, ExperimentStatus, RunStatus, ScoreOutcome, UUID } from "@/lib/api/types";
+import type { ExperimentCreate, ExperimentStatus, ResponseQuery, RunStatus, ScoreOutcome, UUID } from "@/lib/api/types";
 
 export const queryKeys = {
   overview: ["overview"] as const,
@@ -43,6 +43,9 @@ export const queryKeys = {
   run: (id: UUID) => ["runs", id] as const,
   runSamples: (id: UUID, q: object) => ["runs", id, "samples", q] as const,
   runSample: (id: UUID, jobId: UUID) => ["runs", id, "samples", jobId] as const,
+  runResponses: (id: UUID, q: object) => ["runs", id, "responses", q] as const,
+  runResponse: (id: UUID, jobId: UUID) => ["runs", id, "responses", "detail", jobId] as const,
+  runUsage: (id: UUID) => ["runs", id, "usage"] as const,
 };
 
 const ACTIVE_EXPERIMENT: ExperimentStatus[] = ["running"];
@@ -200,3 +203,16 @@ export function useRescore(runId: UUID) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["runs", runId] }),
   });
 }
+
+// Responses and usage refresh while the run is still producing outputs.
+export const useRunUsage = (id: UUID, live: boolean) =>
+  useQuery({ queryKey: queryKeys.runUsage(id), queryFn: () => runsApi.usage(id), refetchInterval: live ? 3000 : false });
+export const useRunResponses = (id: UUID, q: ResponseQuery, live: boolean) =>
+  useQuery({
+    queryKey: queryKeys.runResponses(id, q),
+    queryFn: () => runsApi.responses(id, q),
+    placeholderData: keepPreviousData,
+    refetchInterval: live ? 3000 : false,
+  });
+export const useRunResponse = (id: UUID, jobId: UUID | null) =>
+  useQuery({ queryKey: queryKeys.runResponse(id, jobId ?? ""), queryFn: () => runsApi.response(id, jobId!), enabled: !!jobId });
