@@ -1,0 +1,307 @@
+"""External scores: connectors read formats from config, values scale correctly, names match."""
+
+from __future__ import annotations
+
+import csv
+import io
+import uuid
+import zipfile
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from frontierlm.modules.external_scores.config import (
+    ConfigError,
+    discovered_key,
+    humanize,
+    parse_catalog,
+    parse_source,
+)
+from frontierlm.modules.external_scores.connectors.base import (
+    Columns,
+    Record,
+    Rule,
+    merge_rules,
+    split_source,
+    to_date,
+    to_float,
+)
+from frontierlm.modules.external_scores.connectors.csv_archive import (
+    CsvArchiveSettings,
+    _files,
+    _manifest,
+    parse_csv,
+)
+from frontierlm.modules.external_scores.connectors.html_table import (
+    HtmlTableSettings,
+    records_from_html,
+)
+from frontierlm.modules.external_scores.connectors.json_api import JsonApiSettings, records_from_item
+from frontierlm.modules.external_scores.labs import LabIndex, domain_of
+from frontierlm.modules.external_scores.matching import ModelIndex, normalize
+from frontierlm.modules.external_scores.models import Provenance
+from frontierlm.modules.external_scores.sync import _better, _scale_group
+
+REPO = Path(__file__).resolve().parents[3]
+
+
+def _csv(rows: list[dict[str, str]]) -> str:
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=list(rows[0]))
+    w.writeheader()
+    w.writerows(rows)
+    return buf.getvalue()
+
+
+# ---- value parsing -----------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("62.4%", 62.4),
+        ("1,438", 1438.0),
+        ("60.4 fixes", 60.4),
+        ("-42.6", -42.6),
+        ("", None),
+        (True, None),
+        (3, 3.0),
+    ],
+)
+def test_to_float(raw: object, expected: float | None) -> None:
+    assert to_float(raw) == expected
+
+
+def test_to_date_handles_iso_timestamps() -> None:
+    assert str(to_date("2026-03-06T20:48:02.000Z")) == "2026-03-06"
+    assert to_date("not a date") is None
+
+
+def test_split_source_sorts_urls_from_names() -> None:
+    assert split_source("", "https://tbench.ai/lb") == ("https://tbench.ai/lb", None)
+    assert split_source("https://arcprize.org", "ARC Prize Leaderboard") == (
+        "https://arcprize.org",
+        "ARC Prize Leaderboard",
+    )
+
+
+def test_later_rules_win() -> None:
+    rule = merge_rules(
+        [
+            Rule(match="*", provenance=Provenance.UPSTREAM, runner=""),
+            Rule(match="x", provenance=Provenance.BENCHMARK),
+        ]
+    )
+    assert rule.provenance is Provenance.BENCHMARK and rule.runner == ""
+
+
+# ---- scaling ------------------------------------------------------------------------------------
+def _rec(v: float, **kw: object) -> Record:
+    return Record(model_key="m", model_name="m", benchmark_key="b", value=v, **kw)  # type: ignore[arg-type]
+
+
+def test_fractions_become_percent() -> None:
+    assert _scale_group([_rec(0.25), _rec(0.9)], None) == (100.0, "%")
+
+
+def test_elo_and_known_units_are_kept() -> None:
+    assert _scale_group([_rec(1450), _rec(1320)], "elo") == (1.0, "elo")
+    assert _scale_group([_rec(0.2), _rec(0.3)], "Brier") == (1.0, "Brier")  # not a percentage
+    assert _scale_group([_rec(32), _rec(71)], None)[0] == 1.0
+
+
+def test_explicit_scale_wins() -> None:
+    assert _scale_group([_rec(7.65, scale=10.0)], None) == (10.0, "%")
+
+
+def test_better_respects_direction() -> None:
+    assert _better(2, 1, lower=False) and _better(1, 2, lower=True)
+
+
+# ---- CSV archives ---------------------------------------------------------------------------------
+def test_csv_rows_with_columns_from_config() -> None:
+    text = _csv(
+        [
+            {
+                "Model version": "gemini-2.5-flash",
+                "Score": "0.4",
+                "Organization": "Google",
+                "Source": "https://x.org/lb",
+            },
+            {"Model version": "", "Score": "0.9", "Organization": "", "Source": ""},  # no model: skipped
+            {"Model version": "m2", "Score": "n/a", "Organization": "", "Source": ""},  # no score: skipped
+        ]
+    )
+    cols = Columns(
+        model_key=["Model version"],
+        lab=["Organization"],
+        score=["mean_score", "Score"],
+        source_url=["Source"],
+    )
+    recs = parse_csv(text, cols, Rule(match="*"), "arc_agi", "arc_agi_external.csv")
+    assert len(recs) == 1
+    assert (recs[0].model_key, recs[0].value, recs[0].lab, recs[0].source_url) == (
+        "gemini-2.5-flash",
+        0.4,
+        "Google",
+        "https://x.org/lb",
+    )
+
+
+def test_manifest_inside_the_archive_names_score_columns() -> None:
+    meta = _csv(
+        [
+            {
+                "benchmark": "Aider polyglot",
+                "source_file": "aider.csv",
+                "score_column": "Percent correct",
+                "scale": "0.01",
+            }
+        ]
+    )
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("benchmark_metadata.csv", meta)
+        z.writestr("aider.csv", _csv([{"Model version": "m", "Percent correct": "47.1"}]))
+    files = _files(buf.getvalue(), "x.zip")
+    settings = CsvArchiveSettings.model_validate(
+        {
+            "url": "x.zip",
+            "columns": {"model_key": ["Model version"], "score": ["Score"]},
+            "manifest": {
+                "file": "benchmark_metadata.csv",
+                "file_column": "source_file",
+                "score_column": "score_column",
+                "name_column": "benchmark",
+                "scale_column": "scale",
+            },
+        }
+    )
+    info = _manifest(files, settings.manifest)  # type: ignore[arg-type]
+    assert info["aider.csv"].score_column == "Percent correct"
+    assert info["aider.csv"].scale == 0.01 and info["aider.csv"].name == "Aider polyglot"
+
+
+# ---- JSON APIs ------------------------------------------------------------------------------------
+def test_json_item_scores_object_and_url_template() -> None:
+    s = JsonApiSettings.model_validate(
+        {
+            "url": "https://api.example/models",
+            "model": {"key": "slug", "name": "name", "lab": "model_creator.name"},
+            "scores_object": "evaluations",
+            "source_url": "https://example/models/{slug}",
+            "rules": [{"match": "deprecated_*", "skip": True}],
+        }
+    )
+    item = {
+        "slug": "gemini-2-5-flash",
+        "name": "Gemini 2.5 Flash",
+        "model_creator": {"name": "Google"},
+        "evaluations": {"gpqa_diamond": 0.68, "deprecated_index": 1, "hle": None},
+    }
+    recs = records_from_item(item, s)
+    assert [(r.benchmark_key, r.value) for r in recs] == [("gpqa_diamond", 0.68)]
+    assert recs[0].lab == "Google" and recs[0].source_url == "https://example/models/gemini-2-5-flash"
+
+
+def test_json_benchmark_name_can_come_from_the_item() -> None:
+    s = JsonApiSettings.model_validate(
+        {"url": "u", "model": {"key": "id"}, "scores": [{"path": "accuracy", "benchmark_field": "kind"}]}
+    )
+    recs = records_from_item({"id": "m", "kind": "gpqa", "accuracy": 0.5}, s)
+    assert recs[0].benchmark_key == "gpqa"
+
+
+# ---- HTML tables ----------------------------------------------------------------------------------
+def test_html_table_picked_by_header_text() -> None:
+    html = """<table><tr><th>Other</th></tr><tr><td>x</td></tr></table>
+    <table><thead><tr><th>Rank</th><th>Model</th><th>Accuracy</th></tr></thead>
+    <tbody><tr><td>1</td><td><a href="/m/a">Model A</a></td><td>62.4%</td></tr>
+    <tr><td>2</td><td>Model B</td><td>—</td></tr></tbody></table>"""
+    s = HtmlTableSettings.model_validate(
+        {
+            "url": "https://bench.example/lb",
+            "table_with_header": "accuracy",
+            "benchmark": "bench",
+            "columns": {"model_key": ["Model"], "score": ["Accuracy"]},
+        }
+    )
+    recs = records_from_html(html, s)
+    assert [(r.model_key, r.value) for r in recs] == [("Model A", 62.4)]
+    assert recs[0].source_url == "https://bench.example/m/a"
+
+
+# ---- matching -------------------------------------------------------------------------------------
+def _model(
+    slug: str, name: str, ids: tuple[str, ...] = (), aliases: list[str] | None = None
+) -> SimpleNamespace:
+    return SimpleNamespace(
+        id=uuid.uuid4(),
+        slug=slug,
+        display_name=name,
+        deployments=[SimpleNamespace(provider_model_id=i) for i in ids],
+        metadata_={"aliases": aliases or []},
+    )
+
+
+def test_normalize() -> None:
+    assert (
+        normalize("Gemini 2.5 Flash") == normalize("gemini-2.5-flash") == normalize("models/gemini_2.5_flash")
+    )
+
+
+def test_exact_names_match_and_variants_are_only_suggested() -> None:
+    flash = _model("gemini-2.5-flash", "Gemini 2.5 Flash", ("gemini-2.5-flash",))
+    lite = _model("gemini-2.5-flash-lite", "Gemini 2.5 Flash-Lite")
+    index = ModelIndex([flash, lite])  # type: ignore[list-item]
+    assert index.match("Gemini 2.5 Flash", "") == flash.id
+    assert index.match("gemini-2.5-flash-preview-05-20", "") is None
+    assert index.suggest("gemini-2.5-flash-preview-05-20", "") == flash.id
+    assert index.suggest("gemini-2.5-flash-lite-preview", "") == lite.id  # longest name wins
+
+
+def test_a_name_two_models_share_is_never_auto_linked() -> None:
+    a, b = _model("a", "Same"), _model("b", "Same")
+    assert ModelIndex([a, b]).match("same", "") is None  # type: ignore[list-item]
+
+
+# ---- labs -----------------------------------------------------------------------------------------
+def test_results_on_the_labs_own_site_are_lab_reported() -> None:
+    google = SimpleNamespace(
+        key="google", name="Google", aliases=["Google DeepMind"], domains=["deepmind.google", "google.com"]
+    )
+    labs = LabIndex([google])  # type: ignore[list-item]
+    own = _rec(0.5, lab="Google DeepMind", source_url="https://storage.deepmind.google/x.pdf")
+    board = _rec(
+        0.5, lab="Google", source_url="https://www.tbench.ai/leaderboard", provenance=Provenance.BENCHMARK
+    )
+    labs.classify(own)
+    labs.classify(board)
+    assert own.provenance is Provenance.LAB and own.runner == "Google"
+    assert board.provenance is Provenance.BENCHMARK
+    assert domain_of("https://www.Example.com:443/a") == "example.com"
+    assert not LabIndex.owns(google, "https://notgoogle.com")  # type: ignore[arg-type]
+
+
+# ---- configs --------------------------------------------------------------------------------------
+def test_repo_configs_are_valid() -> None:
+    directory = REPO / "configs" / "external"
+    catalog = parse_catalog((directory / "catalog.yaml").read_text("utf-8"))
+    assert catalog.benchmarks and catalog.categories and catalog.labs
+    for f in sorted((directory / "sources").glob("*.yaml")):
+        parse_source(f.read_text("utf-8"))
+
+
+def test_bad_configs_are_reported_clearly() -> None:
+    with pytest.raises(ConfigError, match="unknown 'ftp'"):
+        parse_source("slug: x\nname: X\nconnector: ftp\n")
+    with pytest.raises(ConfigError, match="unknown category"):
+        parse_catalog("categories: []\nbenchmarks: [{key: a, name: A, category: nope}]\n")
+    with pytest.raises(ConfigError, match="used by both"):
+        parse_catalog(
+            "benchmarks: [{key: a, name: A, aliases: ['s:x']}, {key: b, name: B, aliases: ['s:x']}]\n"
+        )
+
+
+def test_discovered_keys_and_names() -> None:
+    assert discovered_key("epoch-ai", "New Bench_v2") == "epoch-ai:new-bench_v2"
+    assert humanize("frontiermath_tier_4") == "Frontiermath Tier 4"
