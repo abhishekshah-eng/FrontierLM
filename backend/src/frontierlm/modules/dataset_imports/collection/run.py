@@ -216,6 +216,7 @@ class CollectionPipeline(ImportPipeline):
 
         if not self.ck.get("linked"):
             await self._link_parents(cfg)
+            await asyncio.to_thread(_hash_jsonl, index, local)
             await self._link_files(cfg, index)
             await self._save_ck(linked=True)
         await self._finalize(imp, cfg, index, checks, seed)
@@ -798,6 +799,21 @@ class CollectionPipeline(ImportPipeline):
 
 
 # ---- helpers ------------------------------------------------------------------------------------------
+def _hash_jsonl(index: FileIndex, local: dict[str, Path]) -> None:
+    """Checksums of the JSONL files (from their local copies; they are stored per dataset, not as
+    assets) so the file list and collection.yaml can show them."""
+    rows = []
+    for path, file in local.items():
+        h = hashlib.sha256()
+        with file.open("rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+        rows.append((h.hexdigest(), path))
+    index.conn.execute("BEGIN")
+    index.conn.executemany("UPDATE entries SET sha256 = ? WHERE path = ? AND role = 'data'", rows)
+    index.conn.execute("COMMIT")
+
+
 def _slugify(text: str) -> str:
     import re
 
