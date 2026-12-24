@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, Field, HttpUrl, SecretStr
 
 from frontierlm.modules.external_scores.models import MatchState, Provenance, SyncStatus
 
@@ -33,6 +33,10 @@ class SourceOut(SourceBrief):
     default_provenance: Provenance
     credential_ref: str | None
     credential_configured: bool
+    credential_url: str | None = None
+    needs_key: bool = False
+    key_source: Literal["stored", "env"] | None = None  # a key entered in the UI, or the env var
+    key_hint: str | None = None  # '••••a91f' or the env var's name; never the key
     enabled: bool
     schedule_hours: int | None
     origin: str
@@ -44,6 +48,10 @@ class SourceOut(SourceBrief):
     models: int = 0
     linked_models: int = 0
     next_sync_at: datetime | None = None
+
+
+class SourceKeyIn(BaseModel):
+    api_key: SecretStr  # length checked in keys.save, so a rejected key is never echoed back
 
 
 class SourcePatch(BaseModel):

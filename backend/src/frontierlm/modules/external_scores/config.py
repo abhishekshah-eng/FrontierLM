@@ -46,7 +46,10 @@ class SourceSpec(_Strict):
     citation: str = ""
     runner: str | None = Field(None, description="Who runs the numbers, e.g. 'Epoch AI'")
     provenance: Provenance = Provenance.INDEPENDENT
-    credential_env: str | None = Field(None, pattern=r"^[A-Z][A-Z0-9_]*$")
+    credential_env: str | None = Field(
+        None, pattern=r"^[A-Z][A-Z0-9_]*$", description="The source needs a key: the env var that may hold it"
+    )
+    credential_url: str | None = Field(None, description="Where to get a key")
     enabled: bool = True
     schedule_hours: int | None = Field(24, ge=1, le=24 * 30)
     config: dict[str, Any] = Field(default_factory=dict)

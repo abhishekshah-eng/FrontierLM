@@ -305,3 +305,73 @@ def test_bad_configs_are_reported_clearly() -> None:
 def test_discovered_keys_and_names() -> None:
     assert discovered_key("epoch-ai", "New Bench_v2") == "epoch-ai:new-bench_v2"
     assert humanize("frontiermath_tier_4") == "Frontiermath Tier 4"
+
+
+# ---- source API keys ------------------------------------------------------------------------------
+def _source(ref: str | None = "AA_TEST_KEY", credential_id: uuid.UUID | None = None) -> SimpleNamespace:
+    return SimpleNamespace(slug="aa", name="AA", credential_ref=ref, credential_id=credential_id)
+
+
+def test_a_stored_key_wins_over_the_env_var(monkeypatch: pytest.MonkeyPatch) -> None:
+    from frontierlm.modules.external_scores import keys
+
+    monkeypatch.delenv("AA_TEST_KEY", raising=False)
+    assert keys.needs_key(_source()) and not keys.has_key(_source())  # type: ignore[arg-type]
+    assert keys.has_key(_source(ref=None))  # type: ignore[arg-type]  # needs none
+    monkeypatch.setenv("AA_TEST_KEY", "from-env-123")
+    assert keys.key_source(_source()) == "env"  # type: ignore[arg-type]
+    assert keys.key_source(_source(credential_id=uuid.uuid4())) == "stored"  # type: ignore[arg-type]
+
+
+async def test_stored_key_is_decrypted_and_replacing_one_drops_the_old(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from frontierlm.modules.external_scores import keys
+    from frontierlm.modules.registry import credentials
+
+    rows: dict[uuid.UUID, SimpleNamespace] = {}
+
+    async def fake_store(_session: object, provider: str, value: str) -> SimpleNamespace:
+        cred = SimpleNamespace(
+            id=uuid.uuid4(), provider=provider, ciphertext="enc:" + value, hint=credentials.hint(value)
+        )
+        rows[cred.id] = cred
+        return cred
+
+    async def fake_decrypt(token: str) -> str:
+        return token.removeprefix("enc:")
+
+    class FakeSession:
+        async def get(self, _cls: object, key: uuid.UUID) -> SimpleNamespace | None:
+            return rows.get(key)
+
+        async def delete(self, obj: SimpleNamespace) -> None:
+            rows.pop(obj.id)
+
+        async def flush(self) -> None:
+            pass
+
+    monkeypatch.setattr(credentials, "store", fake_store)
+    monkeypatch.setattr(credentials, "decrypt", fake_decrypt)
+    session, source = FakeSession(), _source()
+
+    await keys.save(session, source, "  first-key-1234  ")  # type: ignore[arg-type]
+    first = source.credential_id
+    assert await keys.api_key(session, source) == "first-key-1234"  # type: ignore[arg-type]
+    assert await keys.hint(session, source) == "••••1234"  # type: ignore[arg-type]
+    assert rows[first].ciphertext != "first-key-1234"
+
+    await keys.save(session, source, "second-key-5678")  # type: ignore[arg-type]
+    assert first not in rows and len(rows) == 1
+
+    await keys.remove(session, source)  # type: ignore[arg-type]
+    assert source.credential_id is None and not rows
+
+
+async def test_obviously_wrong_keys_are_refused() -> None:
+    from frontierlm.core.errors import ValidationError
+    from frontierlm.modules.external_scores import keys
+
+    for bad in ("short", "has a space in it"):
+        with pytest.raises(ValidationError):
+            await keys.save(object(), _source(), bad)  # type: ignore[arg-type]

@@ -20,6 +20,7 @@ from frontierlm.core.errors import NotFoundError, ValidationError
 from frontierlm.core.logging import get_logger
 from frontierlm.db.session import session_scope
 from frontierlm.infra.queue import Queue, get_queue
+from frontierlm.modules.external_scores import keys
 from frontierlm.modules.external_scores.config import (
     ConfigError,
     discovered_key,
@@ -177,6 +178,7 @@ async def _upsert_source(
         "connector": spec.connector,
         "config": spec.config,
         "credential_ref": spec.credential_env,
+        "credential_url": spec.credential_url,
         "homepage": spec.homepage,
         "logo": spec.logo,
         "license": spec.license,
@@ -281,9 +283,12 @@ async def _pull(run_id: uuid.UUID, http: httpx.AsyncClient) -> dict[str, Any]:
         if connector_cls is None:
             raise ValidationError(f"unknown connector '{source.connector}'")
         settings = connector_cls.Settings.model_validate(source.config)
-        api_key = get_settings().resolve_secret(source.credential_ref)
+        api_key = await keys.api_key(session, source)
         if source.credential_ref and not api_key:
-            raise ValidationError(f"add {source.credential_ref} to .env to use this source")
+            raise ValidationError(
+                f"{source.name} needs an API key: add one on the Benchmark sources page "
+                f"(or set {source.credential_ref} in .env)"
+            )
         ctx = FetchContext(http=http, source_slug=source.slug, api_key=api_key)
 
         records: list[Record] = []
@@ -489,7 +494,7 @@ async def schedule_due() -> int:
             assert s.schedule_hours is not None
             if s.last_sync_at and s.last_sync_at > now - timedelta(hours=s.schedule_hours):
                 continue
-            if s.credential_ref and not get_settings().resolve_secret(s.credential_ref):
+            if not keys.has_key(s):
                 continue  # waits for its key; the UI says so
             run = await queue_sync(session, s, "schedule")
             if run.status == SyncStatus.QUEUED:

@@ -16,6 +16,7 @@ from frontierlm.modules.external_scores.schemas import (
     LedgerOut,
     LinkBody,
     ManualScoreIn,
+    SourceKeyIn,
     SourceOut,
     SourcePatch,
     SyncRunOut,
@@ -54,6 +55,28 @@ async def sync_source(slug: str, session: AsyncSession = Depends(get_session)) -
     await session.commit()
     await dispatch(run.id)
     return (await svc.runs(slug, limit=1))[0]
+
+
+@router.put("/external/sources/{slug}/key", response_model=list[SourceOut])
+async def save_source_key(
+    slug: str, body: SourceKeyIn, session: AsyncSession = Depends(get_session)
+) -> list[SourceOut]:
+    """Store the source's API key encrypted (replacing any earlier one) and sync with it straight away."""
+    svc = ExternalService(session)
+    source = await svc.save_key(slug, body.api_key.get_secret_value())
+    run = await queue_sync(session, source, "key saved") if source.enabled else None
+    await session.commit()
+    if run is not None:
+        await dispatch(run.id)
+    return await svc.sources()
+
+
+@router.delete("/external/sources/{slug}/key", response_model=list[SourceOut])
+async def remove_source_key(slug: str, session: AsyncSession = Depends(get_session)) -> list[SourceOut]:
+    """Forget the stored key; the env var named in the source's config is used again, if set."""
+    svc = ExternalService(session)
+    await svc.remove_key(slug)
+    return await svc.sources()
 
 
 @router.get("/external/sources/{slug}/runs", response_model=list[SyncRunOut])

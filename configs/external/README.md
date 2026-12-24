@@ -20,7 +20,9 @@ frontierlm external load            # write catalog + sources to the database
 frontierlm external sync all        # or a slug; the control worker also syncs on each source's schedule
 ```
 
-Sources that need a key name an environment variable in `credential_env`; add it to `.env`.
+Sources that need a key say so with `credential_env` (and `credential_url`, where to get one).
+Add the key on the Benchmark sources page (**Configure API key**): it is stored encrypted, like
+model API keys, and never shown again. The env var named in `credential_env` still works as a fallback.
 Benchmarks a source publishes that the catalog doesn't list yet are added as Uncategorized;
 add an alias in `catalog.yaml` and they merge into that entry on the next `load`.
 Edits made in the UI (category, unit, weight, enabled, schedule) are kept across loads.

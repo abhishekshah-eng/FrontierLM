@@ -92,6 +92,9 @@ class ExternalSource(UUIDPrimaryKey, Timestamps, Base):
     connector: Mapped[str] = mapped_column(String(50))  # csv_archive | json_api | huggingface_rows | …
     config: Mapped[dict[str, Any]] = mapped_column(default=dict)
     credential_ref: Mapped[str | None] = mapped_column(String(100))  # env var NAME, never the key
+    # a key entered in the UI (encrypted in `credentials`); wins over the env var
+    credential_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("credentials.id", ondelete="SET NULL"))
+    credential_url: Mapped[str | None] = mapped_column(String(500))  # where to get a key
     homepage: Mapped[str | None] = mapped_column(String(500))
     logo: Mapped[str | None] = mapped_column(String(500))  # official mark, served by the web app
     license: Mapped[str | None] = mapped_column(String(200))

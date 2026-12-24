@@ -10,6 +10,7 @@ citation: "Benchmark data via OpenRouter — https://openrouter.ai/"
 runner: OpenRouter
 provenance: independent
 credential_env: OPENROUTER_API_KEY
+credential_url: https://openrouter.ai/settings/keys
 enabled: false
 schedule_hours: 24
 connector: json_api

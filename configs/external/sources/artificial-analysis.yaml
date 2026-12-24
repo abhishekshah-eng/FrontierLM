@@ -11,6 +11,7 @@ citation: "Data from Artificial Analysis — https://artificialanalysis.ai/"
 runner: Artificial Analysis
 provenance: independent
 credential_env: ARTIFICIAL_ANALYSIS_API_KEY
+credential_url: https://artificialanalysis.ai/documentation
 schedule_hours: 24
 connector: json_api
 config:

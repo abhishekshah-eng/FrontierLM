@@ -9,8 +9,8 @@ from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from frontierlm.core.config import get_settings
 from frontierlm.core.errors import NotFoundError, ValidationError
+from frontierlm.modules.external_scores import keys
 from frontierlm.modules.external_scores.config import discovered_key
 from frontierlm.modules.external_scores.labs import LabIndex
 from frontierlm.modules.external_scores.matching import ModelIndex
@@ -106,12 +106,11 @@ class ExternalService:
             ).all()
         }
         rows = (await self.session.scalars(select(ExternalSource).order_by(ExternalSource.name))).all()
-        settings = get_settings()
         out = []
         for s in rows:
             total, linked = models.get(s.id, (0, 0))
             nxt = None
-            configured = bool(settings.resolve_secret(s.credential_ref)) if s.credential_ref else True
+            configured = keys.has_key(s)
             if s.enabled and configured and s.schedule_hours and s.connector != MANUAL_SOURCE:
                 nxt = (
                     (s.last_sync_at + timedelta(hours=s.schedule_hours))
@@ -133,6 +132,10 @@ class ExternalService:
                     default_provenance=s.default_provenance,
                     credential_ref=s.credential_ref,
                     credential_configured=configured,
+                    credential_url=s.credential_url,
+                    needs_key=keys.needs_key(s),
+                    key_source=keys.key_source(s),
+                    key_hint=await keys.hint(self.session, s),
                     enabled=s.enabled,
                     schedule_hours=s.schedule_hours,
                     origin=s.origin,
@@ -164,6 +167,16 @@ class ExternalService:
             s.schedule_hours = body.schedule_hours
         await self.session.flush()
         return s
+
+    async def save_key(self, slug: str, value: str) -> ExternalSource:
+        s = await self.source(slug)
+        if s.connector == MANUAL_SOURCE:
+            raise ValidationError("this source is entered by hand and uses no key")
+        await keys.save(self.session, s, value)
+        return s
+
+    async def remove_key(self, slug: str) -> None:
+        await keys.remove(self.session, await self.source(slug))
 
     async def runs(self, slug: str, limit: int = 20) -> list[SyncRunOut]:
         s = await self.source(slug)
