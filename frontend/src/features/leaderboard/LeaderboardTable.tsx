@@ -5,7 +5,7 @@ import { ScoreValue } from "@/components/ui/ScoreValue";
 import { EmptyState } from "@/components/ui/States";
 import { CompareButton } from "@/features/compare/CompareButton";
 import { ModelCell } from "@/features/models/ModelCell";
-import type { LeaderboardRow } from "@/lib/api/types";
+import type { BoardRow } from "@/lib/api/types";
 import { fmtPct, fmtScore, fmtUsd, scoreTone } from "@/lib/format";
 import { blendedPrice } from "@/lib/models";
 
@@ -28,7 +28,7 @@ function CategoryCell({ label, value }: { label: string; value: number | null })
   );
 }
 
-export function LeaderboardTable({ rows, categories }: { rows: LeaderboardRow[]; categories?: string[] }) {
+export function LeaderboardTable({ rows, categories }: { rows: BoardRow[]; categories?: string[] }) {
   const navigate = useNavigate();
   if (!rows.length) {
     return (
@@ -43,8 +43,11 @@ export function LeaderboardTable({ rows, categories }: { rows: LeaderboardRow[];
       />
     );
   }
-  const cats =
-    categories ??
+  // several benchmarks at once: name each row's benchmark; their categories don't line up
+  const multi = new Set(rows.map((r) => r.benchmark?.slug)).size > 1;
+  const cats = multi
+    ? []
+    : categories ??
     CATEGORY_ORDER.filter((c) => rows.some((r) => c in r.by_category)).concat(
       [...new Set(rows.flatMap((r) => Object.keys(r.by_category)))].filter((c) => !CATEGORY_ORDER.includes(c)),
     );
@@ -56,6 +59,7 @@ export function LeaderboardTable({ rows, categories }: { rows: LeaderboardRow[];
           <tr>
             <th className="w-12">Rank ↓</th>
             <th>Model</th>
+            {multi && <th>Benchmark</th>}
             <th>Score</th>
             {cats.length > 0 && <th>Categories</th>}
             <th title="3:1 input:output blend, USD per 1M tokens">Blended $ / 1M</th>
@@ -75,6 +79,13 @@ export function LeaderboardTable({ rows, categories }: { rows: LeaderboardRow[];
                   detail={r.model.model_type === "open_weight" ? "Open weight" : "Proprietary"}
                 />
               </td>
+              {multi && (
+                <td onClick={(e) => e.stopPropagation()}>
+                  <Link to={`/benchmarks/${r.benchmark?.slug}`} className="text-sm text-stone-800 hover:text-brand-700 hover:underline">
+                    {r.benchmark?.name}
+                  </Link>
+                </td>
+              )}
               <td>
                 <ScoreValue score={r.score} />
                 <div className="text-[11px] tabular-nums text-stone-500">

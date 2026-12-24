@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { buttonClass } from "@/components/ui/Button";
-import { CheckRow, FilterPanel, FilterSection, RadioRow } from "@/components/ui/Filters";
+import { CheckRow, FilterPanel, FilterSection } from "@/components/ui/Filters";
 import { ModelLogo } from "@/components/ui/ModelLogo";
 import { Notice } from "@/components/ui/Notice";
 import { MetaLine, PageHeader } from "@/components/ui/PageHeader";
@@ -12,15 +12,15 @@ import { SearchInput } from "@/components/ui/SearchInput";
 import { SortSelect } from "@/components/ui/SortSelect";
 import { ErrorState, Spinner } from "@/components/ui/States";
 import { Toggle } from "@/components/ui/Toggle";
-import { useBenchmarks, useLeaderboard, useOverview } from "@/hooks/queries";
-import type { LeaderboardRow } from "@/lib/api/types";
+import { useBenchmarks, useLeaderboards, useOverview } from "@/hooks/queries";
+import type { BoardRow, LeaderboardRow } from "@/lib/api/types";
 import { fmtCompact, fmtDate, fmtUsd } from "@/lib/format";
 import { blendedPrice } from "@/lib/models";
 
 import { conditionsSummary } from "./ConditionsBadge";
 import { LeaderboardTable } from "./LeaderboardTable";
 
-type License = "any" | "proprietary" | "open_weight";
+type License = "proprietary" | "open_weight";
 type Sort = "rank" | "price" | "latency" | "name";
 
 function Highlights({ rows }: { rows: LeaderboardRow[] }) {
@@ -58,22 +58,30 @@ export function LeaderboardPage() {
   const [params, setParams] = useSearchParams();
   const overview = useOverview();
   const benchmarks = useBenchmarks();
-  const benchmark = params.get("benchmark") ?? "";
+  const param = params.get("benchmark");
+  const selected = useMemo(() => (param ? param.split(",").filter(Boolean) : []), [param]);
   const [allRuns, setAllRuns] = useState(false);
   const [providers, setProviders] = useState<string[]>([]);
-  const [license, setLicense] = useState<License>("any");
+  const [license, setLicense] = useState<License[]>([]);
   const [comparableOnly, setComparableOnly] = useState(false);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<Sort>("rank");
 
-  const setBenchmark = (slug: string) => setParams((p) => (p.set("benchmark", slug), p), { replace: true });
+  const setSelected = (slugs: string[]) => setParams((p) => (p.set("benchmark", slugs.join(",")), p), { replace: true });
+  // benchmarks with results first, then by name; a repeated name gets its slug as a hint
+  const options = useMemo(() => {
+    const list = [...(benchmarks.data ?? [])].sort((a, b) => Number(b.num_models > 0) - Number(a.num_models > 0) || a.name.localeCompare(b.name));
+    const seen = new Map<string, number>();
+    list.forEach((b) => seen.set(b.name, (seen.get(b.name) ?? 0) + 1));
+    return list.map((b) => ({ ...b, duplicate: (seen.get(b.name) ?? 0) > 1 }));
+  }, [benchmarks.data]);
   useEffect(() => {
-    if (!benchmark && benchmarks.data?.length) setBenchmark(benchmarks.data[0].slug);
+    if (param === null && options.length) setSelected([options[0].slug]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [benchmark, benchmarks.data]);
+  }, [param, options]);
 
-  const board = useLeaderboard(benchmark || undefined, allRuns);
-  const allRows = useMemo(() => board.data?.rows ?? [], [board.data]);
+  const board = useLeaderboards(selected, allRuns);
+  const allRows: BoardRow[] = board.rows;
   const providerCounts = useMemo(() => {
     const m = new Map<string, number>();
     allRows.forEach((r) => m.set(r.model.provider, (m.get(r.model.provider) ?? 0) + 1));
@@ -85,28 +93,29 @@ export function LeaderboardPage() {
     const list = allRows.filter(
       (r) =>
         (!providers.length || providers.includes(r.model.provider)) &&
-        (license === "any" || r.model.model_type === license) &&
+        (!license.length || license.includes(r.model.model_type as License)) &&
         (!comparableOnly || r.comparable) &&
         (!needle || `${r.model.display_name} ${r.model.provider}`.toLowerCase().includes(needle)),
     );
-    const by: Record<Sort, (a: LeaderboardRow, b: LeaderboardRow) => number> = {
-      rank: (a, b) => a.rank - b.rank,
+    const order = (r: BoardRow) => selected.indexOf(r.benchmark?.slug ?? "");
+    const by: Record<Sort, (a: BoardRow, b: BoardRow) => number> = {
+      rank: (a, b) => order(a) - order(b) || a.rank - b.rank,
       price: (a, b) => (blendedPrice(a.model) ?? 1e9) - (blendedPrice(b.model) ?? 1e9),
       latency: (a, b) => (a.avg_latency_ms ?? 1e9) - (b.avg_latency_ms ?? 1e9),
       name: (a, b) => a.model.display_name.localeCompare(b.model.display_name),
     };
     return list.sort(by[sort]);
-  }, [allRows, providers, license, comparableOnly, q, sort]);
+  }, [allRows, providers, license, comparableOnly, q, sort, selected]);
 
   const reset = () => {
     setProviders([]);
-    setLicense("any");
+    setLicense([]);
     setComparableOnly(false);
     setQ("");
   };
   const lastUpdated = allRows.reduce<string | null>((m, r) => (!m || r.evaluated_at > m ? r.evaluated_at : m), null);
   const reference = allRows.find((r) => r.comparable)?.conditions;
-  const current = benchmarks.data?.find((b) => b.slug === benchmark);
+  const current = selected.length === 1 ? benchmarks.data?.find((b) => b.slug === selected[0]) : undefined;
 
   return (
     <>
@@ -146,14 +155,21 @@ export function LeaderboardPage() {
             <span className="text-stone-700">{conditionsSummary(reference).split("\n").slice(0, 5).join(" · ")}</span>
           </Notice>
         )}
-        {board.data && <Highlights rows={allRows} />}
+        {selected.length === 1 && !board.isLoading && <Highlights rows={allRows} />}
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-5">
         <FilterPanel onReset={reset}>
           <FilterSection title="Benchmark">
-            {(benchmarks.data ?? []).map((b) => (
-              <RadioRow key={b.slug} name="benchmark" checked={benchmark === b.slug} onChange={() => setBenchmark(b.slug)} label={b.name} />
+            {options.map((b) => (
+              <CheckRow
+                key={b.slug}
+                checked={selected.includes(b.slug)}
+                onChange={() => setSelected(selected.includes(b.slug) ? selected.filter((s) => s !== b.slug) : [...selected, b.slug])}
+                label={b.name}
+                hint={b.duplicate ? b.slug : undefined}
+                count={b.num_models}
+              />
             ))}
           </FilterSection>
           <FilterSection title="Providers">
@@ -171,12 +187,16 @@ export function LeaderboardPage() {
           <FilterSection title="Weights & license">
             {(
               [
-                ["any", "Any license"],
                 ["proprietary", "Proprietary"],
                 ["open_weight", "Open weight"],
               ] as const
             ).map(([v, l]) => (
-              <RadioRow key={v} name="lb-license" checked={license === v} onChange={() => setLicense(v)} label={l} />
+              <CheckRow
+                key={v}
+                checked={license.includes(v)}
+                onChange={() => setLicense((l) => (l.includes(v) ? l.filter((x) => x !== v) : [...l, v]))}
+                label={l}
+              />
             ))}
           </FilterSection>
           <FilterSection title="Evidence" hint="Same dataset version, prompt, shots, sample scope and evaluator.">
@@ -202,13 +222,21 @@ export function LeaderboardPage() {
             <span>
               <span className="font-semibold text-stone-900">{rows.length}</span> of{" "}
               <span className="font-semibold text-stone-900">{allRows.length}</span> ranked on{" "}
-              <Link className="font-medium text-stone-900 hover:text-brand-700" to={`/benchmarks/${benchmark}`}>
-                {current?.name ?? "—"}
-              </Link>
+              {current ? (
+                <Link className="font-medium text-stone-900 hover:text-brand-700" to={`/benchmarks/${current.slug}`}>
+                  {current.name}
+                </Link>
+              ) : (
+                <span className="font-medium text-stone-900">
+                  {selected.length} benchmark{selected.length === 1 ? "" : "s"}
+                </span>
+              )}
             </span>
             <Toggle checked={allRuns} onChange={setAllRuns} label="Show every run (not just best per model)" />
           </div>
-          {benchmarks.isLoading || board.isLoading ? (
+          {benchmarks.data?.length && !selected.length ? (
+            <div className="p-10 text-center text-sm text-stone-500">Pick one or more benchmarks on the left.</div>
+          ) : benchmarks.isLoading || board.isLoading ? (
             <Spinner />
           ) : board.error ? (
             <ErrorState error={board.error} />

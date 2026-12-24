@@ -1,6 +1,6 @@
 /** React Query hooks — the only place components touch the API layer. */
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   collectionsApi,
@@ -62,6 +62,21 @@ export const useLeaderboard = (slug: string | undefined, allRuns = false) =>
     queryKey: queryKeys.leaderboard(slug ?? "", allRuns),
     queryFn: () => leaderboardApi.leaderboard(slug!, allRuns),
     enabled: !!slug,
+  });
+/** Several leaderboards at once; each row is tagged with its benchmark. */
+export const useLeaderboards = (slugs: string[], allRuns = false) =>
+  useQueries({
+    queries: slugs.map((slug) => ({
+      queryKey: queryKeys.leaderboard(slug, allRuns),
+      queryFn: () => leaderboardApi.leaderboard(slug, allRuns),
+    })),
+    combine: (results) => ({
+      isLoading: results.some((r) => r.isLoading),
+      error: results.find((r) => r.error)?.error ?? null,
+      rows: results.flatMap((r) =>
+        (r.data?.rows ?? []).map((row) => ({ ...row, benchmark: { slug: r.data!.benchmark.slug, name: r.data!.benchmark.name } })),
+      ),
+    }),
   });
 export const useModelScores = (slug: string) =>
   useQuery({ queryKey: queryKeys.modelScores(slug), queryFn: () => leaderboardApi.modelScores(slug) });

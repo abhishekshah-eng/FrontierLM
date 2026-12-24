@@ -716,6 +716,9 @@ export interface BenchmarkInfo {
   top_model: string | null;
 }
 
+/** A leaderboard row tagged with its benchmark (when several boards are shown together). */
+export type BoardRow = LeaderboardRow & { benchmark?: { slug: string; name: string } };
+
 export interface Leaderboard {
   benchmark: BenchmarkInfo;
   rows: LeaderboardRow[];
