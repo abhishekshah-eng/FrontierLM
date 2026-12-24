@@ -136,6 +136,18 @@ export function NewExperimentPage() {
     );
   };
 
+  // The chosen models' own prompts first, then prompts for any model, then other models' prompts.
+  const promptGroups = useMemo(() => {
+    const chosen = new Set(deployments.filter(({ d }) => targets[d.id] !== undefined).map(({ model }) => model.id));
+    const list = matchingPrompts.length ? matchingPrompts : (prompts.data ?? []);
+    const groups: [string, typeof list][] = [
+      ["For the selected models", list.filter((p) => p.model && chosen.has(p.model.id))],
+      ["Any model", list.filter((p) => !p.model)],
+      ["Other models", list.filter((p) => p.model && !chosen.has(p.model.id))],
+    ];
+    return groups.filter(([, l]) => l.length);
+  }, [deployments, targets, matchingPrompts, prompts.data]);
+
   if (datasets.isLoading || prompts.isLoading || models.isLoading || configs.isLoading) return <Spinner />;
   if (!readyDatasets.length) {
     return (
@@ -182,9 +194,13 @@ export function NewExperimentPage() {
                 }
               >
                 <select className={`${inputClass} w-full`} value={promptVersionId} onChange={(e) => setPromptVersionId(e.target.value)}>
-                  {(matchingPrompts.length ? matchingPrompts : prompts.data!).flatMap((p) =>
-                    p.versions.map((v) => <option key={v.id} value={v.id}>{p.name} · v{v.version}</option>),
-                  )}
+                  {promptGroups.map(([label, list]) => (
+                    <optgroup key={label} label={label}>
+                      {list.flatMap((p) =>
+                        p.versions.map((v) => <option key={v.id} value={v.id}>{p.name} · v{v.version}{p.model && label !== "For the selected models" ? ` · ${p.model.display_name}` : ""}</option>),
+                      )}
+                    </optgroup>
+                  ))}
                 </select>
               </Field>
               <Field label="Evaluator">
