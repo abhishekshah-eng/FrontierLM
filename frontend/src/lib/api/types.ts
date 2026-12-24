@@ -799,6 +799,7 @@ export interface ConnectionTest {
 /** Saving a model: ``model_id`` is its identifier, the provider's full model id. */
 export interface IntegrationCreate extends ProviderConnection {
   display_name: string;
+  family?: string | null;
   description?: string;
   context_window?: number | null;
 }
