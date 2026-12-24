@@ -3,8 +3,8 @@
 Levels, strongest first; the first level that yields any candidate decides the outcome:
 
     MANUAL_MATCH      a mapping the user pinned for this exact reference
-    EXACT_MATCH       the reference as written, relative to the record's file, the dataset root or
-                      the archive root
+    EXACT_MATCH       the reference as written, relative to the record's file, its dataset folder,
+                      the collection root or the archive root
     NORMALIZED_MATCH  the same after normalization (separators, %-decoding, NFC, ./ and ..)
     PREFIX_MATCH      after a user alias or an auto-detected prefix rule ("/home/x/pool/" → "ds/")
     SUFFIX_MATCH      the longest unique trailing run of ≥ 2 path components (folder + name at least)
@@ -125,6 +125,7 @@ class ReferenceResolver:
         *,
         scope: int | None,
         root: str = "",
+        collection_root: str = "",
         rules: list[PrefixRule] | None = None,
         manual: dict[str, str] | None = None,
         case_sensitive: bool = True,
@@ -135,6 +136,7 @@ class ReferenceResolver:
         self.index = index
         self.scopes: tuple[int, ...] | None = None if scope is None else (scope, SHARED)
         self.root = root
+        self.collection_root = collection_root
         self.rules = rules or []
         self.manual = manual or {}
         self.fold = not case_sensitive
@@ -184,7 +186,7 @@ class ReferenceResolver:
         if absolute:
             return [path]
         out = []
-        for base in (record_dir, self.root, ""):
+        for base in (record_dir, self.root, self.collection_root, ""):
             j = join_rel(base, path)
             if j is not None and j not in out:
                 out.append(j)
@@ -212,6 +214,7 @@ class ReferenceResolver:
                     for p in (
                         f"{record_dir}/{literal}" if record_dir else literal,
                         f"{self.root}/{literal}" if self.root else literal,
+                        f"{self.collection_root}/{literal}" if self.collection_root else literal,
                         literal,
                     )
                 ]

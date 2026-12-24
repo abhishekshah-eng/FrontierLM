@@ -1,16 +1,19 @@
-"""Detecting the dataset inside an archive, and checking every reference against the index.
+"""Detecting the datasets inside an archive, and checking every reference against the index.
 
-The uploaded ZIP is one dataset. Detection is a proposal the user reviews; judgement calls are
-recorded as flags instead of being applied silently.
+Collection → Datasets → Files/Assets. Detection is a deterministic proposal the user reviews:
 
-1. Ignore junk (__MACOSX, ._*, .DS_Store…). The dataset root is the single folder the ZIP is
-   wrapped in, or the archive root.
-2. Every JSONL file under the root, at any depth, is a split named after the file
-   ('test.jsonl' → 'test'). Files sharing a name get their folder path in the split
-   ('a/train.jsonl' → 'a.train'). No folder or file names are special.
-3. Every other file under the root belongs to the dataset too, in one asset namespace: records
-   may reference any of them by a path relative to their own file or to the root.
-4. Sample references to find the fields that hold paths and the prefix rules that map absolute
+1. Ignore junk (__MACOSX, ._*, .DS_Store…). The collection root is the single folder the ZIP is
+   wrapped in, or the archive root. It is always a dataset (the *root dataset*), even when it
+   holds no JSONL files.
+2. Every other folder that directly contains JSONL files is a dataset too, at any depth. Its
+   parent is the nearest dataset folder above it. Folders without JSONL files are only folders.
+   No folder or file names are special.
+3. A dataset owns the JSONL files directly in its folder, each a split named after the file
+   ('Train Set.jsonl' → 'Train Set'). Other files belong to the nearest dataset folder above them;
+   a file never belongs to two datasets.
+4. Ownership doesn't limit references: a record may point at any file in the collection, by a
+   path relative to its own file, its dataset or the collection root (see the resolver).
+5. Sample references to find the fields that hold paths and the prefix rules that map absolute
    paths written on another machine into the archive.
 """
 
@@ -36,9 +39,10 @@ from frontierlm.modules.dataset_imports.collection.paths import (
     basename,
     common_dir,
     dirname,
+    folder_splits,
     normalize_ref,
-    split_label,
-    unique_splits,
+    relative_to,
+    under,
 )
 from frontierlm.modules.dataset_imports.collection.refs import detect_fields, iter_refs
 from frontierlm.modules.dataset_imports.collection.resolver import (
@@ -102,56 +106,87 @@ def sample_records(local: Path, limit: int = SAMPLE_RECORDS) -> list[dict[str, A
     return out
 
 
+def _dataset_key(root: str, collection_root: str, used: set[str]) -> str:
+    rel = relative_to(root, collection_root) if root != collection_root else ""
+    base = _slug(rel.replace("/", "-")) if rel else _slug(basename(root) or "root")
+    key, n = base, 2
+    while key in used:
+        key, n = f"{base[:76]}-{n}", n + 1
+    used.add(key)
+    return key
+
+
 def detect(index: FileIndex, local_jsonl: dict[str, Path]) -> dict[str, Any]:
-    """Proposed structure: one dataset rooted at the archive's wrapper folder, a split per file."""
+    """Proposed structure: the root dataset plus one dataset per folder holding JSONL files."""
     root = wrapper_root(index)
-    flags: list[str] = []
-    files = sorted(local_jsonl)
-    splits = unique_splits(files, root)
-    renamed = [p for p in files if splits[p] != split_label(p)]
-    if renamed:
-        flags.append(
-            f"{len(renamed)} JSONL files share a name with another file, so their splits include "
-            "the folder path ("
-            + ", ".join(f"{p} → {splits[p]}" for p in renamed[:3])
-            + (", …" if len(renamed) > 3 else "")
-            + ")."
-        )
+    by_dir: dict[str, list[str]] = defaultdict(list)
+    for p in sorted(local_jsonl):
+        by_dir[dirname(p)].append(p)
+    # every dataset folder, parents before children (sorted by depth, then path)
+    folders = sorted({root, *by_dir}, key=lambda d: (d.count("/") + (1 if d else 0), d))
+    folders = [d for d in folders if d == root or under(d, root)]
+    used: set[str] = set()
+    keys = {d: _dataset_key(d, root, used) for d in folders}
 
-    records: list[dict[str, Any]] = []
-    per_file = max(SAMPLE_RECORDS // max(min(len(files), 10), 1), 20)
-    for p in files[:10]:
-        records += sample_records(local_jsonl[p], per_file)
-    fields = detect_fields(records)
-    paths = [f["path"] for f in fields]
+    def parent_of(folder: str) -> str | None:
+        if folder == root:
+            return None
+        cur = dirname(folder)
+        while True:
+            if cur in keys and (cur == root or under(cur, root)):
+                return keys[cur]
+            if cur == root or not cur:
+                return keys[root]
+            cur = dirname(cur)
 
-    # sample references, archive-wide, for the prefix rules and the folders assets live in
     probe = ReferenceResolver(index, scope=None, root=root, allow_filename=False)
-    asset_dirs: Counter[str] = Counter()
-    pairs: list[tuple[str, str]] = []
-    for p in files[:10]:
-        for rec in sample_records(local_jsonl[p], per_file):
-            for _, ref, _ in iter_refs(rec, paths):
-                r = probe.resolve(ref, dirname(p))
-                if r.resolved and r.path:
-                    asset_dirs[dirname(r.path)] += 1
-                    if r.status == MatchStatus.SUFFIX_MATCH:
-                        norm = normalize_ref(ref).path
-                        if norm:
-                            pairs.append((norm, r.path))
-
-    name = basename(root) or "dataset"
-    dataset = {
-        "key": _slug(name),
-        "name": _title(name),
-        "root": root,
-        "files": [{"path": p, "split": splits[p], "subset": None, "include": True} for p in files],
-        "asset_fields": paths,
-        "detected_fields": fields,
-        "asset_dirs": sorted(asset_dirs),
-        "prefix_rules": detect_prefix_rules(pairs),
-    }
-    return {"wrapper": root, "datasets": [dataset] if files else [], "flags": flags}
+    datasets: list[dict[str, Any]] = []
+    for folder in folders:
+        files = by_dir.get(folder, [])
+        records: list[dict[str, Any]] = []
+        per_file = max(SAMPLE_RECORDS // max(min(len(files), 10), 1), 20)
+        for p in files[:10]:
+            records += sample_records(local_jsonl[p], per_file)
+        fields = detect_fields(records)
+        paths = [f["path"] for f in fields]
+        asset_dirs: Counter[str] = Counter()
+        pairs: list[tuple[str, str]] = []
+        for p in files[:10]:
+            for rec in sample_records(local_jsonl[p], per_file):
+                for _, ref, _ in iter_refs(rec, paths):
+                    r = probe.resolve(ref, dirname(p))
+                    if r.resolved and r.path:
+                        asset_dirs[dirname(r.path)] += 1
+                        if r.status == MatchStatus.SUFFIX_MATCH:
+                            norm = normalize_ref(ref).path
+                            if norm:
+                                pairs.append((norm, r.path))
+        splits = folder_splits(files)
+        name = basename(folder) or "dataset"
+        datasets.append(
+            {
+                "key": keys[folder],
+                "name": _title(name),
+                "root": folder,
+                "parent": parent_of(folder),
+                "is_root": folder == root,
+                "files": [{"path": p, "split": splits[p], "subset": None, "include": True} for p in files],
+                "asset_fields": paths,
+                "detected_fields": fields,
+                "asset_dirs": sorted(asset_dirs),
+                "prefix_rules": detect_prefix_rules(pairs),
+            }
+        )
+    flags: list[str] = []
+    outside = sorted(p for p in local_jsonl if not under(p, root) and dirname(p) != root)
+    if outside:
+        flags.append(f"{len(outside)} JSONL files are outside the collection folder and were skipped.")
+    if not by_dir.get(root):
+        flags.append(
+            f"The top folder '{root or '(archive root)'}' has no JSONL files: its dataset holds "
+            "only the files around the nested datasets."
+        )
+    return {"wrapper": root, "datasets": datasets, "flags": flags}
 
 
 def default_config(
@@ -165,6 +200,9 @@ def default_config(
                 key=d["key"],
                 name=d["name"],
                 root=d["root"],
+                parent=d["parent"],
+                is_root=d["is_root"],
+                include=d.get("include", True),
                 files=[CollectionFile(**f) for f in d["files"]],
                 asset_fields=d["asset_fields"],
                 mapping=mappings.get(d["key"]),
@@ -176,22 +214,31 @@ def default_config(
 
 
 def scope_of(config: CollectionConfig, position: int) -> int:
-    """A dataset's own scope number, or SHARED when it shares its root folder with another."""
+    """A dataset's own scope number (files it owns), or SHARED when its folder is shared by
+    several datasets (only in plans made before one-dataset-per-folder detection)."""
     d = config.datasets[position]
-    same = [i for i, x in enumerate(config.datasets) if x.include and x.root == d.root]
+    built = config.built()
+    same = [i for i, x in enumerate(config.datasets) if x in built and x.root == d.root]
     return position if same == [position] else SHARED
 
 
 def assign_scopes(index: FileIndex, config: CollectionConfig) -> dict[int, str]:
-    """Scope numbers per dataset (position in the config); roots shared by several datasets and
-    files outside every root are SHARED. Returns scope → dataset name (for hints)."""
+    """Ownership: every file goes to the deepest dataset folder that contains it (one owner per
+    file, never its ancestors too). Folders shared by several datasets and files outside every
+    dataset folder are SHARED. Returns scope → dataset name."""
+    built = config.built()
     by_root: dict[str, list[int]] = defaultdict(list)
     for i, d in enumerate(config.datasets):
-        if d.include:
+        if d in built:
             by_root[d.root].append(i)
     roots = [(root, ids[0] if len(ids) == 1 else SHARED) for root, ids in by_root.items()]
     index.assign_scopes(roots, unassigned=SHARED)
     return {i: d.name for i, d in enumerate(config.datasets)}
+
+
+def collection_root(config: CollectionConfig) -> str:
+    root = next((d.root for d in config.datasets if d.is_root), None)
+    return root if root is not None else common_dir([d.root for d in config.datasets] or [""])
 
 
 @dataclass
@@ -235,11 +282,13 @@ def build_resolver(
 ) -> ReferenceResolver:
     d = config.datasets[position]
     rs = config.resolver
-    scope = scope_of(config, position)
+    # one asset namespace: any dataset may use any file in the collection (ownership is only
+    # about which dataset a file is listed under)
     return ReferenceResolver(
         index,
-        scope=scope,
+        scope=None,
         root=d.root,
+        collection_root=collection_root(config),
         rules=make_rules([a.model_dump() for a in rs.aliases], auto_rules if rs.auto_prefix else []),
         manual=d.manual,
         case_sensitive=rs.case_sensitive,

@@ -20,6 +20,7 @@ from typing import Any
 
 from frontierlm.core.logging import get_logger
 from frontierlm.infra.storage import ObjectStore
+from frontierlm.modules.dataset_imports.collection import manifest
 from frontierlm.modules.dataset_imports.collection import structure as st
 from frontierlm.modules.dataset_imports.collection.config import CollectionConfig
 from frontierlm.modules.dataset_imports.collection.index import FileIndex
@@ -127,7 +128,7 @@ def run_checks(index: FileIndex, config: CollectionConfig, local: dict[str, Path
     names = st.assign_scopes(index, config)
     checks: dict[str, Any] = {}
     for i, d in enumerate(config.datasets):
-        if not d.include:
+        if not d.include or not any(f.include for f in d.files):
             continue
         rules = st.auto_rules_for(index, config, i, local)
         checks[d.key] = st.check_dataset(index, config, i, local, rules, names).to_dict()
@@ -205,6 +206,15 @@ def _sample_rows(
     return records, preview
 
 
+def _read_member(local_zip: Path, idx: FileIndex, row: dict[str, Any]) -> str:
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp, local_zip.open("rb") as fh:
+        target = Path(tmp) / "member"
+        extract_to(fh, idx.zip_entry(row), target)
+        return target.read_text(encoding="utf-8", errors="replace")
+
+
 # ---- entry points ---------------------------------------------------------------------------------
 async def inspect_collection(
     import_id: uuid.UUID,
@@ -233,9 +243,16 @@ async def inspect_collection(
     idx, stats, local = await asyncio.to_thread(build)
     try:
         detected = await asyncio.to_thread(st.detect, idx, local)
+        own = idx.by_path("/".join(p for p in (detected["wrapper"], manifest.FILE_NAME) if p))
+        if own and own["size"] <= 5 * 1024**2:  # a collection.yaml exported earlier: reuse its names
+            text = await asyncio.to_thread(_read_member, local_zip, idx, own)
+            detected["flags"] += manifest.apply_manifest(text, detected)
         cfg = st.default_config(name, detected, {})
         per_dataset: dict[str, Any] = {}
         for d in cfg.datasets:
+            if not d.files:  # a folder-only root dataset: no records, nothing to map
+                per_dataset[d.key] = {"schema": [], "preview_rows": [], "notes": []}
+                continue
             records, preview = await asyncio.to_thread(_sample_rows, d, local)
             mapping, notes, schema = suggest_for_dataset(records, [f.split for f in d.files], d.asset_fields)
             d.mapping = mapping
@@ -244,6 +261,7 @@ async def inspect_collection(
         for key, chk in checks.items():
             per_dataset[key]["total_rows"] = chk["records"]
         inspection = await _finish(import_id, idx, local, workdir, store, checks)
+        first = next((d for d in cfg.datasets if d.files), None)
         inspection |= {
             "mode": "collection",
             "archive": {"name": archive["name"], "size": archive["size"], "sha256": archive.get("sha256")},
@@ -264,8 +282,8 @@ async def inspect_collection(
                 "unsupported_method": stats.unsupported_method,
             },
             # the generic preview/schema fields stay populated for the first dataset
-            "schema": per_dataset[cfg.datasets[0].key]["schema"] if cfg.datasets else [],
-            "preview_rows": per_dataset[cfg.datasets[0].key]["preview_rows"] if cfg.datasets else [],
+            "schema": per_dataset[first.key]["schema"] if first else [],
+            "preview_rows": per_dataset[first.key]["preview_rows"] if first else [],
             "data_files": [
                 {"name": p, "format": "jsonl", "size": None, "split_hint": None, "rows": None}
                 for p in sorted(local)
@@ -336,7 +354,7 @@ async def recheck(
                 out["datasets"][key]["total_rows"] = chk["records"]
         # datasets the user split off or created need sample rows for their mapping step
         for d in config.datasets:
-            if d.key not in out.setdefault("datasets", {}):
+            if d.key not in out.setdefault("datasets", {}) and d.files:
                 records, preview = await asyncio.to_thread(_sample_rows, d, local)
                 mapping, notes, schema = suggest_for_dataset(
                     records, [f.split for f in d.files], d.asset_fields
