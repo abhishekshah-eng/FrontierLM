@@ -111,7 +111,8 @@ class ExternalService:
         for s in rows:
             total, linked = models.get(s.id, (0, 0))
             nxt = None
-            if s.enabled and s.schedule_hours and s.connector != MANUAL_SOURCE:
+            configured = bool(settings.resolve_secret(s.credential_ref)) if s.credential_ref else True
+            if s.enabled and configured and s.schedule_hours and s.connector != MANUAL_SOURCE:
                 nxt = (
                     (s.last_sync_at + timedelta(hours=s.schedule_hours))
                     if s.last_sync_at
@@ -131,9 +132,7 @@ class ExternalService:
                     runner=s.runner,
                     default_provenance=s.default_provenance,
                     credential_ref=s.credential_ref,
-                    credential_configured=bool(settings.resolve_secret(s.credential_ref))
-                    if s.credential_ref
-                    else True,
+                    credential_configured=configured,
                     enabled=s.enabled,
                     schedule_hours=s.schedule_hours,
                     origin=s.origin,
