@@ -371,7 +371,7 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
               }
             />
             <div className="space-y-5 p-5">{provider.fields.map(fieldInput)}</div>
-            <div className="flex flex-wrap items-center gap-3 border-t border-line bg-[#faf9f6] px-5 py-4">
+            <div className="flex flex-wrap items-center gap-3 border-t border-line bg-subtle px-5 py-4">
               <Button
                 type="button"
                 variant="secondary"
@@ -489,7 +489,7 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
             />
           </dl>
         </Card>
-        <div className="flex gap-3 rounded-lg border border-line bg-[#faf9f6] p-4 text-xs leading-relaxed text-stone-600">
+        <div className="flex gap-3 rounded-lg border border-line bg-subtle p-4 text-xs leading-relaxed text-stone-600">
           <Lock className="mt-0.5 h-4 w-4 shrink-0 text-stone-400" />
           <p>
             {vertex
