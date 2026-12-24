@@ -26,15 +26,14 @@ interface Form {
   endpoint_url: string;
   api_version: string;
   organization: string;
+  client_id: string;
+  client_secret: string;
+  refresh_token: string;
+  project_id: string;
+  location: string;
   display_name: string;
-  identifier: string;
-  slug: string;
   description: string;
   context_window: string;
-  input_price: string;
-  output_price: string;
-  rate_limit_rpm: string;
-  max_concurrency: string;
 }
 
 const EMPTY: Form = {
@@ -44,30 +43,29 @@ const EMPTY: Form = {
   endpoint_url: "",
   api_version: "",
   organization: "",
+  client_id: "",
+  client_secret: "",
+  refresh_token: "",
+  project_id: "",
+  location: "",
   display_name: "",
-  identifier: "",
-  slug: "",
   description: "",
   context_window: "",
-  input_price: "",
-  output_price: "",
-  rate_limit_rpm: "",
-  max_concurrency: "4",
 };
+
+/** Fields that together are the provider's secret (entered on the form or read from one env var). */
+const SECRET_FIELDS = new Set(["api_key", "client_id", "client_secret", "refresh_token"]);
 
 const ENV_DEFAULT: Record<string, string> = {
   gemini: "GEMINI_API_KEY",
   openai: "OPENAI_API_KEY",
   anthropic: "ANTHROPIC_API_KEY",
   azure_openai: "AZURE_OPENAI_API_KEY",
+  vertex_ai: "VERTEX_AI_CREDENTIALS",
 };
 
 const num = (v: string) => (v.trim() === "" ? null : Number(v));
 const errorText = (e: unknown) => (e instanceof ApiError || e instanceof Error ? e.message : String(e));
-
-function slugify(text: string) {
-  return text.toLowerCase().replace(/[^a-z0-9\-_.]+/g, "-").replace(/^[-_.]+|[-_.]+$/g, "").slice(0, 99);
-}
 
 export function AddModelPage() {
   const providers = useProviders();
@@ -91,7 +89,7 @@ export function AddModelPage() {
 
       <section>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">1 · Choose a provider</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {providers.data!.map((p) => {
             const active = p.id === selected?.id;
             return (
@@ -145,17 +143,29 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
 
+  const vertex = provider.id === "vertex_ai";
+  const typed = keyMode === "paste";
   const connection: ProviderConnection = {
     provider: provider.id,
-    api_key: keyMode === "paste" ? form.api_key.trim() || null : null,
-    credential_env: keyMode === "env" ? form.credential_env.trim() || null : null,
+    api_key: typed && !vertex ? form.api_key.trim() || null : null,
+    credential_env: !typed ? form.credential_env.trim() || null : null,
     model_id: form.model_id.trim(),
     endpoint_url: form.endpoint_url.trim() || null,
     api_version: form.api_version.trim() || null,
     organization: form.organization.trim() || null,
+    ...(vertex
+      ? {
+          client_id: typed ? form.client_id.trim() || null : null,
+          client_secret: typed ? form.client_secret.trim() || null : null,
+          refresh_token: typed ? form.refresh_token.trim() || null : null,
+          project_id: form.project_id.trim() || null,
+          location: form.location.trim() || null,
+        }
+      : {}),
   };
   const signature = JSON.stringify(connection);
-  const hasKey = keyMode === "paste" ? !!connection.api_key : !!connection.credential_env;
+  const secretFields = provider.fields.filter((f) => SECRET_FIELDS.has(f.key));
+  const hasKey = typed ? secretFields.every((f) => form[f.key].trim()) : !!connection.credential_env;
   const tested = test?.signature === signature ? test.result : null;
 
   const listModels = useMutation({
@@ -171,14 +181,8 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
       registryApi.createIntegration({
         ...connection,
         display_name: form.display_name.trim(),
-        identifier: form.identifier.trim() || null,
-        slug: form.slug.trim() || null,
         description: form.description.trim(),
         context_window: num(form.context_window),
-        input_price_per_mtok: num(form.input_price),
-        output_price_per_mtok: num(form.output_price),
-        rate_limit_rpm: num(form.rate_limit_rpm),
-        max_concurrency: Number(form.max_concurrency) || 4,
       }),
     onSuccess: (m) => {
       void qc.invalidateQueries({ queryKey: queryKeys.models });
@@ -194,23 +198,23 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
   }, [form.model_id, picked?.id]);
 
   const sortedModels = useMemo(() => models ?? [], [models]);
-  const missing = provider.fields.filter((f) => f.required && f.key !== "api_key" && !form[f.key].trim());
+  const missing = provider.fields.filter((f) => f.required && !SECRET_FIELDS.has(f.key) && !form[f.key].trim());
   const canTest = hasKey && missing.length === 0;
   const canSave = canTest && form.display_name.trim().length > 0;
-  const autoSlug = slugify(provider.id === "azure_openai" ? form.display_name : form.model_id);
-  const autoIdentifier = `${form.slug.trim() || autoSlug || "model"}@${provider.id}`;
+  const keyNoun = vertex ? "the client ID, client secret and refresh token" : "an API key";
+  const modelLabel = provider.id === "azure_openai" ? "Deployment name" : "Identifier (model ID)";
 
   const fieldInput = (f: ProviderField) => {
-    if (f.key === "api_key") return <div key={f.key}>{renderKey()}</div>;
+    if (SECRET_FIELDS.has(f.key)) return f === secretFields[0] ? <div key="credentials">{renderKey()}</div> : null;
     if (f.key === "model_id" && provider.lists_models) {
       return (
         <Field
           key={f.key}
-          label={`${f.label}${f.required ? "" : " (optional)"}`}
+          label={modelLabel}
           hint={
             models
-              ? `${models.length} models available to this key. You can also type a model ID.`
-              : "Load the models your key can use, or type a model ID."
+              ? `${models.length} models available. Pick one or type the full model ID.`
+              : `The provider's full model ID, e.g. ${f.placeholder}. Load the list or type it.`
           }
         >
           <div className="flex gap-2">
@@ -228,7 +232,7 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
               loading={listModels.isPending}
               className="shrink-0 whitespace-nowrap"
               onClick={() => listModels.mutate()}
-              title={hasKey ? "List the models this key can use" : "Enter an API key first"}
+              title={hasKey ? "List the models you can use" : `Enter ${keyNoun} first`}
             >
               <RefreshCw className="h-4 w-4" /> {models ? "Reload" : "Load models"}
             </Button>
@@ -246,7 +250,11 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
       );
     }
     return (
-      <Field key={f.key} label={`${f.label}${f.required ? "" : " (optional)"}`} hint={f.help || undefined}>
+      <Field
+        key={f.key}
+        label={f.key === "model_id" ? modelLabel : `${f.label}${f.required ? "" : " (optional)"}`}
+        hint={f.help || undefined}
+      >
         <input
           className={clsx(inputClass, "w-full", f.key !== "organization" && "font-mono")}
           type={f.kind === "url" ? "url" : "text"}
@@ -262,17 +270,41 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
     return (
       <div>
         <div className="mb-1.5 flex items-center justify-between">
-          <span className="text-sm font-medium text-stone-800">API key</span>
+          <span className="text-sm font-medium text-stone-800">{vertex ? "OAuth credentials" : "API key"}</span>
           <Tabs
             tabs={[
-              { value: "paste", label: "Paste key" },
+              { value: "paste", label: vertex ? "Enter credentials" : "Paste key" },
               { value: "env", label: "Environment variable" },
             ]}
             value={keyMode}
             onChange={setKeyMode}
           />
         </div>
-        {keyMode === "paste" ? (
+        {keyMode === "paste" && vertex ? (
+          <div className="grid gap-3 sm:grid-cols-3">
+            {secretFields.map((f) => (
+              <label key={f.key} className="block">
+                <span className="mb-1 block text-xs font-medium text-stone-600">{f.label}</span>
+                <input
+                  className={clsx(inputClass, "w-full font-mono")}
+                  type={f.kind === "secret" && !showKey ? "password" : "text"}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder={f.placeholder}
+                  value={form[f.key]}
+                  onChange={(e) => set(f.key, e.target.value)}
+                />
+              </label>
+            ))}
+            <button
+              type="button"
+              onClick={() => setShowKey((v) => !v)}
+              className="flex items-center gap-1 text-xs text-stone-500 hover:text-stone-800 sm:col-span-3"
+            >
+              {showKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />} {showKey ? "Hide" : "Show"} secret and token
+            </button>
+          </div>
+        ) : keyMode === "paste" ? (
           <div className="relative">
             <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
             <input
@@ -296,7 +328,7 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
         ) : (
           <input
             className={clsx(inputClass, "w-full font-mono")}
-            placeholder="GEMINI_API_KEY"
+            placeholder={ENV_DEFAULT[provider.id] ?? "API_KEY"}
             value={form.credential_env}
             onChange={(e) => set("credential_env", e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ""))}
           />
@@ -304,11 +336,13 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
         <span className="mt-1 block text-xs text-stone-500">
           {keyMode === "paste" ? (
             <>
-              Encrypted before it's stored and never shown again.{" "}
+              Encrypted before {vertex ? "they're" : "it's"} stored and never shown again.{" "}
               <a href={provider.key_url} target="_blank" rel="noreferrer" className="link">
-                Get a key <ArrowUpRight className="inline h-3 w-3" />
+                {vertex ? "Google Cloud credentials" : "Get a key"} <ArrowUpRight className="inline h-3 w-3" />
               </a>
             </>
+          ) : vertex ? (
+            "Name of a variable in the server's .env holding the credentials JSON. Only the name is saved."
           ) : (
             "Name of a variable set in the server's .env. Only the name is saved."
           )}
@@ -350,7 +384,7 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
               </Button>
               {!canTest && (
                 <span className="text-xs text-stone-500">
-                  {!hasKey ? "Enter an API key" : `Fill in ${missing.map((f) => f.label.toLowerCase()).join(", ")}`} to test.
+                  {!hasKey ? `Enter ${keyNoun}` : `Fill in ${missing.map((f) => f.label.toLowerCase()).join(", ")}`} to test.
                 </span>
               )}
               {test && test.signature !== signature && (
@@ -367,7 +401,7 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">3 · Name and details</h2>
           <Card>
             <div className="grid gap-5 p-5 sm:grid-cols-2">
-              <Field label="Display name" hint="Shown on the leaderboard and model pages.">
+              <Field label="Display name" hint="Shown on the leaderboard and model pages. Defaults to the model's name.">
                 <input
                   className={clsx(inputClass, "w-full")}
                   placeholder="Gemini 2.5 Flash"
@@ -378,34 +412,6 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
                   }}
                 />
               </Field>
-              <Field
-                label="Identifier (optional)"
-                hint={
-                  <>
-                    Your own name for this connection, e.g. <span className="font-mono">gemini-flash-prod</span>. Shown when
-                    picking models for an experiment. Default: <span className="font-mono">{autoIdentifier}</span>
-                  </>
-                }
-              >
-                <input
-                  className={clsx(inputClass, "w-full font-mono")}
-                  placeholder={autoIdentifier}
-                  value={form.identifier}
-                  onChange={(e) => set("identifier", e.target.value)}
-                  maxLength={150}
-                />
-              </Field>
-              <Field
-                label="Model slug (optional)"
-                hint="URL name of the model. If it already exists, this connection is added to that model."
-              >
-                <input
-                  className={clsx(inputClass, "w-full font-mono")}
-                  placeholder={autoSlug || "gemini-2.5-flash"}
-                  value={form.slug}
-                  onChange={(e) => set("slug", slugify(e.target.value))}
-                />
-              </Field>
               <Field label="Context window (optional)" hint="Tokens. Filled in from the model list when known.">
                 <input
                   className={clsx(inputClass, "w-full tabular-nums")}
@@ -413,41 +419,6 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
                   placeholder="1048576"
                   value={form.context_window}
                   onChange={(e) => set("context_window", e.target.value.replace(/\D/g, ""))}
-                />
-              </Field>
-              <Field label="Input price (optional)" hint="USD per 1M input tokens, for cost estimates.">
-                <input
-                  className={clsx(inputClass, "w-full tabular-nums")}
-                  inputMode="decimal"
-                  placeholder="0.30"
-                  value={form.input_price}
-                  onChange={(e) => set("input_price", e.target.value.replace(/[^\d.]/g, ""))}
-                />
-              </Field>
-              <Field label="Output price (optional)" hint="USD per 1M output tokens.">
-                <input
-                  className={clsx(inputClass, "w-full tabular-nums")}
-                  inputMode="decimal"
-                  placeholder="2.50"
-                  value={form.output_price}
-                  onChange={(e) => set("output_price", e.target.value.replace(/[^\d.]/g, ""))}
-                />
-              </Field>
-              <Field label="Rate limit (optional)" hint="Requests per minute this key may send.">
-                <input
-                  className={clsx(inputClass, "w-full tabular-nums")}
-                  inputMode="numeric"
-                  placeholder="No limit"
-                  value={form.rate_limit_rpm}
-                  onChange={(e) => set("rate_limit_rpm", e.target.value.replace(/\D/g, ""))}
-                />
-              </Field>
-              <Field label="Max concurrency" hint="Requests in flight at once during a run.">
-                <input
-                  className={clsx(inputClass, "w-full tabular-nums")}
-                  inputMode="numeric"
-                  value={form.max_concurrency}
-                  onChange={(e) => set("max_concurrency", e.target.value.replace(/\D/g, ""))}
                 />
               </Field>
               <div className="sm:col-span-2">
@@ -482,18 +453,23 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
           <CardHeader title="Summary" />
           <dl className="divide-y divide-line text-sm">
             <Row label="Provider" value={provider.name} />
-            <Row label="Model" value={form.model_id || "—"} mono />
-            <Row label="Identifier" value={form.identifier.trim() || autoIdentifier} mono />
+            <Row label={provider.id === "azure_openai" ? "Deployment" : "Identifier"} value={form.model_id || "—"} mono />
+            <Row label="Display name" value={form.display_name || "—"} />
+            {vertex && <Row label="Project" value={form.project_id ? `${form.project_id} · ${form.location || "us-central1"}` : "—"} mono />}
             <Row
-              label="API key"
+              label={vertex ? "Credentials" : "API key"}
               value={
                 keyMode === "env"
                   ? form.credential_env
                     ? `env ${form.credential_env}`
                     : "—"
-                  : form.api_key
-                    ? `••••${form.api_key.trim().slice(-4)}`
-                    : "—"
+                  : vertex
+                    ? hasKey
+                      ? `OAuth ${form.client_id.trim().slice(0, 12)}…`
+                      : "—"
+                    : form.api_key
+                      ? `••••${form.api_key.trim().slice(-4)}`
+                      : "—"
               }
               mono
             />
@@ -516,8 +492,9 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
         <div className="flex gap-3 rounded-lg border border-line bg-[#faf9f6] p-4 text-xs leading-relaxed text-stone-600">
           <Lock className="mt-0.5 h-4 w-4 shrink-0 text-stone-400" />
           <p>
-            Pasted keys are encrypted before they're stored. The app never sends them back to your browser: you'll only see
-            the last four characters.
+            {vertex
+              ? "The client secret and refresh token are encrypted before they're stored and never sent back to your browser. Workers swap the refresh token for a short-lived access token when they call Vertex AI."
+              : "Pasted keys are encrypted before they're stored. The app never sends them back to your browser: you'll only see the last four characters."}
           </p>
         </div>
       </aside>
