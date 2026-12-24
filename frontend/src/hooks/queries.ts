@@ -31,6 +31,7 @@ export const queryKeys = {
   hfDescribe: (repo: string) => ["hf", "describe", repo] as const,
   prompts: ["prompts"] as const,
   models: ["models"] as const,
+  providers: ["providers"] as const,
   model: (slug: string) => ["models", slug] as const,
   configs: (q: object = {}) => ["inference-configs", q] as const,
   config: (key: string) => ["inference-configs", "detail", key] as const,
@@ -117,6 +118,8 @@ export const useHfDescribe = (repo: string | null) =>
 
 export const usePrompts = () => useQuery({ queryKey: queryKeys.prompts, queryFn: promptsApi.list });
 export const useModels = () => useQuery({ queryKey: queryKeys.models, queryFn: registryApi.models });
+export const useProviders = () =>
+  useQuery({ queryKey: queryKeys.providers, queryFn: registryApi.providers, staleTime: Infinity });
 export const useModel = (slug: string) =>
   useQuery({ queryKey: queryKeys.model(slug), queryFn: () => registryApi.model(slug) });
 export const useInferenceConfigs = (q: { model?: string; provider?: string } = {}) =>

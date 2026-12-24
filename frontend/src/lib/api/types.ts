@@ -724,3 +724,70 @@ export interface Overview {
   evaluated_runs: number;
   samples_scored: number;
 }
+
+// ---- provider integrations ("Add model") ----------------------------------------------------------
+export type ProviderId = "gemini" | "openai" | "anthropic" | "azure_openai";
+
+export interface ProviderField {
+  key: "api_key" | "model_id" | "endpoint_url" | "api_version" | "organization";
+  label: string;
+  kind: "text" | "secret" | "url" | "select";
+  required: boolean;
+  placeholder: string;
+  help: string;
+  default: string | null;
+}
+
+export interface ProviderInfo {
+  id: ProviderId;
+  name: string;
+  vendor: string;
+  adapter: string;
+  description: string;
+  docs_url: string;
+  key_url: string;
+  lists_models: boolean;
+  fields: ProviderField[];
+}
+
+export interface ProviderConnection {
+  provider: ProviderId;
+  api_key?: string | null;
+  credential_env?: string | null;
+  model_id: string;
+  endpoint_url?: string | null;
+  api_version?: string | null;
+  organization?: string | null;
+}
+
+export interface ProviderModel {
+  id: string;
+  label: string;
+  context_window?: number | null;
+  description?: string;
+}
+
+export interface ConnectionTest {
+  ok: boolean;
+  latency_ms: number;
+  model_version?: string | null;
+  reply?: string;
+  finish_reason?: string;
+  input_tokens?: number | null;
+  output_tokens?: number | null;
+  code?: string;
+  message?: string;
+  status_code?: number | null;
+}
+
+export interface IntegrationCreate extends ProviderConnection {
+  display_name: string;
+  slug?: string | null;
+  identifier?: string | null;
+  description?: string;
+  context_window?: number | null;
+  input_price_per_mtok?: number | null;
+  output_price_per_mtok?: number | null;
+  rate_limit_rpm?: number | null;
+  max_concurrency: number;
+}
