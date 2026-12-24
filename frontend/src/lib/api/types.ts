@@ -726,12 +726,22 @@ export interface Overview {
 }
 
 // ---- provider integrations ("Add model") ----------------------------------------------------------
-export type ProviderId = "gemini" | "openai" | "anthropic" | "azure_openai";
+export type ProviderId = "gemini" | "vertex_ai" | "openai" | "anthropic" | "azure_openai";
 
 export interface ProviderField {
-  key: "api_key" | "model_id" | "endpoint_url" | "api_version" | "organization";
+  key:
+    | "api_key"
+    | "model_id"
+    | "endpoint_url"
+    | "api_version"
+    | "organization"
+    | "client_id"
+    | "client_secret"
+    | "refresh_token"
+    | "project_id"
+    | "location";
   label: string;
-  kind: "text" | "secret" | "url" | "select";
+  kind: "text" | "secret" | "url" | "select" | "textarea";
   required: boolean;
   placeholder: string;
   help: string;
@@ -758,6 +768,12 @@ export interface ProviderConnection {
   endpoint_url?: string | null;
   api_version?: string | null;
   organization?: string | null;
+  /** Vertex AI: OAuth user credentials and where to run */
+  client_id?: string | null;
+  client_secret?: string | null;
+  refresh_token?: string | null;
+  project_id?: string | null;
+  location?: string | null;
 }
 
 export interface ProviderModel {
@@ -780,14 +796,9 @@ export interface ConnectionTest {
   status_code?: number | null;
 }
 
+/** Saving a model: ``model_id`` is its identifier, the provider's full model id. */
 export interface IntegrationCreate extends ProviderConnection {
   display_name: string;
-  slug?: string | null;
-  identifier?: string | null;
   description?: string;
   context_window?: number | null;
-  input_price_per_mtok?: number | null;
-  output_price_per_mtok?: number | null;
-  rate_limit_rpm?: number | null;
-  max_concurrency: number;
 }
