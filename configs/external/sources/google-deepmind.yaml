@@ -1,0 +1,20 @@
+# Google DeepMind's results tables on its Gemini page: Gemini models next to the competitors
+# Google compares them with. Gemini rows are lab-reported; GPT/Claude rows are "reported by
+# Google". The page shows only current models, so older rows are kept (keep_missing).
+slug: google-deepmind
+name: Google DeepMind (model pages)
+description: Benchmark tables Google publishes for its Gemini models, including the rivals it compares against.
+homepage: https://deepmind.google/models/gemini/
+logo: /logos/labs/google.svg
+license: Google's published results (cite the page)
+citation: "Google DeepMind, Gemini model page (deepmind.google/models/gemini)."
+runner: Google
+provenance: lab
+schedule_hours: 24
+connector: matrix
+config:
+  pages:
+  - url: https://deepmind.google/models/gemini/
+  reported_by: google
+  keep_missing: true
+  source_label: Gemini model page

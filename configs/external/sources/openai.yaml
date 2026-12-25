@@ -1,0 +1,23 @@
+# OpenAI's simple-evals README: OpenAI's own numbers for its models (MMLU, GPQA, MATH, HumanEval,
+# MGSM, DROP, SimpleQA), one model per row. OpenAI's launch posts show charts, not tables.
+slug: openai
+name: OpenAI (simple-evals)
+description: OpenAI's published results for its models from the simple-evals repository.
+homepage: https://github.com/openai/simple-evals
+logo: /logos/labs/openai.svg
+license: MIT
+citation: "OpenAI simple-evals (github.com/openai/simple-evals), MIT."
+runner: OpenAI
+provenance: lab
+schedule_hours: 24
+connector: matrix
+config:
+  pages:
+  - url: https://raw.githubusercontent.com/openai/simple-evals/main/README.md
+    link: https://github.com/openai/simple-evals
+  orientation: models_in_rows
+  reported_by: openai
+  keep_missing: true
+  # 'o3-high' → model 'o3', setting 'high'
+  model_pattern: '^(?P<model>.+?)-(?P<setting>minimal|low|medium|high|xhigh)$'
+  source_label: simple-evals README

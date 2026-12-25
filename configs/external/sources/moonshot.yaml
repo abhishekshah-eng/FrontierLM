@@ -1,0 +1,26 @@
+# Moonshot AI (Kimi model cards): the results tables in the lab's newest Hugging Face model cards. The lab's own models
+# are lab-reported; the rivals in the same table are "reported by" it. Older cards drop out of
+# the newest-N window, so their rows are kept (keep_missing).
+slug: moonshot
+name: Moonshot AI (Kimi model cards)
+description: Benchmark tables in Moonshot AI's Kimi model cards, including the rivals it compares against.
+homepage: https://huggingface.co/moonshotai
+logo: /logos/labs/moonshot.png
+license: See each model card
+citation: "Moonshot AI, model cards on Hugging Face (huggingface.co/moonshotai)."
+runner: Moonshot AI
+provenance: lab
+schedule_hours: 24
+connector: matrix
+config:
+  huggingface:
+    authors: [moonshotai]
+    include: ["Kimi-*"]
+    exclude: ["*FP8*", "*fp8*", "*GGUF*", "*gguf*", "*AWQ*", "*GPTQ*", "*Int4*", "*Int8*", "*MLX*", "*-Base*", "*-BF16*", "*-bf16*"]
+    limit: 8
+  reported_by: moonshot
+  keep_missing: true
+  # 'GPT 5.6 Sol (max)' → model 'GPT 5.6 Sol', setting 'max'
+  model_pattern: '^(?P<model>.+?)\s*\((?P<setting>[^()]*)\)$'
+  exclude_benchmarks: ["*internal*"]
+  source_label: Hugging Face model card
