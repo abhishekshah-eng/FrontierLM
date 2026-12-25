@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import fnmatch
 import re
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any, ClassVar
@@ -51,6 +51,7 @@ class FetchContext:
     http: httpx.AsyncClient
     source_slug: str
     api_key: str | None = None
+    is_model: Callable[[str], bool] | None = None  # does a name belong to a known lab's model?
 
 
 class ConnectorSettings(BaseModel):
@@ -62,6 +63,14 @@ class ConnectorSettings(BaseModel):
         "e.g. '^(?P<model>.+?) \\((?P<setting>FC|Prompt)\\)$' splits 'Gemini-2.5-Flash (FC)'",
     )
 
+    reported_by: str | None = Field(
+        None,
+        description="A lab (catalog key or name) whose own tables these are: its models' rows are "
+        "lab-reported, other labs' rows are 'reported by' it",
+    )
+    keep_missing: bool = Field(
+        False, description="Keep results the source stops showing (model pages drop older models)"
+    )
     skip_models: list[str] = Field(
         default_factory=list, description="Globs over model names that aren't models, e.g. 'Human baseline*'"
     )

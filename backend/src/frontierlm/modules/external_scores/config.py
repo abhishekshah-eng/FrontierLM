@@ -66,6 +66,9 @@ class LabSpec(_Strict):
     name: str
     aliases: list[str] = Field(default_factory=list, description="Names sources use, e.g. 'Google DeepMind'")
     domains: list[str] = Field(default_factory=list, description="Official domains, e.g. 'deepmind.google'")
+    model_patterns: list[str] = Field(
+        default_factory=list, description="Globs (any case) on model names, e.g. 'gemini*': whose model it is"
+    )
     logo: str | None = None
     homepage: str | None = None
 

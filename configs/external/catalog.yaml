@@ -42,6 +42,7 @@ labs:
   - Google DeepMind
   - DeepMind
   - Google AI
+  model_patterns: ["gemini*", "gemma*"]
   domains:
   - google.com
   - blog.google
@@ -53,12 +54,14 @@ labs:
   homepage: https://deepmind.google
 - key: openai
   name: OpenAI
+  model_patterns: ["gpt*", "chatgpt*", "o1*", "o3*", "o4*", "o5*"]
   domains:
   - openai.com
   logo: /logos/labs/openai.svg
   homepage: https://openai.com
 - key: anthropic
   name: Anthropic
+  model_patterns: ["claude*", "opus *", "sonnet *", "haiku *", "fable *", "opus-*", "sonnet-*", "fable-*"]
   domains:
   - anthropic.com
   - claude.com
@@ -71,6 +74,7 @@ labs:
   - Facebook
   - Facebook AI Research
   - FAIR
+  model_patterns: ["llama*", "muse*"]
   domains:
   - meta.com
   - ai.meta.com
@@ -80,12 +84,14 @@ labs:
   homepage: https://ai.meta.com
 - key: xai
   name: xAI
+  model_patterns: ["grok*"]
   domains:
   - x.ai
   logo: /logos/labs/xai.png
   homepage: https://x.ai
 - key: deepseek
   name: DeepSeek
+  model_patterns: ["deepseek*", "ds-v*", "ds v*"]
   domains:
   - deepseek.com
   logo: /logos/labs/deepseek.png
@@ -96,6 +102,7 @@ labs:
   - Qwen
   - Alibaba Cloud
   - Alibaba Qwen
+  model_patterns: ["qwen*", "qwq*"]
   domains:
   - qwen.ai
   - qwenlm.github.io
@@ -106,18 +113,21 @@ labs:
   name: Mistral AI
   aliases:
   - Mistral
+  model_patterns: ["mistral*", "magistral*", "devstral*", "codestral*", "ministral*"]
   domains:
   - mistral.ai
   logo: /logos/labs/mistral.svg
   homepage: https://mistral.ai
 - key: microsoft
   name: Microsoft
+  model_patterns: ["phi-*", "mai-*"]
   domains:
   - microsoft.com
   logo: /logos/labs/microsoft.svg
   homepage: https://www.microsoft.com/ai
 - key: nvidia
   name: NVIDIA
+  model_patterns: ["nemotron*", "llama-*nemotron*"]
   domains:
   - nvidia.com
   logo: /logos/labs/nvidia.svg
@@ -127,6 +137,7 @@ labs:
   aliases:
   - AWS
   - Amazon Web Services
+  model_patterns: ["nova *", "amazon nova*", "amazon.nova*", "nova-*"]
   domains:
   - amazon.science
   - aboutamazon.com
@@ -138,6 +149,7 @@ labs:
   aliases:
   - Moonshot
   - Kimi
+  model_patterns: ["kimi*"]
   domains:
   - moonshot.ai
   - kimi.com
@@ -149,6 +161,7 @@ labs:
   - Zhipu AI
   - Zhipu
   - ZAI
+  model_patterns: ["glm*"]
   domains:
   - z.ai
   - zhipuai.cn
@@ -156,6 +169,7 @@ labs:
   homepage: https://z.ai
 - key: minimax
   name: MiniMax
+  model_patterns: ["minimax*"]
   domains:
   - minimax.io
   - minimaxi.com
@@ -163,6 +177,7 @@ labs:
   homepage: https://www.minimax.io
 - key: cohere
   name: Cohere
+  model_patterns: ["command*"]
   domains:
   - cohere.com
   logo: /logos/labs/cohere.png

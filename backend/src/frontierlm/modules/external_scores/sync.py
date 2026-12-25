@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import fnmatch
 import hashlib
+import re
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -41,6 +42,7 @@ from frontierlm.modules.external_scores.models import (
     ExternalScore,
     ExternalSource,
     ExternalSyncRun,
+    Provenance,
     SyncStatus,
 )
 
@@ -235,7 +237,14 @@ async def _alias_map(session: AsyncSession) -> dict[str, ExternalBenchmark]:
         out[b.key] = b
         for a in b.aliases or []:
             out[a] = b
+    for b in (await session.scalars(select(ExternalBenchmark))).all():
+        out.setdefault(name_key(b.name), b)
     return out
+
+
+def name_key(name: str) -> str:
+    """'Terminal-Bench 4.1' and 'Terminal Bench 4.1' are one benchmark, whoever published it."""
+    return "name:" + re.sub(r"[^a-z0-9.]+", "", name.lower().replace("τ", "tau"))
 
 
 async def run_sync(run_id: uuid.UUID, http: httpx.AsyncClient | None = None) -> None:
@@ -308,7 +317,13 @@ async def _pull(run_id: uuid.UUID, http: httpx.AsyncClient) -> dict[str, Any]:
                 f"{source.name} needs an API key: add one on the Benchmark sources page "
                 f"(or set {source.credential_ref} in .env)"
             )
-        ctx = FetchContext(http=http, source_slug=source.slug, api_key=api_key)
+        labs = await LabIndex.load(session)
+        ctx = FetchContext(
+            http=http,
+            source_slug=source.slug,
+            api_key=api_key,
+            is_model=lambda name: labs.of_model(name) is not None,
+        )
 
         records: list[Record] = []
         async for rec in connector_cls().fetch(settings, ctx):
@@ -316,12 +331,16 @@ async def _pull(run_id: uuid.UUID, http: httpx.AsyncClient) -> dict[str, Any]:
                 split_model(rec, settings.model_pattern)
             if any(fnmatch.fnmatchcase(rec.model_name, p) for p in settings.skip_models):
                 continue
+            if not rec.lab and (lab := labs.of_model(rec.model_name)):
+                rec.lab = lab.name
+            if settings.reported_by:
+                labs.credit(rec, settings.reported_by)
             records.append(rec)
             if len(records) > MAX_RECORDS:
                 raise ValidationError(f"more than {MAX_RECORDS:,} results; narrow the source config")
 
         started = run.started_at or datetime.now(UTC)
-        stats = await _store(session, source, records, started)
+        stats = await _store(session, source, records, started, keep_missing=settings.keep_missing)
         stats["linked_models"] = await auto_match(session, source.id)
         run.status, run.finished_at, run.stats = SyncStatus.SUCCEEDED, datetime.now(UTC), stats
         source.last_status, source.last_error = SyncStatus.SUCCEEDED, None
@@ -330,12 +349,18 @@ async def _pull(run_id: uuid.UUID, http: httpx.AsyncClient) -> dict[str, Any]:
 
 
 async def _store(
-    session: AsyncSession, source: ExternalSource, records: list[Record], started: datetime
+    session: AsyncSession,
+    source: ExternalSource,
+    records: list[Record],
+    started: datetime,
+    *,
+    keep_missing: bool = False,
 ) -> dict[str, Any]:
     aliases = await _alias_map(session)
     labs = await LabIndex.load(session)
     for r in records:
-        labs.classify(r)
+        if r.provenance != Provenance.THIRD_PARTY:  # a lab's chart of another lab's model stays so
+            labs.classify(r)
     by_bench: dict[str, list[Record]] = defaultdict(list)
     for r in records:
         by_bench[r.benchmark_key].append(r)
@@ -344,7 +369,11 @@ async def _store(
     bench_ids: dict[str, uuid.UUID] = {}
     lower: dict[str, bool] = {}
     for key, recs in by_bench.items():
-        bench = aliases.get(f"{source.slug}:{key}") or aliases.get(discovered_key(source.slug, key))
+        bench = (
+            aliases.get(f"{source.slug}:{key}")
+            or aliases.get(discovered_key(source.slug, key))
+            or aliases.get(name_key(next((r.benchmark_name for r in recs if r.benchmark_name), None) or key))
+        )
         mult, unit = _scale_group(recs, bench.unit if bench else None)
         if bench is None:
             bench = ExternalBenchmark(
@@ -449,13 +478,16 @@ async def _store(
                 set_={**{c: getattr(stmt.excluded, c) for c in cols}, "last_seen_at": now, "updated_at": now},
             )
         )
-    # rows the source no longer publishes are removed (the source is the record of truth)
-    removed = await session.execute(
-        delete(ExternalScore).where(
-            ExternalScore.source_id == source.id,
-            or_(ExternalScore.last_seen_at.is_(None), ExternalScore.last_seen_at < started),
+    # rows the source no longer publishes are removed (the source is the record of truth),
+    # unless it only shows its latest (a lab's model page): then older rows stay, dated
+    removed = None
+    if not keep_missing:
+        removed = await session.execute(
+            delete(ExternalScore).where(
+                ExternalScore.source_id == source.id,
+                or_(ExternalScore.last_seen_at.is_(None), ExternalScore.last_seen_at < started),
+            )
         )
-    )
     await session.flush()
     return {
         "records": len(records),
@@ -463,7 +495,7 @@ async def _store(
         "benchmarks": len(by_bench),
         "new_benchmarks": new_benchmarks,
         "models": len(model_rows),
-        "removed": getattr(removed, "rowcount", 0) or 0,
+        "removed": (getattr(removed, "rowcount", 0) or 0) if removed is not None else 0,
     }
 
 

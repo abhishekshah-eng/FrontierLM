@@ -24,6 +24,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -80,6 +81,7 @@ class ExternalLab(Base):
     name: Mapped[str] = mapped_column(String(100))
     aliases: Mapped[list[Any]] = mapped_column(default=list)
     domains: Mapped[list[Any]] = mapped_column(default=list)
+    model_patterns: Mapped[list[Any]] = mapped_column(default=list, server_default=text("'[]'::jsonb"))
     logo: Mapped[str | None] = mapped_column(String(500))
     homepage: Mapped[str | None] = mapped_column(String(500))
 
