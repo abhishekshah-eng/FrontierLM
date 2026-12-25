@@ -2,6 +2,15 @@
 
 import { API_BASE, apiFetch } from "./client";
 import type {
+  ExternalBenchmark,
+  ExternalBenchmarkPatch,
+  ExternalCategory,
+  ExternalLab,
+  ExternalModel,
+  ExternalSource,
+  ExternalSyncRun,
+  Ledger,
+  ManualScoreIn,
   BenchmarkInfo,
   Dataset,
   DatasetImport,
@@ -120,6 +129,30 @@ export const registryApi = {
     apiFetch<ConnectionTest>("/providers/test", { method: "POST", body }),
   createIntegration: (body: IntegrationCreate) =>
     apiFetch<Model>("/integrations", { method: "POST", body }),
+};
+
+export const externalApi = {
+  ledger: (slug: string) => apiFetch<Ledger>(`/models/${slug}/ledger`),
+  sources: () => apiFetch<ExternalSource[]>("/external/sources"),
+  patchSource: (slug: string, body: { enabled?: boolean; schedule_hours?: number; clear_schedule?: boolean }) =>
+    apiFetch<ExternalSource[]>(`/external/sources/${slug}`, { method: "PATCH", body }),
+  saveKey: (slug: string, api_key: string) =>
+    apiFetch<ExternalSource[]>(`/external/sources/${slug}/key`, { method: "PUT", body: { api_key } }),
+  removeKey: (slug: string) => apiFetch<ExternalSource[]>(`/external/sources/${slug}/key`, { method: "DELETE" }),
+  sync: (slug: string) => apiFetch<ExternalSyncRun>(`/external/sources/${slug}/sync`, { method: "POST" }),
+  runs: (slug: string) => apiFetch<ExternalSyncRun[]>(`/external/sources/${slug}/runs`),
+  categories: () => apiFetch<ExternalCategory[]>("/external/categories"),
+  labs: () => apiFetch<ExternalLab[]>("/external/labs"),
+  benchmarks: (q: { q?: string; category?: string } = {}) =>
+    apiFetch<ExternalBenchmark[]>("/external/benchmarks", { query: q }),
+  patchBenchmark: (key: string, body: ExternalBenchmarkPatch) =>
+    apiFetch<ExternalBenchmark>(`/external/benchmarks/${encodeURIComponent(key)}`, { method: "PATCH", body }),
+  models: (q: { state?: string; source?: string; q?: string; limit?: number; offset?: number }) =>
+    apiFetch<Page<ExternalModel>>("/external/models", { query: q }),
+  link: (id: UUID, body: { model_slug?: string | null; ignore?: boolean }) =>
+    apiFetch<void>(`/external/models/${id}/link`, { method: "PUT", body }),
+  addScore: (body: ManualScoreIn) => apiFetch<{ id: UUID }>("/external/scores", { method: "POST", body }),
+  deleteScore: (id: UUID) => apiFetch<void>(`/external/scores/${id}`, { method: "DELETE" }),
 };
 
 export const configsApi = {

@@ -1,0 +1,28 @@
+# Berkeley Function-Calling Leaderboard (BFCL v4): tool use — single, parallel and multi-turn
+# calls, web search, memory, and knowing when not to call. Gorilla project, Apache-2.0.
+slug: bfcl
+name: Berkeley Function-Calling Leaderboard
+description: Function-calling accuracy by model, with native tool calls (FC) and prompted calls as separate settings.
+homepage: https://gorilla.cs.berkeley.edu/leaderboard.html
+logo: /logos/sources/bfcl.png
+license: Apache-2.0
+citation: "Berkeley Function-Calling Leaderboard (gorilla.cs.berkeley.edu), Patil et al."
+runner: UC Berkeley (Gorilla)
+provenance: benchmark
+schedule_hours: 24
+connector: csv_archive
+config:
+  url: https://gorilla.cs.berkeley.edu/data_overall.csv
+  columns: {model_key: [Model], model_name: [Model], lab: [Organization], score: [Overall Acc]}
+  # 'Gemini-2.5-Flash (FC)' → model 'Gemini-2.5-Flash', setting 'FC'
+  model_pattern: '^(?P<model>.+?)\s*\((?P<setting>[^()]+)\)$'
+  scores:
+  - {column: Overall Acc, benchmark: overall}
+  - {column: Non-Live AST Acc, benchmark: non_live}
+  - {column: Live Acc, benchmark: live}
+  - {column: Multi Turn Acc, benchmark: multi_turn}
+  - {column: Web Search Acc, benchmark: web_search}
+  - {column: Memory Acc, benchmark: memory}
+  - {column: Irrelevance Detection, benchmark: irrelevance}
+  rules:
+  - {match: "*", unit: "%", source_url: "https://gorilla.cs.berkeley.edu/leaderboard.html", source_label: BFCL leaderboard}

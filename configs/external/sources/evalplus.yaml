@@ -1,0 +1,25 @@
+# EvalPlus: HumanEval and MBPP with many more tests per problem (the "+" sets). Apache-2.0.
+slug: evalplus
+name: EvalPlus
+description: pass@1 on HumanEval(+) and MBPP(+), greedy decoding, from the EvalPlus leaderboard.
+homepage: https://evalplus.github.io/leaderboard.html
+logo: /logos/sources/evalplus.png
+license: Apache-2.0
+citation: "EvalPlus leaderboard (evalplus.github.io), Liu et al. 2023."
+runner: EvalPlus
+provenance: benchmark
+schedule_hours: 168
+connector: json_api
+config:
+  url: https://evalplus.github.io/results.json
+  items: ""
+  model: {key: _key, name: _key}
+  scores:
+  - {path: pass@1.humaneval, benchmark: humaneval}
+  - {path: pass@1.humaneval+, benchmark: humaneval_plus}
+  - {path: pass@1.mbpp, benchmark: mbpp}
+  - {path: pass@1.mbpp+, benchmark: mbpp_plus}
+  source_url: https://evalplus.github.io/leaderboard.html
+  source_label: EvalPlus leaderboard
+  rules:
+  - {match: "*", unit: "%"}

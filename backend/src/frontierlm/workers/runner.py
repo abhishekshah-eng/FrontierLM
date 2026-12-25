@@ -28,6 +28,7 @@ from frontierlm.modules.dataset_imports.pipeline import ImportPipeline
 from frontierlm.modules.dataset_imports.reconcile import reconcile_imports
 from frontierlm.modules.datasets.service import DatasetService
 from frontierlm.modules.evaluation.service import run_evaluation
+from frontierlm.modules.external_scores.sync import run_sync, schedule_due
 from frontierlm.modules.inference.executor import JobExecutor
 from frontierlm.modules.inference.orchestrator import plan_run, reconcile
 
@@ -54,6 +55,8 @@ class Worker:
         if kind == "import_dataset":
             async with session_scope() as session:
                 await DatasetService(session).run_import(uuid.UUID(payload["dataset_version_id"]))
+        elif kind == "sync_external_source":
+            await run_sync(uuid.UUID(payload["run_id"]))
         elif kind == "plan_run":
             run_id = uuid.UUID(payload["run_id"])
             self.executor.forget_run(run_id)
@@ -145,6 +148,10 @@ class Worker:
                     await reconcile()
                 except Exception:
                     log.exception("worker.reconcile_failed")
+                try:
+                    await schedule_due()
+                except Exception:
+                    log.exception("worker.external_schedule_failed")
             if Queue.INGEST in self.queues:
                 try:
                     await reconcile_imports()

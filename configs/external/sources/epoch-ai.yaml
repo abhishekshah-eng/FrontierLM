@@ -1,0 +1,82 @@
+# Epoch AI Benchmarking Hub: Epoch's own evaluation runs plus results it collects from benchmark
+# leaderboards, labs and papers. One public ZIP of CSV files, refreshed daily. CC BY 4.0.
+slug: epoch-ai
+name: Epoch AI
+description: >
+  Epoch AI's Benchmarking Hub. Rows Epoch ran itself are independent runs; rows it collected from
+  elsewhere keep a link to where they were published.
+homepage: https://epoch.ai/benchmarks
+logo: /logos/sources/epoch-ai.svg
+license: CC BY 4.0
+citation: "Epoch AI, 'Capabilities & benchmarking'. Published online at epoch.ai. Retrieved from https://epoch.ai/benchmarks"
+runner: Epoch AI
+provenance: independent
+schedule_hours: 24
+connector: csv_archive
+config:
+  url: https://epoch.ai/data/benchmark_data.zip
+  exclude: [benchmark_metadata.csv, model_metadata.csv, processed_data_for_eci.csv, edi_scores.csv]
+  # Epoch describes its own files: which column holds the score, its scale and the benchmark name.
+  # …and names its models: model id → display name and developer.
+  models: {file: model_metadata.csv, key_column: model_version, name_column: display_name, lab_column: organization}
+  manifest: {file: benchmark_metadata.csv, file_column: source_file, score_column: score_column, name_column: benchmark, scale_column: scale}
+  columns:
+    model_key: [Model version]
+    model_name: [Name, Model version]
+    lab: [Organization, Model Org]
+    # used for files the manifest doesn't describe (first non-empty wins)
+    score: ["Best score (across scorers)", mean_score, Score, Accuracy, Main score, Pass@1, Overall score, Overall,
+            Average score, Mean score, "Score (AVG@5)", Arena Score, "Overall (no subtitles)", Global average, Performance,
+            GDP.pdf score, Pooled score]
+    stderr: [stderr, Accuracy SE, Accuracy Standard Error]
+    setting: [Agent, Harness, Scaffold, Reasoning effort, Reasoning level]
+    source_url: [Source link, Source Link, "Source link (site from table)", Source]
+    source_label: [Source]
+    notes: [Notes]
+    as_of: [Run date, Started at, Last updated, Date of evaluation, Evaluation date, Date added, Graded at]
+  rules:
+    - {match: "*_external.csv", provenance: upstream, runner: ""}
+    - {match: aider_polyglot_external.csv, provenance: benchmark}
+    - {match: arc_agi_external.csv, provenance: benchmark}
+    - {match: balrog_external.csv, provenance: benchmark}
+    - {match: cursorbench_external.csv, provenance: benchmark}
+    - {match: deepswe_external.csv, provenance: benchmark}
+    - {match: dtbench_external.csv, provenance: benchmark}
+    - {match: lmca_external.csv, provenance: benchmark}
+    - {match: fictionlivebench_external.csv, provenance: benchmark}
+    - {match: frontiercode_external.csv, provenance: benchmark}
+    - {match: frontierswe_external.csv, provenance: benchmark}
+    - {match: gbaeval_external.csv, provenance: benchmark}
+    - {match: geobench_external.csv, provenance: benchmark}
+    - {match: gso_external.csv, provenance: benchmark}
+    - {match: live_bench_external.csv, provenance: benchmark}
+    - {match: mazebench_external.csv, provenance: benchmark}
+    - {match: os_world_external.csv, provenance: benchmark}
+    - {match: osworld_2_external.csv, provenance: benchmark}
+    - {match: terminalbench_external.csv, provenance: benchmark}
+    - {match: video_mme_external.csv, provenance: benchmark}
+    - {match: webdev_arena_external.csv, provenance: benchmark}
+    - {match: weirdml_external.csv, provenance: benchmark}
+    - {match: weirdml_v3_external.csv, provenance: benchmark}
+    - {match: simplebench_external.csv, provenance: benchmark}
+    - {match: cybench_external.csv, provenance: benchmark}
+    - {match: blueprint_bench_2_external.csv, provenance: benchmark}
+    - {match: vending_bench_2_external.csv, provenance: benchmark}
+    - {match: enigma_eval_external.csv, provenance: benchmark}
+    - {match: cad_eval_external.csv, provenance: benchmark}
+    - {match: surface_evolver_bench_external.csv, provenance: benchmark}
+    - {match: mindcube_external.csv, provenance: benchmark}
+    - {match: btf3_external.csv, provenance: benchmark}
+    - {match: deepresearchbench_external.csv, provenance: benchmark}
+    - {match: vpct_external.csv, provenance: benchmark}
+    - {match: lech_mazur_writing_external.csv, provenance: benchmark}
+    - {match: proofbench_external.csv, provenance: independent, runner: Vals AI}
+    - {match: scicode_external.csv, provenance: independent, runner: Artificial Analysis}
+    - {match: metr_time_horizons_external.csv, provenance: independent, runner: METR}
+    - {match: gdp_pdf_external.csv, provenance: independent, runner: Surge AI}
+    - {match: lech_mazur_writing_external.csv, scale: 10}
+    - {match: webdev_arena_external.csv, scale: 1, columns: {score: [Arena Score]}}
+    - match: eci_scores.csv
+      benchmark: eci_scores
+      scale: 1
+      columns: {model_key: [Model], model_name: [Display name], score: [eci], as_of: [date]}

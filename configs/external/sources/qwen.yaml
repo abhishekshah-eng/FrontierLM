@@ -1,0 +1,26 @@
+# Qwen (model cards): the results tables in the lab's newest Hugging Face model cards. The lab's own models
+# are lab-reported; the rivals in the same table are "reported by" it. Older cards drop out of
+# the newest-N window, so their rows are kept (keep_missing).
+slug: qwen
+name: Qwen (model cards)
+description: Benchmark tables in Alibaba's Qwen model cards, including the rivals it compares against.
+homepage: https://huggingface.co/Qwen
+logo: /logos/labs/qwen.png
+license: See each model card
+citation: "Qwen, model cards on Hugging Face (huggingface.co/Qwen)."
+runner: Qwen
+provenance: lab
+schedule_hours: 24
+connector: matrix
+config:
+  huggingface:
+    authors: [Qwen]
+    include: ["Qwen3*"]
+    exclude: ["*FP8*", "*fp8*", "*GGUF*", "*gguf*", "*AWQ*", "*GPTQ*", "*Int4*", "*Int8*", "*MLX*", "*-Base*", "*-BF16*", "*-bf16*"]
+    limit: 10
+  reported_by: alibaba
+  keep_missing: true
+  # 'GPT 5.6 Sol (max)' → model 'GPT 5.6 Sol', setting 'max'
+  model_pattern: '^(?P<model>.+?)\s*\((?P<setting>[^()]*)\)$'
+  exclude_benchmarks: ["*internal*"]
+  source_label: Hugging Face model card

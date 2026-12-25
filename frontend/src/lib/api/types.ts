@@ -805,3 +805,171 @@ export interface IntegrationCreate extends ProviderConnection {
   description?: string;
   context_window?: number | null;
 }
+
+// ---- external benchmark scores (results published by others) ---------------------------------
+export type Provenance = "lab" | "benchmark" | "independent" | "third_party" | "upstream";
+export type MatchState = "none" | "auto" | "manual" | "ignored";
+export type SyncStatus = "queued" | "running" | "succeeded" | "failed";
+
+export interface ExternalLab {
+  key: string;
+  name: string;
+  logo: string | null;
+  homepage: string | null;
+}
+
+export interface ExternalSourceBrief {
+  slug: string;
+  name: string;
+  logo: string | null;
+  homepage: string | null;
+}
+
+export interface ExternalSource extends ExternalSourceBrief {
+  id: UUID;
+  connector: string;
+  description: string;
+  license: string | null;
+  citation: string;
+  runner: string | null;
+  default_provenance: Provenance;
+  credential_ref: string | null;
+  credential_configured: boolean;
+  credential_url: string | null;
+  needs_key: boolean;
+  /** "stored": entered here, encrypted; "env": from the environment variable */
+  key_source: "stored" | "env" | null;
+  key_hint: string | null;
+  enabled: boolean;
+  schedule_hours: number | null;
+  origin: string;
+  last_sync_at: string | null;
+  last_status: SyncStatus | null;
+  last_error: string | null;
+  last_stats: Record<string, number>;
+  scores: number;
+  models: number;
+  linked_models: number;
+  next_sync_at: string | null;
+}
+
+export interface ExternalSyncRun {
+  id: UUID;
+  status: SyncStatus;
+  trigger: string;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  stats: Record<string, number>;
+  error: string | null;
+}
+
+export interface ExternalCategory {
+  key: string;
+  label: string;
+  description: string;
+}
+
+export interface ExternalBenchmark {
+  id: UUID;
+  key: string;
+  name: string;
+  category: string | null;
+  unit: string;
+  lower_is_better: boolean;
+  description: string;
+  url: string | null;
+  ranking_weight: number | null;
+  aliases: string[];
+  origin: string;
+  edited: boolean;
+  scores: number;
+}
+
+export interface ExternalBenchmarkPatch {
+  name?: string;
+  category?: string;
+  clear_category?: boolean;
+  unit?: string;
+  lower_is_better?: boolean;
+  url?: string;
+  ranking_weight?: number;
+  clear_ranking_weight?: boolean;
+}
+
+export interface OurModelBrief {
+  slug: string;
+  display_name: string;
+  provider: string;
+}
+
+export interface ExternalModel {
+  id: UUID;
+  source: ExternalSourceBrief;
+  key: string;
+  name: string;
+  lab: string | null;
+  match: MatchState;
+  model: OurModelBrief | null;
+  suggestion: OurModelBrief | null;
+  scores: number;
+}
+
+export interface LedgerRow {
+  id: UUID;
+  benchmark: ExternalBenchmark;
+  value: number;
+  stderr: number | null;
+  setting: string;
+  provenance: Provenance;
+  runner: string | null;
+  runner_lab: ExternalLab | null;
+  source: ExternalSourceBrief;
+  source_url: string | null;
+  source_label: string | null;
+  notes: string;
+  as_of: string | null;
+  external_name: string;
+  best: { value: number; model_name: string; model_slug: string | null; source: string } | null;
+  gap: number | null;
+  counts: boolean;
+  weight: number | null;
+  editable: boolean;
+}
+
+export interface LedgerGroup {
+  key: string;
+  label: string;
+  description: string;
+  rows: LedgerRow[];
+}
+
+export interface Ledger {
+  model: OurModelBrief;
+  lab: ExternalLab | null;
+  results: number;
+  benchmarks: number;
+  sources: ExternalSource[];
+  last_synced_at: string | null;
+  groups: LedgerGroup[];
+  lab_reported: LedgerRow[];
+  pending_suggestions: number;
+}
+
+export interface ManualScoreIn {
+  model_slug: string;
+  benchmark_key?: string;
+  benchmark_name?: string;
+  category?: string;
+  unit?: string;
+  lower_is_better?: boolean;
+  value: number;
+  setting?: string;
+  provenance?: Provenance;
+  /** the lab or team that published the number */
+  runner: string;
+  source_url: string;
+  source_label?: string;
+  as_of?: string;
+  notes?: string;
+}

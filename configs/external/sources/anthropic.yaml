@@ -1,0 +1,25 @@
+# Anthropic's results tables on its Claude model pages. The pages drop the family name
+# ("Opus 5.6"), so it is added back. Claude rows are lab-reported; others "reported by Anthropic".
+slug: anthropic
+name: Anthropic (model pages)
+description: Benchmark tables Anthropic publishes for Claude Opus, Sonnet, Haiku and Fable, including the rivals it compares against.
+homepage: https://www.anthropic.com/claude
+logo: /logos/labs/anthropic.svg
+license: Anthropic's published results (cite the page)
+citation: "Anthropic, Claude model pages (anthropic.com/claude)."
+runner: Anthropic
+provenance: lab
+schedule_hours: 24
+connector: matrix
+config:
+  pages:
+  - url: https://www.anthropic.com/claude/opus
+  - url: https://www.anthropic.com/claude/sonnet
+  - url: https://www.anthropic.com/claude/haiku
+  - url: https://www.anthropic.com/claude/fable
+  reported_by: anthropic
+  keep_missing: true
+  model_prefixes:
+  - {match: ["opus *", "sonnet *", "haiku *", "fable *"], prefix: "Claude "}
+  exclude_benchmarks: ["*internal*"]
+  source_label: Claude model page

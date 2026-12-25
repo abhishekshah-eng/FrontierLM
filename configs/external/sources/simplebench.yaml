@@ -1,0 +1,28 @@
+# SimpleBench: trick questions on everyday reasoning (spatial, temporal, social) where people
+# beat models. Read from the script that fills the leaderboard table on simple-bench.com.
+slug: simplebench
+name: SimpleBench
+description: Everyday-reasoning trick questions; average of 5 runs, with a human baseline for scale.
+homepage: https://simple-bench.com
+logo: /logos/sources/simplebench.png
+license: See simple-bench.com
+citation: "SimpleBench (simple-bench.com)."
+runner: SimpleBench
+provenance: benchmark
+schedule_hours: 24
+connector: json_api
+config:
+  url: https://simple-bench.com/static/js/leaderboard-data.js
+  format: js
+  js_variable: leaderboardData
+  items: ""
+  model: {key: model, name: model, lab: organization}
+  # 'Gemini 2.5 Flash (latest)' → model 'Gemini 2.5 Flash', setting 'latest'
+  model_pattern: '^(?P<model>.+?)(?:\s*\((?P<setting>[^()]*)\))?$'
+  scores: [{path: score, benchmark: simplebench}]
+  as_of: dateAdded
+  source_url: https://simple-bench.com
+  source_label: SimpleBench leaderboard
+  skip_models: ["*Human*"]
+  rules:
+  - {match: "*", unit: "%"}

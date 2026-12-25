@@ -1,0 +1,26 @@
+# SWE-bench: real GitHub issues an agent must fix, checked by the repo's own tests. The leaderboard
+# site's data file lists every submission on every board (Verified, Lite, Full, Multimodal,
+# Multilingual); the setting is the agent that ran the model (several runs: the best counts).
+slug: swe-bench
+name: SWE-bench
+description: Resolve rate on real GitHub issues, per agent system and model, from the official leaderboards.
+homepage: https://www.swebench.com
+logo: /logos/sources/swe-bench.svg
+license: See swebench.com (results submitted by each team)
+citation: "SWE-bench leaderboards (swebench.com), Jimenez et al. 2024."
+runner: SWE-bench
+provenance: benchmark
+schedule_hours: 24
+connector: json_api
+config:
+  url: https://raw.githubusercontent.com/SWE-bench/swe-bench.github.io/master/data/leaderboards.json
+  items: "leaderboards[].results"
+  model: {key: model_display, name: model_display, lab: model_org}
+  scores: [{path: resolved, benchmark_field: _parent.name}]
+  setting: agent
+  as_of: date
+  source_url: https://www.swebench.com
+  source_label: SWE-bench leaderboard
+  skip_models: [Multiple, Undisclosed, "Unknown*", "N/A"]
+  rules:
+  - {match: "*", unit: "%"}

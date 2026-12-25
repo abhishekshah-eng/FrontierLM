@@ -1,0 +1,61 @@
+# OpenRouter's benchmarks API serves three datasets, each its own feed below: OpenRouter's own
+# evals (one row per model and benchmark), Design Arena (Elo per design category, from people's
+# votes) and Artificial Analysis (one row per model with index columns). One key, one sync; each
+# feed's rows are credited to whoever ran them.
+slug: openrouter
+name: OpenRouter
+description: OpenRouter's benchmarks API — its own evals, plus Design Arena votes and Artificial Analysis indices it re-publishes.
+homepage: https://openrouter.ai
+logo: /logos/sources/openrouter.png
+license: Attribution required (see each item's citation)
+citation: "Source: OpenRouter evals, Design Arena (designarena.ai) and Artificial Analysis (artificialanalysis.ai), via OpenRouter (openrouter.ai/rankings)."
+runner: OpenRouter
+provenance: independent
+credential_env: OPENROUTER_API_KEY
+credential_url: https://openrouter.ai/settings/keys
+enabled: false
+schedule_hours: 24
+connector: json_api
+config:
+  url: https://openrouter.ai/api/v1/benchmarks
+  headers: {authorization: "Bearer {api_key}"}
+  items: data
+  model: {key: model_permaslug, name: display_name}
+  feeds:
+  - query: {source: openrouter}
+    scores: [{path: accuracy, benchmark_field: benchmark_type}]
+    as_of: last_run_timestamp
+    source_url: https://openrouter.ai/rankings
+    source_label: OpenRouter evals
+    provenance: independent
+    runner: OpenRouter
+  # model_permaslug is shared by a model's variants here (GA and previews), so match on the name
+  - prefix: design-arena
+    query: {source: design-arena}
+    model: {key: display_name, name: display_name}
+    scores: [{path: elo, benchmark_field: category}]
+    source_url: https://www.designarena.ai/leaderboard
+    source_label: Design Arena leaderboard
+    provenance: benchmark
+    runner: Design Arena
+  - prefix: artificial-analysis
+    query: {source: artificial-analysis}
+    model: {key: display_name, name: display_name}
+    scores:
+    - {path: intelligence_index, benchmark: intelligence_index}
+    - {path: coding_index, benchmark: coding_index}
+    - {path: agentic_index, benchmark: agentic_index}
+    - {path: coding_agent_index, benchmark: coding_agent_index}
+    - {path: cyber_index, benchmark: cyber_index}
+    - {path: decision_index, benchmark: decision_index}
+    - {path: multilingual_index, benchmark: multilingual_index}
+    - {path: finance_and_accounting_index, benchmark: finance_and_accounting_index}
+    - {path: strategy_and_ops_index, benchmark: strategy_and_ops_index}
+    - {path: legal_index, benchmark: legal_index}
+    - {path: healthcare_and_medical_index, benchmark: healthcare_and_medical_index}
+    - {path: engineering_index, benchmark: engineering_index}
+    - {path: economics_index, benchmark: economics_index}
+    source_url: https://artificialanalysis.ai/models
+    source_label: Artificial Analysis
+    provenance: independent
+    runner: Artificial Analysis

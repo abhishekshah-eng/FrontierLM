@@ -1,0 +1,28 @@
+# DeepSeek (model cards): the results tables in the lab's newest Hugging Face model cards. The lab's own models
+# are lab-reported; the rivals in the same table are "reported by" it. Older cards drop out of
+# the newest-N window, so their rows are kept (keep_missing).
+slug: deepseek
+name: DeepSeek (model cards)
+description: Benchmark tables in DeepSeek's model cards, including the rivals it compares against.
+homepage: https://huggingface.co/deepseek-ai
+logo: /logos/labs/deepseek.png
+license: See each model card
+citation: "DeepSeek, model cards on Hugging Face (huggingface.co/deepseek-ai)."
+runner: DeepSeek
+provenance: lab
+schedule_hours: 24
+connector: matrix
+config:
+  huggingface:
+    authors: [deepseek-ai]
+    include: ["DeepSeek-V*", "DeepSeek-R*"]
+    exclude: ["*FP8*", "*fp8*", "*GGUF*", "*gguf*", "*AWQ*", "*GPTQ*", "*Int4*", "*Int8*", "*MLX*", "*-Base*", "*-BF16*", "*-bf16*"]
+    limit: 8
+  reported_by: deepseek
+  keep_missing: true
+  # 'GPT 5.6 Sol (max)' → model 'GPT 5.6 Sol', setting 'max'
+  model_pattern: '^(?P<model>.+?)\s*\((?P<setting>[^()]*)\)$'
+  # columns for agent harnesses, not models
+  skip_models: ["Claude Code", "Codex*", "OpenCode*"]
+  exclude_benchmarks: ["*internal*"]
+  source_label: Hugging Face model card

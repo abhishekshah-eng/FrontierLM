@@ -65,7 +65,7 @@ services:
 
   migrate:
     <<: *backend
-    command: ["sh", "-c", "alembic upgrade head && frontierlm seed && frontierlm configs sync"]
+    command: ["sh", "-c", "alembic upgrade head && frontierlm seed && frontierlm configs sync && frontierlm external load"]
     restart: "no"
 
   api:

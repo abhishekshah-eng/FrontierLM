@@ -1,0 +1,25 @@
+# LMArena: Elo ratings from head-to-head human votes. Official Hugging Face dataset, CC BY 4.0.
+slug: lmarena
+name: LMArena
+description: Crowd-sourced, blind pairwise votes between models, turned into Elo-style ratings.
+homepage: https://lmarena.ai/leaderboard
+logo: /logos/sources/lmarena.svg
+license: CC BY 4.0
+citation: "LMArena leaderboard dataset (lmarena-ai/leaderboard-dataset), CC BY 4.0."
+runner: LMArena
+provenance: benchmark
+schedule_hours: 24
+connector: huggingface_rows
+config:
+  dataset: lmarena-ai/leaderboard-dataset
+  columns:
+    model_key: [model_name]
+    model_name: [model_name]
+    lab: [organization]
+    score: [rating]
+    as_of: [leaderboard_publish_date]
+  subsets:
+    - {config: text, split: latest, filter: {category: overall}, benchmark: text, unit: elo, source_url: "https://lmarena.ai/leaderboard/text"}
+    - {config: text_style_control, split: latest, filter: {category: overall}, benchmark: text_style_control, unit: elo, setting: style control, source_url: "https://lmarena.ai/leaderboard/text"}
+    - {config: vision, split: latest, filter: {category: overall}, benchmark: vision, unit: elo, source_url: "https://lmarena.ai/leaderboard/vision"}
+    - {config: webdev, split: latest, filter: {category: overall}, benchmark: webdev, unit: elo, source_url: "https://lmarena.ai/leaderboard/webdev"}

@@ -10,6 +10,7 @@ import { TableToolbar } from "@/components/ui/TableToolbar";
 import { EmptyState, ErrorState, Spinner } from "@/components/ui/States";
 import { ModelLogo } from "@/components/ui/ModelLogo";
 import { ProviderLogo } from "@/components/ui/ProviderLogo";
+import { BenchmarkLedger } from "@/features/external/BenchmarkLedger";
 import { ConfigSummary } from "@/features/configs/ConfigSummary";
 import { ConditionsBadge } from "@/features/leaderboard/ConditionsBadge";
 import { useInferenceConfigs, useModel, useModels, useModelScores, useProviders } from "@/hooks/queries";
@@ -115,6 +116,8 @@ export function ModelDetailPage() {
           )}
         </Card>
       </div>
+
+      <BenchmarkLedger slug={m.slug} />
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card>

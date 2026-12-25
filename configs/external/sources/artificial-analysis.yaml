@@ -1,0 +1,24 @@
+# Artificial Analysis Data API. The free tier returns composite indices; a Pro key adds
+# per-benchmark results (GPQA Diamond, HLE, MMMU-Pro, IFBench, AA-LCR …) under the same field.
+# Attribution to https://artificialanalysis.ai/ is required for every use of the free API.
+slug: artificial-analysis
+name: Artificial Analysis
+description: Independent evaluator that runs every model on the same harness.
+homepage: https://artificialanalysis.ai
+logo: /logos/sources/artificial-analysis.png
+license: Free API, attribution required (internal use)
+citation: "Data from Artificial Analysis — https://artificialanalysis.ai/"
+runner: Artificial Analysis
+provenance: independent
+credential_env: ARTIFICIAL_ANALYSIS_API_KEY
+credential_url: https://artificialanalysis.ai/documentation
+schedule_hours: 24
+connector: json_api
+config:
+  url: https://artificialanalysis.ai/api/v2/language/models/free   # Pro key: drop "/free"
+  headers: {x-api-key: "{api_key}"}
+  pagination: {param: page, start: 1, has_more: pagination.has_more, max_pages: 20}
+  items: data
+  model: {key: slug, name: name, lab: model_creator.name}
+  scores_object: evaluations
+  source_url: "https://artificialanalysis.ai/models/{slug}"

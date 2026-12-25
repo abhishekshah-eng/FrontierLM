@@ -16,6 +16,8 @@ dataset_app = typer.Typer(help="Dataset management", no_args_is_help=True)
 app.add_typer(dataset_app, name="dataset")
 configs_app = typer.Typer(help="YAML inference configs (<model-id>--<variant>.yaml)", no_args_is_help=True)
 app.add_typer(configs_app, name="configs")
+external_app = typer.Typer(help="Results published by others (configs/external)", no_args_is_help=True)
+app.add_typer(external_app, name="external")
 
 
 def _read_configs(directory: Path) -> list[tuple[str, str]]:
@@ -92,6 +94,101 @@ def configs_sync(
     typer.echo(f"{len(items)} files · {created} new versions · {errors} errors")
     if strict and errors:
         raise typer.Exit(1)
+
+
+def _external_dir(path: str | None) -> Path:
+    from frontierlm.modules.external_scores.sync import resolve_external_dir
+
+    resolved = Path(path) if path else resolve_external_dir()
+    if not resolved or not resolved.is_dir():
+        raise typer.BadParameter(f"directory not found: {resolved or 'configs/external'}")
+    return resolved
+
+
+@external_app.command("validate")
+def external_validate(path: str | None = typer.Argument(None, help="configs/external directory")) -> None:
+    """Offline checks of catalog.yaml and sources/*.yaml. Used in CI."""
+    from frontierlm.modules.external_scores.config import ConfigError, parse_catalog, parse_source
+
+    directory = _external_dir(path)
+    files = [directory / "catalog.yaml", *sorted((directory / "sources").glob("*.y*ml"))]
+    failed = 0
+    for f in files:
+        if not f.is_file():
+            continue
+        try:
+            (parse_catalog if f.name == "catalog.yaml" else parse_source)(f.read_text("utf-8"))
+            typer.secho(f"✓ {f.name}", fg="green")
+        except ConfigError as exc:
+            failed += 1
+            typer.secho(f"✗ {f.name}", fg="red")
+            for e in exc.errors:
+                typer.echo(f"    {e}")
+    raise typer.Exit(1 if failed else 0)
+
+
+@external_app.command("load")
+def external_load(
+    path: str | None = typer.Argument(None, help="configs/external directory"),
+    strict: bool = typer.Option(False, help="Exit non-zero if any file is invalid"),
+) -> None:
+    """Load the catalog and source configs into Postgres (idempotent)."""
+    from frontierlm.db.session import session_scope
+    from frontierlm.modules.external_scores.sync import sync_configs
+
+    directory = _external_dir(path)
+
+    async def _run():  # type: ignore[no-untyped-def]
+        async with session_scope() as session:
+            return await sync_configs(session, directory)
+
+    configure_logging()
+    res = asyncio.run(_run())
+    typer.echo(
+        f"{res.categories} categories · {res.benchmarks_created} new / {res.benchmarks_updated} updated "
+        f"benchmarks · {res.benchmarks_merged} merged · sources +{len(res.sources_created)} "
+        f"~{len(res.sources_updated)}"
+    )
+    for name, errors in res.errors.items():
+        typer.secho(f"✗ {name}", fg="red")
+        for e in errors:
+            typer.echo(f"    {e}")
+    if strict and res.errors:
+        raise typer.Exit(1)
+
+
+@external_app.command("sync")
+def external_sync(slug: str = typer.Argument(..., help="Source slug, or all")) -> None:
+    """Fetch a source now, in this process (no worker needed)."""
+    from sqlalchemy import select
+
+    from frontierlm.db.session import session_scope
+    from frontierlm.modules.external_scores.models import ExternalSource, ExternalSyncRun
+    from frontierlm.modules.external_scores.sync import get_source, queue_sync, run_sync
+
+    async def _run() -> list[ExternalSyncRun]:
+        async with session_scope() as session:
+            if slug == "all":
+                sources = (
+                    await session.scalars(
+                        select(ExternalSource).where(
+                            ExternalSource.enabled.is_(True), ExternalSource.connector != "manual"
+                        )
+                    )
+                ).all()
+            else:
+                sources = [await get_source(session, slug)]
+            ids = [(await queue_sync(session, s, "cli")).id for s in sources]
+        for rid in ids:
+            await run_sync(rid)
+        async with session_scope() as session:
+            return [r for rid in ids if (r := await session.get(ExternalSyncRun, rid))]
+
+    configure_logging()
+    for run in asyncio.run(_run()):
+        ok = run.status == "succeeded"
+        typer.secho(f"{'✓' if ok else '✗'} {run.source_id} {run.status}", fg="green" if ok else "red")
+        typer.echo(f"    {run.error}" if run.error else f"    {run.stats}")
 
 
 @app.command()

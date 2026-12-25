@@ -1,0 +1,29 @@
+# Aider polyglot: 225 hard Exercism exercises in six languages, edited through Aider. Run by the
+# Aider team; the data file behind aider.chat/docs/leaderboards. Apache-2.0.
+slug: aider
+name: Aider
+description: Aider's polyglot coding leaderboard — percent of exercises solved after one retry.
+homepage: https://aider.chat/docs/leaderboards/
+logo: /logos/sources/aider.png
+license: Apache-2.0
+citation: "Aider LLM leaderboards (aider.chat), Apache-2.0."
+runner: Aider
+provenance: benchmark
+schedule_hours: 24
+connector: json_api
+config:
+  url: https://raw.githubusercontent.com/Aider-AI/aider/main/aider/website/_data/polyglot_leaderboard.yml
+  format: yaml
+  items: ""
+  model: {key: model, name: model}
+  # 'gpt-5 (high)' → model 'gpt-5', setting 'high'
+  model_pattern: '^(?P<model>.+?)(?:\s*\((?P<setting>[^()]*)\))?$'
+  scores: [{path: pass_rate_2, benchmark: polyglot}]
+  setting: edit_format
+  as_of: date
+  source_url: https://aider.chat/docs/leaderboards/
+  source_label: Aider polyglot leaderboard
+  # architect + editor pairs ('DeepSeek R1 + claude-3-5-sonnet') are two models, not one
+  skip_models: ["* + *"]
+  rules:
+  - {match: "*", unit: "%"}
