@@ -4,6 +4,7 @@ slug: bfcl
 name: Berkeley Function-Calling Leaderboard
 description: Function-calling accuracy by model, with native tool calls (FC) and prompted calls as separate settings.
 homepage: https://gorilla.cs.berkeley.edu/leaderboard.html
+logo: /logos/sources/bfcl.png
 license: Apache-2.0
 citation: "Berkeley Function-Calling Leaderboard (gorilla.cs.berkeley.edu), Patil et al."
 runner: UC Berkeley (Gorilla)

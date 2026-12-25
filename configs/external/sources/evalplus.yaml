@@ -3,6 +3,7 @@ slug: evalplus
 name: EvalPlus
 description: pass@1 on HumanEval(+) and MBPP(+), greedy decoding, from the EvalPlus leaderboard.
 homepage: https://evalplus.github.io/leaderboard.html
+logo: /logos/sources/evalplus.png
 license: Apache-2.0
 citation: "EvalPlus leaderboard (evalplus.github.io), Liu et al. 2023."
 runner: EvalPlus

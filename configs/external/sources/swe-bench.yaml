@@ -5,6 +5,7 @@ slug: swe-bench
 name: SWE-bench
 description: Resolve rate on real GitHub issues, per agent system and model, from the official leaderboards.
 homepage: https://www.swebench.com
+logo: /logos/sources/swe-bench.svg
 license: See swebench.com (results submitted by each team)
 citation: "SWE-bench leaderboards (swebench.com), Jimenez et al. 2024."
 runner: SWE-bench

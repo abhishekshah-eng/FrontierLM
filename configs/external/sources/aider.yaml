@@ -4,6 +4,7 @@ slug: aider
 name: Aider
 description: Aider's polyglot coding leaderboard — percent of exercises solved after one retry.
 homepage: https://aider.chat/docs/leaderboards/
+logo: /logos/sources/aider.png
 license: Apache-2.0
 citation: "Aider LLM leaderboards (aider.chat), Apache-2.0."
 runner: Aider

@@ -4,6 +4,7 @@ slug: simplebench
 name: SimpleBench
 description: Everyday-reasoning trick questions; average of 5 runs, with a human baseline for scale.
 homepage: https://simple-bench.com
+logo: /logos/sources/simplebench.png
 license: See simple-bench.com
 citation: "SimpleBench (simple-bench.com)."
 runner: SimpleBench
