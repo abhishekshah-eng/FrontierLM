@@ -21,6 +21,9 @@ x-backend: &backend
     postgres: { condition: service_healthy }
     redis: { condition: service_healthy }
     objectstore: { condition: service_healthy }
+  # a self-hosted model server on this machine is reachable as host.docker.internal
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
   restart: unless-stopped
 
 services:
