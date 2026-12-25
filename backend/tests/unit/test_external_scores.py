@@ -424,3 +424,39 @@ async def test_downloads_give_up_after_the_last_try(monkeypatch: pytest.MonkeyPa
             await base.download(ctx, "https://epoch.ai/data/x.zip", attempts=2)
     message = _failure_message(info.value)
     assert message.startswith("couldn't reach epoch.ai: the connection timed out")
+
+
+def test_feeds_share_an_endpoint_and_keep_their_own_credit() -> None:
+    from frontierlm.modules.external_scores.connectors.json_api import JsonApiSettings
+
+    s = JsonApiSettings.model_validate(
+        {
+            "url": "https://api.example/benchmarks",
+            "model": {"key": "slug", "name": "name"},
+            "feeds": [
+                {
+                    "query": {"source": "own"},
+                    "scores": [{"path": "accuracy", "benchmark_field": "kind"}],
+                    "runner": "Us",
+                },
+                {
+                    "prefix": "arena",
+                    "query": {"source": "arena"},
+                    "model": {"key": "name"},
+                    "scores": [{"path": "elo", "benchmark_field": "category"}],
+                    "provenance": "benchmark",
+                    "runner": "The Arena",
+                },
+            ],
+        }
+    )
+    own, arena = (s.for_feed(f) for f in s.feeds)
+    assert own.query == {"source": "own"} and arena.model.key == "name"
+    rec = records_from_item({"slug": "a/m", "name": "M", "category": "website", "elo": 1200}, arena)[0]
+    assert (rec.model_key, rec.benchmark_key, rec.runner, rec.provenance) == (
+        "M",
+        "website",
+        "The Arena",
+        Provenance.BENCHMARK,
+    )
+    assert records_from_item({"slug": "a/m", "kind": "gpqa", "accuracy": 0.7}, own)[0].runner == "Us"

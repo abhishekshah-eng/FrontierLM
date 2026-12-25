@@ -24,6 +24,7 @@ from frontierlm.modules.external_scores.connectors.base import (
     to_date,
     to_float,
 )
+from frontierlm.modules.external_scores.models import Provenance
 
 MAX_PAGES = 200
 
@@ -53,6 +54,28 @@ class ScoreField(BaseModel):
     benchmark_field: str | None = Field(None, description="Read the benchmark name from this field")
 
 
+class Feed(BaseModel):
+    """One dataset behind the same endpoint and key (e.g. a ``source=`` filter). Fields left out
+    are taken from the source's settings; ``query`` is added to the source's query."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    prefix: str = Field(
+        "", pattern=r"^[a-z0-9\-_]*$", description="Prepended to benchmark keys: '<prefix>.<key>'"
+    )
+    query: dict[str, str] = Field(default_factory=dict)
+    model: ModelFields | None = None
+    scores_object: str | None = None
+    scores: list[ScoreField] | None = None
+    setting: str | None = None
+    as_of: str | None = None
+    source_url: str | None = None
+    source_label: str | None = None
+    provenance: Provenance | None = None
+    runner: str | None = None
+    rules: list[Rule] = Field(default_factory=list)
+
+
 class JsonApiSettings(ConnectorSettings):
     url: str
     headers: dict[str, str] = Field(default_factory=dict, description="'{api_key}' is replaced by the key")
@@ -67,6 +90,17 @@ class JsonApiSettings(ConnectorSettings):
     source_url: str | None = Field(None, description="Template, e.g. 'https://x.ai/models/{slug}'")
     source_label: str | None = None
     rules: list[Rule] = Field(default_factory=list)
+    feeds: list[Feed] = Field(default_factory=list, description="Several datasets from one endpoint")
+
+    def for_feed(self, feed: Feed) -> JsonApiSettings:
+        """These settings as one feed sees them."""
+        update: dict[str, Any] = {"query": {**self.query, **feed.query}, "feeds": []}
+        for name in ("model", "scores_object", "scores", "setting", "as_of", "source_url", "source_label"):
+            if getattr(feed, name) is not None:
+                update[name] = getattr(feed, name)
+        defaults = Rule(match="*", provenance=feed.provenance, runner=feed.runner)
+        update["rules"] = [defaults, *self.rules, *feed.rules]
+        return self.model_copy(update=update)
 
 
 class JsonApiConnector(Connector):
@@ -74,6 +108,17 @@ class JsonApiConnector(Connector):
     Settings: ClassVar[type[ConnectorSettings]] = JsonApiSettings
 
     async def fetch(self, settings: JsonApiSettings, ctx: FetchContext) -> AsyncIterator[Record]:
+        if not settings.feeds:
+            async for rec in self._fetch_one(settings, ctx):
+                yield rec
+            return
+        for feed in settings.feeds:
+            async for rec in self._fetch_one(settings.for_feed(feed), ctx):
+                if feed.prefix:
+                    rec.benchmark_key = f"{feed.prefix}.{rec.benchmark_key}"
+                yield rec
+
+    async def _fetch_one(self, settings: JsonApiSettings, ctx: FetchContext) -> AsyncIterator[Record]:
         if not settings.scores_object and not settings.scores:
             raise ValidationError("set scores_object or scores")
         headers = {"user-agent": USER_AGENT, "accept": "application/json"}
