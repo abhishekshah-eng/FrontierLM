@@ -22,12 +22,23 @@ from frontierlm.modules.registry.schemas import (
 
 def deployment_out(d: Deployment) -> DeploymentOut:
     out = DeploymentOut.model_validate(d)
-    out.credential_configured = (
-        d.credential_ref is None
-        or credentials.is_stored(d.credential_ref)
-        or get_settings().resolve_secret(d.credential_ref) is not None
+    env_value = (
+        None if credentials.is_stored(d.credential_ref) else get_settings().resolve_secret(d.credential_ref)
     )
+    out.credential_configured = (
+        d.credential_ref is None or credentials.is_stored(d.credential_ref) or env_value is not None
+    )
+    out.credential_hint = _credential_hint(d, env_value)
     return out
+
+
+def _credential_hint(d: Deployment, env_value: str | None) -> str | None:
+    """The masked ending of the key in use: the one recorded when a stored key was saved, or
+    one made from the env var's value. Only ever the last few characters."""
+    if credentials.is_stored(d.credential_ref):
+        hint = (d.settings or {}).get("key_hint")
+        return hint if isinstance(hint, str) and not hint.startswith("env ") else "••••"
+    return credentials.hint(env_value) if env_value else None
 
 
 def model_out(m: Model) -> ModelOut:
