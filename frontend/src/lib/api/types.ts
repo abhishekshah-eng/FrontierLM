@@ -355,6 +355,8 @@ export interface Deployment {
   endpoint_url: string | null;
   credential_ref: string | null;
   credential_configured: boolean;
+  /** masked ending of the key in use, e.g. "••••a91f"; never the key */
+  credential_hint: string | null;
   rate_limit_rpm: number | null;
   max_concurrency: number;
   is_active: boolean;

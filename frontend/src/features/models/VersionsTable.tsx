@@ -149,9 +149,18 @@ export function VersionsTable({
                     ) : !d.credential_ref ? (
                       <span className="text-stone-500">Not required</span>
                     ) : d.credential_configured ? (
-                      <span className="text-emerald-700">Ready</span>
+                      <div>
+                        <span className="text-stone-900">{d.credential_hint ?? "••••"}</span>{" "}
+                        <span className="text-emerald-700">✓</span>
+                        {!d.credential_ref.startsWith("cred:") && (
+                          <div className="text-xs text-stone-500">from {d.credential_ref}</div>
+                        )}
+                      </div>
                     ) : (
-                      <span className="text-amber-700">Key missing</span>
+                      <div>
+                        <span className="text-amber-700">Key missing</span>
+                        <div className="text-xs text-stone-500">set {d.credential_ref}</div>
+                      </div>
                     )}
                   </td>
                   <td className="text-right">
