@@ -49,6 +49,7 @@ class DeploymentOut(ORMModel):
     endpoint_url: str | None
     credential_ref: str | None
     credential_configured: bool = False
+    credential_hint: str | None = None  # '••••abcd' or 'OAuth 7640…'; never more of the secret
     rate_limit_rpm: int | None
     max_concurrency: int
     is_active: bool

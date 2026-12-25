@@ -9,14 +9,16 @@ export function ModelCell({
   name,
   provider,
   detail,
+  to,
 }: {
+  to?: string;
   slug: string;
   name: string;
   provider: string;
   detail?: ReactNode;
 }) {
   return (
-    <Link to={`/models/${slug}`} className="group flex items-center gap-3">
+    <Link to={to ?? `/models/${slug}`} className="group flex items-center gap-3">
       <ModelLogo provider={provider} model={`${slug} ${name}`} />
       <div className="min-w-0">
         <div className="truncate text-[15px] font-medium text-stone-900 group-hover:text-brand-700">{name}</div>
