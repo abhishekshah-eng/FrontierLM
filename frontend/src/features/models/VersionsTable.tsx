@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { ModelLogo } from "@/components/ui/ModelLogo";
 import { ProviderLogo } from "@/components/ui/ProviderLogo";
-import type { Model, ProviderInfo } from "@/lib/api/types";
+import type { Deployment, Model, ProviderInfo } from "@/lib/api/types";
 import { fmtContext, fmtUsd } from "@/lib/format";
 import { blendedPrice, listingsOf, modeLabel } from "@/lib/models";
 
@@ -77,11 +77,7 @@ export function VersionsTable({
                   : navigate(
                       d ? `/models/${r.slug}?via=${d.id}` : `/models/${r.slug}`,
                     );
-              const where = d
-                ? [d.settings?.project_id, d.settings?.location]
-                    .filter((v): v is string => typeof v === "string" && !!v)
-                    .join(" · ")
-                : "";
+              const where = d ? deploymentWhere(d) : "";
               return (
                 <tr
                   key={key}
@@ -181,4 +177,22 @@ export function VersionsTable({
       </div>
     </Card>
   );
+}
+
+/** Where a deployment runs: a cloud project and region, or a self-hosted server and its GPUs. */
+function deploymentWhere(d: Deployment): string {
+  const str = (v: unknown) => (typeof v === "string" && v ? v : null);
+  const st = d.settings ?? {};
+  if (d.pathway === "gpu") {
+    let host: string | null = null;
+    try {
+      host = d.endpoint_url ? new URL(d.endpoint_url).host : null;
+    } catch {
+      host = null;
+    }
+    const count = typeof st.gpu_count === "number" ? st.gpu_count : null;
+    const gpu = str(st.gpu) ? `${count && count > 1 ? `${count}× ` : ""}${st.gpu}` : null;
+    return [host, gpu, str(st.quantization), str(st.engine)].filter(Boolean).join(" · ");
+  }
+  return [str(st.project_id), str(st.location)].filter(Boolean).join(" · ");
 }

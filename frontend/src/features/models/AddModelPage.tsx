@@ -31,6 +31,11 @@ interface Form {
   refresh_token: string;
   project_id: string;
   location: string;
+  engine: string;
+  gpu: string;
+  gpu_count: string;
+  quantization: string;
+  gpu_hour_cost: string;
   display_name: string;
   family: string;
   description: string;
@@ -49,6 +54,11 @@ const EMPTY: Form = {
   refresh_token: "",
   project_id: "",
   location: "",
+  engine: "",
+  gpu: "",
+  gpu_count: "",
+  quantization: "",
+  gpu_hour_cost: "",
   display_name: "",
   family: "",
   description: "",
@@ -91,7 +101,7 @@ export function AddModelPage() {
 
       <section>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">1 · Choose a provider</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {providers.data!.map((p) => {
             const active = p.id === selected?.id;
             return (
@@ -146,6 +156,8 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   const vertex = provider.id === "vertex_ai";
+  const hosted = provider.id === "self_hosted";
+  const keyOptional = provider.fields.some((f) => f.key === "api_key" && !f.required);
   const typed = keyMode === "paste";
   const connection: ProviderConnection = {
     provider: provider.id,
@@ -164,10 +176,21 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
           location: form.location.trim() || null,
         }
       : {}),
+    ...(hosted
+      ? {
+          engine: form.engine.trim() || null,
+          gpu: form.gpu.trim() || null,
+          gpu_count: num(form.gpu_count),
+          quantization: form.quantization.trim() || null,
+          gpu_hour_cost: num(form.gpu_hour_cost),
+        }
+      : {}),
   };
-  const signature = JSON.stringify(connection);
+  // hardware details don't change how we connect, so editing them doesn't invalidate a test
+  const { engine: _e, gpu: _g, gpu_count: _c, quantization: _q, gpu_hour_cost: _h, ...reach } = connection;
+  const signature = JSON.stringify(reach);
   const secretFields = provider.fields.filter((f) => SECRET_FIELDS.has(f.key));
-  const hasKey = typed ? secretFields.every((f) => form[f.key].trim()) : !!connection.credential_env;
+  const hasKey = keyOptional || (typed ? secretFields.every((f) => form[f.key].trim()) : !!connection.credential_env);
   const tested = test?.signature === signature ? test.result : null;
 
   const listModels = useMutation({
@@ -176,7 +199,11 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
   });
   const testConn = useMutation({
     mutationFn: () => registryApi.testConnection(connection),
-    onSuccess: (result) => setTest({ result, signature }),
+    onSuccess: (result) => {
+      setTest({ result, signature });
+      // fill in the engine the server reported, if the user left it blank
+      if (hosted && !form.engine && result.server?.engine) set("engine", result.server.engine);
+    },
   });
   const save = useMutation({
     mutationFn: () =>
@@ -203,12 +230,24 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
   const sortedModels = useMemo(() => models ?? [], [models]);
   const missing = provider.fields.filter((f) => f.required && !SECRET_FIELDS.has(f.key) && !form[f.key].trim());
   const canTest = hasKey && missing.length === 0;
+  // listing needs everything but the model itself (e.g. a self-hosted server's URL)
+  const canList = hasKey && missing.every((f) => f.key === "model_id");
   const canSave = canTest && form.display_name.trim().length > 0;
   const keyNoun = vertex ? "the client ID, client secret and refresh token" : "an API key";
   const modelLabel = provider.id === "azure_openai" ? "Deployment name" : "Identifier (model ID)";
 
-  const fieldInput = (f: ProviderField) => {
+  const fieldInput = (f: ProviderField): ReactNode => {
     if (SECRET_FIELDS.has(f.key)) return f === secretFields[0] ? <div key="credentials">{renderKey()}</div> : null;
+    if (f.group) {
+      const members = provider.fields.filter((g) => g.group === f.group);
+      if (members[0] !== f) return null;
+      return (
+        <fieldset key={`group-${f.group}`} className="border-t border-line pt-4">
+          <legend className="pr-2 text-xs font-semibold uppercase tracking-wide text-stone-500">{f.group}</legend>
+          <div className="mt-2 grid gap-4 sm:grid-cols-2">{members.map(plainInput)}</div>
+        </fieldset>
+      );
+    }
     if (f.key === "model_id" && provider.lists_models) {
       return (
         <Field
@@ -216,8 +255,10 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
           label={modelLabel}
           hint={
             models
-              ? `${models.length} models available. Pick one or type the full model ID.`
-              : `The provider's full model ID, e.g. ${f.placeholder}. Load the list or type it.`
+              ? `${models.length} ${models.length === 1 ? "model" : "models"} available. Pick one or type the full model ID.`
+              : hosted
+                ? `The model the server serves, e.g. ${f.placeholder}. Load the list from the server or type it.`
+                : `The provider's full model ID, e.g. ${f.placeholder}. Load the list or type it.`
           }
         >
           <div className="flex gap-2">
@@ -231,11 +272,11 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
             <Button
               type="button"
               variant="secondary"
-              disabled={!hasKey}
+              disabled={!canList}
               loading={listModels.isPending}
               className="shrink-0 whitespace-nowrap"
               onClick={() => listModels.mutate()}
-              title={hasKey ? "List the models you can use" : `Enter ${keyNoun} first`}
+              title={canList ? "List the models you can use" : hasKey ? "Fill in the fields above first" : `Enter ${keyNoun} first`}
             >
               <RefreshCw className="h-4 w-4" /> {models ? "Reload" : "Load models"}
             </Button>
@@ -252,28 +293,48 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
         </Field>
       );
     }
+    return plainInput(f);
+  };
+
+  function plainInput(f: ProviderField) {
+    const grouped = !!f.group;
     return (
       <Field
         key={f.key}
-        label={f.key === "model_id" ? modelLabel : `${f.label}${f.required ? "" : " (optional)"}`}
+        label={f.key === "model_id" ? modelLabel : `${f.label}${f.required || grouped ? "" : " (optional)"}`}
         hint={f.help || undefined}
       >
-        <input
-          className={clsx(inputClass, "w-full", f.key !== "organization" && "font-mono")}
-          type={f.kind === "url" ? "url" : "text"}
-          placeholder={f.placeholder}
-          value={form[f.key]}
-          onChange={(e) => set(f.key, e.target.value)}
-        />
+        {f.kind === "choice" ? (
+          <select className={clsx(inputClass, "w-full")} value={form[f.key]} onChange={(e) => set(f.key, e.target.value)}>
+            <option value="">{f.placeholder || "—"}</option>
+            {f.options.map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            className={clsx(inputClass, "w-full", f.key !== "organization" && !grouped && "font-mono", f.kind === "number" && "tabular-nums")}
+            type={f.kind === "url" ? "url" : "text"}
+            inputMode={f.kind === "number" ? "decimal" : undefined}
+            placeholder={f.placeholder}
+            value={form[f.key]}
+            onChange={(e) => set(f.key, f.kind === "number" ? e.target.value.replace(/[^0-9.]/g, "") : e.target.value)}
+          />
+        )}
       </Field>
     );
-  };
+  }
 
   function renderKey() {
     return (
       <div>
         <div className="mb-1.5 flex items-center justify-between">
-          <span className="text-sm font-medium text-stone-800">{vertex ? "OAuth credentials" : "API key"}</span>
+          <span className="text-sm font-medium text-stone-800">
+            {vertex ? "OAuth credentials" : "API key"}
+            {keyOptional && <span className="font-normal text-stone-500"> (optional)</span>}
+          </span>
           <Tabs
             tabs={[
               { value: "paste", label: vertex ? "Enter credentials" : "Paste key" },
@@ -339,9 +400,10 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
         <span className="mt-1 block text-xs text-stone-500">
           {keyMode === "paste" ? (
             <>
+              {keyOptional && `${provider.fields.find((f) => f.key === "api_key")?.help ?? ""} `}
               Encrypted before {vertex ? "they're" : "it's"} stored and never shown again.{" "}
               <a href={provider.key_url} target="_blank" rel="noreferrer" className="link">
-                {vertex ? "Google Cloud credentials" : "Get a key"} <ArrowUpRight className="inline h-3 w-3" />
+                {vertex ? "Google Cloud credentials" : hosted ? "Setting a server key" : "Get a key"} <ArrowUpRight className="inline h-3 w-3" />
               </a>
             </>
           ) : vertex ? (
@@ -464,6 +526,7 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
           <CardHeader title="Summary" />
           <dl className="divide-y divide-line text-sm">
             <Row label="Provider" value={provider.name} />
+            {hosted && <Row label="Server" value={form.endpoint_url.trim() || "—"} mono />}
             <Row label={provider.id === "azure_openai" ? "Deployment" : "Identifier"} value={form.model_id || "—"} mono />
             <Row label="Display name" value={form.display_name || "—"} />
             {form.family.trim() && <Row label="Model family" value={form.family.trim()} />}
@@ -481,7 +544,9 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
                       : "—"
                     : form.api_key
                       ? `••••${form.api_key.trim().slice(-4)}`
-                      : "—"
+                      : keyOptional
+                        ? "None"
+                        : "—"
               }
               mono
             />
@@ -549,6 +614,16 @@ function TestResult({ result, error }: { result: ConnectionTest | null; error: s
             <>
               <dt>Model</dt>
               <dd className="font-mono">{result.model_version}</dd>
+            </>
+          )}
+          {result.server?.engine && (
+            <>
+              <dt>Server</dt>
+              <dd>
+                {result.server.engine}
+                {result.server.version ? ` ${result.server.version}` : ""}
+                {result.server.healthy ? " · healthy" : ""}
+              </dd>
             </>
           )}
           <dt>Reply</dt>

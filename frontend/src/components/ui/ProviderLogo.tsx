@@ -82,6 +82,8 @@ export function ProviderLogo({ provider, size = "md" }: { provider: ProviderId |
       <Simple path={siClaude.path} hex={siClaude.hex} title="Claude" className={inner} />
     ) : provider === "openai" ? (
       <Simple path={siOpenai.path} hex="1c1917" title="OpenAI" className={inner} />
+    ) : provider === "self_hosted" || provider === "gpu" ? (
+      <img src="/logos/providers/vllm.png" alt="vLLM" className={inner} />
     ) : (
       <span className="text-[10px] font-semibold text-stone-600">{monogram(provider)}</span>
     );
