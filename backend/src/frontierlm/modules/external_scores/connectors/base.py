@@ -16,7 +16,7 @@ from datetime import date, datetime
 from typing import Any, ClassVar
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from frontierlm.core.errors import ValidationError
 from frontierlm.modules.external_scores.models import Provenance
@@ -56,10 +56,41 @@ class FetchContext:
 class ConnectorSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    model_pattern: str | None = Field(
+        None,
+        description="Regex over the source's model name with a 'model' group (and optionally 'setting'), "
+        "e.g. '^(?P<model>.+?) \\((?P<setting>FC|Prompt)\\)$' splits 'Gemini-2.5-Flash (FC)'",
+    )
+
+    skip_models: list[str] = Field(
+        default_factory=list, description="Globs over model names that aren't models, e.g. 'Human baseline*'"
+    )
+
+    @field_validator("model_pattern")
+    @classmethod
+    def _compiles(cls, v: str | None) -> str | None:
+        if v is not None:
+            if "(?P<model>" not in v:
+                raise ValueError("model_pattern needs a (?P<model>…) group")
+            re.compile(v)
+        return v
+
+
+def split_model(rec: Record, pattern: str) -> None:
+    """Apply a source's model_pattern: keep the model part, move the rest into the setting."""
+    for attr in ("model_key", "model_name"):
+        m = re.fullmatch(pattern, getattr(rec, attr).strip())
+        if not m:
+            continue
+        setattr(rec, attr, m.group("model").strip())
+        extra = (m.groupdict().get("setting") or "").strip()
+        if extra and extra not in rec.setting:
+            rec.setting = f"{rec.setting} · {extra}" if rec.setting else extra
+
 
 class Connector:
     name: ClassVar[str]
-    Settings: ClassVar[type[BaseModel]]
+    Settings: ClassVar[type[ConnectorSettings]]
     needs_key: ClassVar[bool] = False
 
     async def fetch(self, settings: Any, ctx: FetchContext) -> AsyncIterator[Record]:

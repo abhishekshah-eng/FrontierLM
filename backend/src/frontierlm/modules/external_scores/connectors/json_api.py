@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import json
+import re
 from collections.abc import AsyncIterator
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal
 
+import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
 from frontierlm.core.errors import ValidationError
@@ -78,10 +81,18 @@ class Feed(BaseModel):
 
 class JsonApiSettings(ConnectorSettings):
     url: str
+    format: Literal["json", "yaml", "js"] = Field(
+        "json", description="'js': a script that assigns a JSON-like literal, e.g. 'const data = [...]'"
+    )
+    js_variable: str | None = Field(None, description="For format 'js': the variable holding the data")
     headers: dict[str, str] = Field(default_factory=dict, description="'{api_key}' is replaced by the key")
     query: dict[str, str] = Field(default_factory=dict)
     pagination: Pagination | None = None
-    items: str = Field("data", description="Field path of the list of models")
+    items: str = Field(
+        "data",
+        description="Field path of the list of models; '' = the whole body. 'boards[].results' flattens "
+        "nested lists (each item gets '_parent'); an object becomes a list with each key as '_key'",
+    )
     model: ModelFields
     scores_object: str | None = Field(None, description="Path of an object whose numeric fields are scores")
     scores: list[ScoreField] = Field(default_factory=list, description="Or: explicit score fields")
@@ -137,9 +148,9 @@ class JsonApiConnector(Connector):
                 query[pages.param] = str(page)
             r = await get_with_retry(ctx, settings.url, params=query, headers=headers)
             raise_for_status(r, settings.url)
-            body = r.json()
-            items = get_path(body, settings.items) if settings.items else body
-            if not isinstance(items, list):
+            body = parse_body(r.text, settings)
+            items = select_items(body, settings.items)
+            if items is None:
                 raise ValidationError(f"'{settings.items}' is not a list in the response")
             for item in items:
                 for rec in records_from_item(item, settings):
@@ -147,6 +158,95 @@ class JsonApiConnector(Connector):
             if not pages or not items or not (pages.has_more and get_path(body, pages.has_more)):
                 break
             page = (page or 0) + 1
+
+
+def parse_body(text: str, s: JsonApiSettings) -> Any:
+    try:
+        if s.format == "yaml":
+            return yaml.safe_load(text)
+        if s.format == "js":
+            return json.loads(js_literal(text, s.js_variable))
+        return json.loads(text)
+    except (ValueError, yaml.YAMLError) as exc:
+        raise ValidationError(f"couldn't read the response as {s.format}: {exc}") from None
+
+
+def js_literal(text: str, variable: str | None) -> str:
+    """The array/object literal assigned in a script, as JSON: quotes bare keys and 'single'
+    strings, drops comments and trailing commas. Not a JS parser: data literals only."""
+    m = re.search(rf"\b{re.escape(variable)}\s*=\s*" if variable else r"=\s*(?=[\[{])", text)
+    if not m or m.end() >= len(text) or text[m.end()] not in "[{":
+        raise ValueError(f"no array or object assigned to {variable or 'a variable'}")
+    out: list[str] = []
+    i, depth, n = m.end(), 0, len(text)
+    while i < n:
+        c = text[i]
+        if c in "\"'":
+            j, buf = i + 1, []
+            while j < n and text[j] != c:
+                if text[j] == "\\" and j + 1 < n:
+                    buf.append(text[j : j + 2])
+                    j += 2
+                    continue
+                buf.append(text[j])
+                j += 1
+            raw = "".join(buf)
+            out.append(f'"{raw}"' if c == '"' else json.dumps(raw.replace("\\'", "'")))
+            i = j + 1
+            continue
+        if text.startswith("//", i):
+            end = text.find("\n", i)
+            i = n if end < 0 else end
+            continue
+        if text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            i = n if end < 0 else end + 2
+            continue
+        if c.isalpha() or c in "_$":
+            j = i
+            while j < n and (text[j].isalnum() or text[j] in "_$"):
+                j += 1
+            word = text[i:j]
+            k = j
+            while k < n and text[k] in " \t\r\n":
+                k += 1
+            if k < n and text[k] == ":":
+                out.append(json.dumps(word))
+            else:
+                out.append({"undefined": "null", "NaN": "null"}.get(word, word))
+            i = j
+            continue
+        if c in "]}":
+            while out and out[-1].strip() == "":
+                out.pop()
+            if out and out[-1] == ",":
+                out.pop()
+        out.append(c)
+        if c in "[{":
+            depth += 1
+        elif c in "]}":
+            depth -= 1
+            if depth == 0:
+                break
+        i += 1
+    return "".join(out)
+
+
+def select_items(body: Any, path: str) -> list[Any] | None:
+    """The list of items at ``path`` (see JsonApiSettings.items)."""
+    head, sep, rest = path.partition("[].")
+    cur = get_path(body, head) if head else body
+    if isinstance(cur, dict):
+        cur = [{"_key": k, **v} if isinstance(v, dict) else {"_key": k, "value": v} for k, v in cur.items()]
+    if not isinstance(cur, list):
+        return None
+    if not sep:
+        return cur
+    out: list[Any] = []
+    for parent in cur:
+        children = select_items(parent, rest) or []
+        out += [{**c, "_parent": parent} if isinstance(c, dict) else c for c in children]
+    return out
 
 
 def records_from_item(item: Any, s: JsonApiSettings) -> list[Record]:

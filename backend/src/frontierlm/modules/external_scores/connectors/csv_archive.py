@@ -56,6 +56,15 @@ class ModelDirectory(BaseModel):
     lab_column: str | None = None
 
 
+class WideScore(BaseModel):
+    """One of several score columns in each row (a 'wide' table: one row per model)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    column: str
+    benchmark: str
+
+
 @dataclass(frozen=True, slots=True)
 class FileInfo:
     score_column: str | None
@@ -72,6 +81,7 @@ class CsvArchiveSettings(ConnectorSettings):
     benchmark_key: str = Field("{stem}", description="'{stem}' = the file name without .csv")
     manifest: Manifest | None = None
     models: ModelDirectory | None = None
+    scores: list[WideScore] = Field(default_factory=list, description="Wide tables: score columns per row")
 
 
 class CsvArchiveConnector(Connector):
@@ -105,7 +115,21 @@ class CsvArchiveConnector(Connector):
                 if meta.scale is not None and rule.scale is None:
                     update["scale"], update["unit"] = meta.scale * 100, rule.unit or "%"
                 rule = rule.model_copy(update=update)
-            for rec in parse_csv(text, cols, rule, key, name):
+            if settings.scores:
+                recs = [
+                    rec
+                    for w in settings.scores
+                    for rec in parse_csv(
+                        text,
+                        cols.model_copy(update={"score": [w.column]}),
+                        merge_rules([rule, *matching_rules(settings.rules, w.benchmark)]),
+                        w.benchmark,
+                        name,
+                    )
+                ]
+            else:
+                recs = parse_csv(text, cols, rule, key, name)
+            for rec in recs:
                 if rec.model_key in names:
                     display, lab = names[rec.model_key]
                     if rec.model_name == rec.model_key and display:

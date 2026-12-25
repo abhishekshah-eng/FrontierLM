@@ -460,3 +460,72 @@ def test_feeds_share_an_endpoint_and_keep_their_own_credit() -> None:
         Provenance.BENCHMARK,
     )
     assert records_from_item({"slug": "a/m", "kind": "gpqa", "accuracy": 0.7}, own)[0].runner == "Us"
+
+
+def test_js_literal_reads_script_data() -> None:
+    import json
+
+    from frontierlm.modules.external_scores.connectors.json_api import js_literal
+
+    script = """// leaderboard
+    const rows = [
+      { model: "Gemini 2.5 Flash (Sep '25)", score: '41.2%', org: 'Google', added: null, }, // trailing
+      { model: "It's \\"quoted\\"", score: "1%", x: undefined },
+    ];
+    const other = [1];"""
+    rows = json.loads(js_literal(script, "rows"))
+    assert rows[0] == {
+        "model": "Gemini 2.5 Flash (Sep '25)",
+        "score": "41.2%",
+        "org": "Google",
+        "added": None,
+    }
+    assert rows[1]["model"] == 'It\'s "quoted"' and rows[1]["x"] is None
+
+
+def test_select_items_flattens_nested_lists_and_objects() -> None:
+    from frontierlm.modules.external_scores.connectors.json_api import select_items
+
+    body = {
+        "boards": [{"name": "Verified", "results": [{"m": "a"}]}, {"name": "Lite", "results": [{"m": "b"}]}]
+    }
+    items = select_items(body, "boards[].results") or []
+    assert [(i["m"], i["_parent"]["name"]) for i in items] == [("a", "Verified"), ("b", "Lite")]
+    assert select_items({"M1": {"s": 1}}, "") == [{"_key": "M1", "s": 1}]
+    assert select_items({"x": 1}, "x") is None
+
+
+def test_model_pattern_moves_variant_into_setting() -> None:
+    from frontierlm.modules.external_scores.connectors.base import ConnectorSettings, split_model
+
+    rec = Record(
+        model_key="Gemini-2.5-Flash (FC)", model_name="Gemini-2.5-Flash (FC)", benchmark_key="b", value=1
+    )
+    split_model(rec, r"^(?P<model>.+?)\s*\((?P<setting>[^()]+)\)$")
+    assert (rec.model_key, rec.model_name, rec.setting) == ("Gemini-2.5-Flash", "Gemini-2.5-Flash", "FC")
+    with pytest.raises(ValueError):
+        ConnectorSettings.model_validate({"model_pattern": "^(.+)$"})
+
+
+def test_wide_csv_reads_one_benchmark_per_column(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+
+    from frontierlm.modules.external_scores.connectors import csv_archive
+
+    async def fake_download(*_: object, **__: object) -> bytes:
+        return b"Model,Org,A,B\nM-1 (FC),Lab,77.5%,N/A\n"
+
+    monkeypatch.setattr(csv_archive, "download", fake_download)
+    s = csv_archive.CsvArchiveSettings.model_validate(
+        {
+            "url": "https://x/data.csv",
+            "columns": {"model_key": ["Model"], "lab": ["Org"], "score": ["A"]},
+            "scores": [{"column": "A", "benchmark": "a"}, {"column": "B", "benchmark": "b"}],
+        }
+    )
+
+    async def run() -> list[Record]:
+        return [r async for r in csv_archive.CsvArchiveConnector().fetch(s, None)]  # type: ignore[arg-type]
+
+    recs = asyncio.run(run())
+    assert [(r.model_key, r.benchmark_key, r.value, r.lab) for r in recs] == [("M-1 (FC)", "a", 77.5, "Lab")]

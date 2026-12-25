@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fnmatch
 import hashlib
 import uuid
 from collections import defaultdict
@@ -29,6 +30,7 @@ from frontierlm.modules.external_scores.config import (
     parse_source,
 )
 from frontierlm.modules.external_scores.connectors import CONNECTORS, FetchContext, Record
+from frontierlm.modules.external_scores.connectors.base import split_model
 from frontierlm.modules.external_scores.labs import LabIndex
 from frontierlm.modules.external_scores.matching import auto_match
 from frontierlm.modules.external_scores.models import (
@@ -310,6 +312,10 @@ async def _pull(run_id: uuid.UUID, http: httpx.AsyncClient) -> dict[str, Any]:
 
         records: list[Record] = []
         async for rec in connector_cls().fetch(settings, ctx):
+            if settings.model_pattern:
+                split_model(rec, settings.model_pattern)
+            if any(fnmatch.fnmatchcase(rec.model_name, p) for p in settings.skip_models):
+                continue
             records.append(rec)
             if len(records) > MAX_RECORDS:
                 raise ValidationError(f"more than {MAX_RECORDS:,} results; narrow the source config")
