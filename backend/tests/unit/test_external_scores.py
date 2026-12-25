@@ -529,3 +529,140 @@ def test_wide_csv_reads_one_benchmark_per_column(monkeypatch: pytest.MonkeyPatch
 
     recs = asyncio.run(run())
     assert [(r.model_key, r.benchmark_key, r.value, r.lab) for r in recs] == [("M-1 (FC)", "a", 77.5, "Lab")]
+
+
+# --- lab tables (matrix) ------------------------------------------------------------------
+
+
+def _is_model(name: str) -> bool:
+    return name.lower().startswith(("gemini", "gpt", "claude", "kimi", "o3"))
+
+
+def test_matrix_html_expands_spans_and_splits_parts() -> None:
+    from frontierlm.modules.external_scores.connectors.matrix import (
+        MatrixSettings,
+        Page,
+        html_grids,
+        records_from_grid,
+    )
+
+    html = (
+        "<table><tr><th>Category</th><th>Benchmark</th><th>Notes</th>"
+        "<th>Gemini X</th><th>GPT-9</th><th>Claude Y</th></tr>"
+        "<tr><th rowspan=3>Coding</th><td rowspan=2>SWE-sweep</td><td>mini-SWE</td>"
+        "<td><strong>9.1%</strong></td><td>5.3%</td><td>—</td></tr>"
+        "<tr><td>CLI</td><td>18.9%</td><td>13.5%</td><td>n/a</td></tr>"
+        "<tr><td>Terminal-Bench 4.1</td><td></td><td><span>60.0%</span><span>High effort</span></td>"
+        "<td>59.7%<sup>*</sup></td><td>63.9%</td></tr>"
+        '<tr aria-hidden="true"><th>hidden</th><td>1</td><td></td><td>1</td><td>1</td><td>1</td></tr>'
+        "</table>"
+    )
+    s = MatrixSettings(pages=[Page(url="https://deepmind.google/models/x")])
+    recs = records_from_grid(html_grids(html)[0], s, s.pages[0], _is_model)
+    got = {(r.model_name, r.benchmark_key, r.value, r.setting) for r in recs}
+    assert got == {
+        ("Gemini X", "SWE-sweep", 9.1, "mini-SWE"),
+        ("GPT-9", "SWE-sweep", 5.3, "mini-SWE"),
+        ("Gemini X", "SWE-sweep", 18.9, "CLI"),
+        ("GPT-9", "SWE-sweep", 13.5, "CLI"),
+        ("Gemini X", "Terminal-Bench 4.1", 60.0, "High effort"),
+        ("GPT-9", "Terminal-Bench 4.1", 59.7, ""),
+        ("Claude Y", "Terminal-Bench 4.1", 63.9, ""),
+    }
+    assert all(r.unit == "%" for r in recs)
+
+
+def test_matrix_markdown_category_rows_prefixes_and_other_tables() -> None:
+    from frontierlm.modules.external_scores.connectors.matrix import (
+        MatrixSettings,
+        Page,
+        markdown_grids,
+        records_from_grid,
+    )
+
+    md = """
+| Parameter | Value |
+| --- | --- |
+| Total Parameters | 2.8T |
+
+| Benchmark | Kimi K9<br>(max) | Opus 5.6 | GPT-9 |
+| :--- | :---: | :---: | :---: |
+| **Coding** | | | |
+| Terminal-Bench 4.0 | 65.7 | 57.9<sup>†</sup> | - |
+| xdev-bench (Internal) | 85.7 | 1 | 2 |
+"""
+    s = MatrixSettings(
+        pages=[Page(url="https://huggingface.co/x/raw/main/README.md")],
+        exclude_benchmarks=["*internal*"],
+        model_prefixes=[{"match": ["opus *"], "prefix": "Claude "}],  # type: ignore[list-item]
+    )
+    recs = [r for g in markdown_grids(md) for r in records_from_grid(g, s, s.pages[0], _is_model)]
+    assert {(r.model_name, r.benchmark_key, r.value, r.setting) for r in recs} == {
+        ("Kimi K9", "Terminal-Bench 4.0", 65.7, "max"),
+        ("Claude Opus 5.6", "Terminal-Bench 4.0", 57.9, ""),
+    }
+
+
+def test_matrix_models_in_rows_with_family_headings() -> None:
+    from frontierlm.modules.external_scores.connectors.matrix import (
+        MatrixSettings,
+        Page,
+        markdown_grids,
+        records_from_grid,
+    )
+
+    md = """| Model | Prompt | MMLU | DROP<br>(F1, 3-shot) |
+|:---:|:---:|:---:|:---:|
+| **o3** | | | |
+| o3-high [^1] | n/a | 93.3 | 89.8 |
+"""
+    s = MatrixSettings(pages=[Page(url="x.md")], orientation="models_in_rows", min_known_models=1)
+    recs = records_from_grid(markdown_grids(md)[0], s, s.pages[0], _is_model)
+    assert {(r.model_name, r.benchmark_key, r.value, r.setting) for r in recs} == {
+        ("o3-high", "MMLU", 93.3, ""),
+        ("o3-high", "DROP", 89.8, "F1, 3-shot"),
+    }
+
+
+def test_lab_tables_credit_own_models_and_report_others() -> None:
+    from frontierlm.modules.external_scores.models import ExternalLab
+
+    labs = LabIndex(
+        [
+            ExternalLab(
+                key="google",
+                name="Google",
+                aliases=[],
+                domains=["deepmind.google"],
+                model_patterns=["gemini*"],
+            ),
+            ExternalLab(
+                key="openai", name="OpenAI", aliases=[], domains=["openai.com"], model_patterns=["gpt*"]
+            ),
+        ]
+    )
+    assert labs.of_model("Gemini 4 Neon").key == "google"  # type: ignore[union-attr]
+    assert labs.of_model("Llama 9") is None
+    own, other = _rec(1, lab="Google"), _rec(1, lab="OpenAI")
+    labs.credit(own, "google")
+    labs.credit(other, "google")
+    assert (own.provenance, own.runner) == (Provenance.LAB, "Google")
+    assert (other.provenance, other.runner) == (Provenance.THIRD_PARTY, "Google")
+
+
+def test_benchmark_names_match_across_publishers() -> None:
+    from frontierlm.modules.external_scores.sync import name_key
+
+    assert name_key("Terminal-Bench 4.1") == name_key("Terminal Bench 4.1") == name_key("terminal_bench 4.1")
+    assert name_key("Terminal-Bench 4.1") != name_key("Terminal-Bench 4.0")
+    assert name_key("τ²-bench") == name_key("tau²-bench")
+
+
+def test_benchmark_labels_keep_how_it_was_run_as_the_setting() -> None:
+    from frontierlm.modules.external_scores.connectors.matrix import split_benchmark
+
+    assert split_benchmark("GPQA Diamond (Pass@1)") == ("GPQA Diamond", ["Pass@1"])
+    assert split_benchmark("HLE w/ tools (Pass@1)") == ("HLE", ["w/ tools", "Pass@1"])
+    assert split_benchmark("Chartography w/o tools") == ("Chartography", ["w/o tools"])
+    assert split_benchmark("τ³-Banking") == ("τ³-Banking", [])
+    assert split_benchmark("(Internal)") == ("(Internal)", [])

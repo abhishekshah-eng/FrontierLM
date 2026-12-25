@@ -15,6 +15,7 @@ from frontierlm.modules.external_scores.connectors.csv_archive import CsvArchive
 from frontierlm.modules.external_scores.connectors.html_table import HtmlTableConnector
 from frontierlm.modules.external_scores.connectors.huggingface import HuggingFaceRowsConnector
 from frontierlm.modules.external_scores.connectors.json_api import JsonApiConnector
+from frontierlm.modules.external_scores.connectors.matrix import MatrixConnector
 
 
 class ManualConnector(Connector):
@@ -35,6 +36,7 @@ CONNECTORS: dict[str, type[Connector]] = {
         JsonApiConnector,
         HuggingFaceRowsConnector,
         HtmlTableConnector,
+        MatrixConnector,
         ManualConnector,
     )
 }
