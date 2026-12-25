@@ -396,6 +396,7 @@ benchmarks:
   aliases:
   - epoch-ai:gpqa_diamond
   - artificial-analysis:gpqa_diamond
+  - openrouter:gpqa_diamond
 - key: gsm8k
   name: GSM8K
   category: math
@@ -632,18 +633,21 @@ benchmarks:
   unit: index
   aliases:
   - artificial-analysis:artificial_analysis_intelligence_index
+  - openrouter:artificial-analysis.intelligence_index
 - key: aa-coding-index
   name: Artificial Analysis Coding Index
   category: indices
   unit: index
   aliases:
   - artificial-analysis:artificial_analysis_coding_index
+  - openrouter:artificial-analysis.coding_index
 - key: aa-agentic-index
   name: Artificial Analysis Agentic Index
   category: indices
   unit: index
   aliases:
   - artificial-analysis:artificial_analysis_agentic_index
+  - openrouter:artificial-analysis.agentic_index
 - key: aa-mmmu-pro
   name: MMMU-Pro (AA)
   category: multimodal
@@ -689,34 +693,192 @@ benchmarks:
   unit: index
   aliases:
   - artificial-analysis:artificial_analysis_finance_and_accounting_index
+  - openrouter:artificial-analysis.finance_and_accounting_index
 - key: aa-strategy-and-ops-index
   name: Artificial Analysis Strategy & Ops Index
   category: indices
   unit: index
   aliases:
   - artificial-analysis:artificial_analysis_strategy_and_ops_index
+  - openrouter:artificial-analysis.strategy_and_ops_index
 - key: aa-legal-index
   name: Artificial Analysis Legal Index
   category: indices
   unit: index
   aliases:
   - artificial-analysis:artificial_analysis_legal_index
+  - openrouter:artificial-analysis.legal_index
 - key: aa-healthcare-and-medical-index
   name: Artificial Analysis Healthcare & Medical Index
   category: indices
   unit: index
   aliases:
   - artificial-analysis:artificial_analysis_healthcare_and_medical_index
+  - openrouter:artificial-analysis.healthcare_and_medical_index
 - key: aa-engineering-index
   name: Artificial Analysis Engineering Index
   category: indices
   unit: index
   aliases:
   - artificial-analysis:artificial_analysis_engineering_index
+  - openrouter:artificial-analysis.engineering_index
 - key: aa-economics-index
   name: Artificial Analysis Economics Index
   category: indices
   unit: index
   aliases:
   - artificial-analysis:artificial_analysis_economics_index
-
+  - openrouter:artificial-analysis.economics_index
+- key: tau-bench-airline
+  name: τ-bench Verified (Airline)
+  category: agentic
+  url: https://github.com/sierra-research/tau2-bench
+  aliases:
+  - openrouter:tau_bench_verified_airline
+- key: browsecomp
+  name: BrowseComp
+  category: agentic
+  url: https://openai.com/index/browsecomp/
+  aliases:
+  - openrouter:search_browsecomp
+- key: deepsearchqa
+  name: DeepSearchQA
+  category: agentic
+  aliases:
+  - openrouter:search_dsqa
+- key: widesearch
+  name: WideSearch
+  category: agentic
+  aliases:
+  - openrouter:search_widesearch
+- key: humanitys-last-exam-search
+  name: Humanity's Last Exam (with search)
+  category: agentic
+  aliases:
+  - openrouter:search_hle
+- key: aa-coding-agent-index
+  name: Artificial Analysis Coding Agent Index
+  category: indices
+  unit: index
+  url: https://artificialanalysis.ai/methodology
+  aliases:
+  - openrouter:artificial-analysis.coding_agent_index
+- key: aa-cyber-index
+  name: Artificial Analysis Cyber Index
+  category: indices
+  unit: index
+  url: https://artificialanalysis.ai/methodology
+  aliases:
+  - openrouter:artificial-analysis.cyber_index
+- key: aa-decision-index
+  name: Artificial Analysis Decision Index
+  category: indices
+  unit: index
+  url: https://artificialanalysis.ai/methodology
+  aliases:
+  - openrouter:artificial-analysis.decision_index
+- key: aa-multilingual-index
+  name: Artificial Analysis Multilingual Index
+  category: indices
+  unit: index
+  url: https://artificialanalysis.ai/methodology
+  aliases:
+  - openrouter:artificial-analysis.multilingual_index
+- key: design-arena-website
+  name: "Design Arena: Website"
+  category: preference
+  unit: elo
+  url: https://www.designarena.ai/leaderboard
+  aliases:
+  - openrouter:design-arena.website
+- key: design-arena-codecategories
+  name: "Design Arena: Code"
+  category: preference
+  unit: elo
+  url: https://www.designarena.ai/leaderboard
+  aliases:
+  - openrouter:design-arena.codecategories
+- key: design-arena-gamedev
+  name: "Design Arena: Game dev"
+  category: preference
+  unit: elo
+  url: https://www.designarena.ai/leaderboard
+  aliases:
+  - openrouter:design-arena.gamedev
+- key: design-arena-3d
+  name: "Design Arena: 3D"
+  category: preference
+  unit: elo
+  url: https://www.designarena.ai/leaderboard
+  aliases:
+  - openrouter:design-arena.3d
+- key: design-arena-uicomponent
+  name: "Design Arena: UI components"
+  category: preference
+  unit: elo
+  url: https://www.designarena.ai/leaderboard
+  aliases:
+  - openrouter:design-arena.uicomponent
+- key: design-arena-dataviz
+  name: "Design Arena: Data visualisation"
+  category: preference
+  unit: elo
+  url: https://www.designarena.ai/leaderboard
+  aliases:
+  - openrouter:design-arena.dataviz
+- key: design-arena-svg
+  name: "Design Arena: SVG"
+  category: preference
+  unit: elo
+  url: https://www.designarena.ai/leaderboard
+  aliases:
+  - openrouter:design-arena.svg
+- key: design-arena-asciiart
+  name: "Design Arena: ASCII art"
+  category: preference
+  unit: elo
+  url: https://www.designarena.ai/leaderboard
+  aliases:
+  - openrouter:design-arena.asciiart
+- key: design-arena-image
+  name: "Design Arena: Image generation"
+  category: preference
+  unit: elo
+  url: https://www.designarena.ai/leaderboard
+  aliases:
+  - openrouter:design-arena.image
+- key: design-arena-graphicdesign
+  name: "Design Arena: Graphic design"
+  category: preference
+  unit: elo
+  url: https://www.designarena.ai/leaderboard
+  aliases:
+  - openrouter:design-arena.graphicdesign
+- key: design-arena-logo
+  name: "Design Arena: Logo design"
+  category: preference
+  unit: elo
+  url: https://www.designarena.ai/leaderboard
+  aliases:
+  - openrouter:design-arena.logo
+- key: design-arena-imageediting
+  name: "Design Arena: Image editing"
+  category: preference
+  unit: elo
+  url: https://www.designarena.ai/leaderboard
+  aliases:
+  - openrouter:design-arena.imageediting
+- key: design-arena-audiorealism
+  name: "Design Arena: Audio realism"
+  category: preference
+  unit: elo
+  url: https://www.designarena.ai/leaderboard
+  aliases:
+  - openrouter:design-arena.audiorealism
+- key: design-arena-text-to-speech
+  name: "Design Arena: Text to speech"
+  category: preference
+  unit: elo
+  url: https://www.designarena.ai/leaderboard
+  aliases:
+  - openrouter:design-arena.text-to-speech
