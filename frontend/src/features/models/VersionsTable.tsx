@@ -106,11 +106,7 @@ export function VersionsTable({
                       <span className="text-sm font-medium text-stone-900">
                         {r.display_name}
                       </span>
-                      {self ? (
-                        <Badge tone="brand">This model</Badge>
-                      ) : (
-                        <Badge tone="neutral">Other version</Badge>
-                      )}
+                      {!self && <Badge tone="neutral">Other version</Badge>}
                     </div>
                   </td>
                   <td>
