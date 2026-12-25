@@ -253,6 +253,7 @@ export function ModelsPage() {
                     <th className="rownum">#</th>
                     <th>Model</th>
                     <th>Provider</th>
+                    <th>Model ID</th>
                     <th>Context</th>
                     <th title="3:1 input:output blend, USD per 1M tokens">
                       <span className="inline-flex items-center gap-1">
@@ -277,10 +278,7 @@ export function ModelsPage() {
                           {p && d ? (
                             <div className="flex items-center gap-2.5">
                               <ProviderLogo provider={p.id} size="sm" />
-                              <div className="min-w-0">
-                                <div className="text-sm font-medium text-stone-900">{p.name}</div>
-                                <div className="truncate font-mono text-xs text-stone-500">{d.provider_model_id}</div>
-                              </div>
+                              <span className="text-sm font-medium text-stone-900">{p.name}</span>
                             </div>
                           ) : (
                             <Link to="/models/new" onClick={(e) => e.stopPropagation()} className="text-sm text-brand-700 hover:underline">
@@ -288,6 +286,7 @@ export function ModelsPage() {
                             </Link>
                           )}
                         </td>
+                        <td className="text-sm text-stone-700">{d?.provider_model_id ?? "—"}</td>
                         <td>
                           <div className="tabular-nums">{fmtContext(m.context_window)}</div>
                           <div className="text-xs text-stone-500">{modeLabel(m.capabilities)}</div>
@@ -306,7 +305,7 @@ export function ModelsPage() {
                   })}
                   {!sorted.length && (
                     <tr>
-                      <td colSpan={8} className="py-12 text-center text-sm text-stone-500">
+                      <td colSpan={9} className="py-12 text-center text-sm text-stone-500">
                         No models match these filters.{" "}
                         <button className="link" onClick={reset}>
                           Reset filters

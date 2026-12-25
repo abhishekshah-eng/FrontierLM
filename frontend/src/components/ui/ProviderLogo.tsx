@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { siClaude, siGooglegemini, siOpenai } from "simple-icons";
+import { siClaude, siOpenai } from "simple-icons";
 
 import type { ProviderId } from "@/lib/api/types";
 
@@ -74,9 +74,7 @@ export function ProviderLogo({ provider, size = "md" }: { provider: ProviderId |
   const mark =
     provider === "vertex_ai" ? (
       <VertexMark className={inner} />
-    ) : provider === "gemini" ? (
-      <Simple path={siGooglegemini.path} hex={siGooglegemini.hex} title="Gemini API" className={inner} />
-    ) : provider === "google" ? (
+    ) : provider === "gemini" || provider === "google" ? (
       <GoogleMark className={inner} />
     ) : provider === "azure_openai" || provider === "azure" ? (
       <AzureMark className={inner} />
