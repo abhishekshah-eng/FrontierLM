@@ -14,6 +14,19 @@ Connectors: `csv_archive` (CSV or ZIP of CSVs, optionally self-describing via a 
 `json_api` (paged JSON), `huggingface_rows` (a Hugging Face dataset's Parquet export),
 `html_table` (a table on a leaderboard page), `manual` (entered in the UI).
 
+Sites without an API are read from the file their page loads: `json_api` takes `format: yaml`
+or `format: js` (a script that assigns the data, e.g. `const leaderboardData = [...]`, with
+`js_variable`). Only pages whose robots.txt allows it are read. Other options:
+
+- `items: "boards[].results"`: flatten nested lists; each item gets `_parent` (so
+  `benchmark_field: _parent.name`). An object keyed by model becomes a list with `_key`.
+- `feeds:` several datasets behind one endpoint and key, each with its own query, fields,
+  credit (`provenance`, `runner`) and benchmark `prefix`.
+- `scores:` on `csv_archive`: a wide table, one score column per benchmark.
+- `model_pattern`: a regex with a `model` group (and optionally `setting`) that splits names like
+  `Gemini-2.5-Flash (FC)` into the model and its setting. Any connector.
+- `skip_models`: globs over names that aren't one model (`"* + *"`, `"*Human*"`).
+
 ```sh
 frontierlm external validate        # check every file
 frontierlm external load            # write catalog + sources to the database

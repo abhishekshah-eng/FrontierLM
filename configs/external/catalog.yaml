@@ -177,6 +177,7 @@ benchmarks:
   name: Aider polyglot
   category: coding
   aliases:
+  - aider:polyglot
   - epoch-ai:aider_polyglot_external
 - key: ale-bench
   name: ALE-Bench
@@ -534,6 +535,7 @@ benchmarks:
   name: SimpleBench
   category: reasoning
   aliases:
+  - simplebench:simplebench
   - epoch-ai:simplebench_external
 - key: simpleqa-verified
   name: SimpleQA Verified
@@ -574,6 +576,7 @@ benchmarks:
   name: SWE-bench Verified
   category: coding
   aliases:
+  - swe-bench:verified
   - epoch-ai:swe_bench_verified
 - key: terminal-bench
   name: Terminal-Bench
@@ -882,3 +885,108 @@ benchmarks:
   url: https://www.designarena.ai/leaderboard
   aliases:
   - openrouter:design-arena.text-to-speech
+- key: swe-bench-lite
+  name: "SWE-bench Lite"
+  category: coding
+  unit: "%"
+  url: https://www.swebench.com
+  aliases:
+  - swe-bench:lite
+- key: swe-bench-full
+  name: "SWE-bench (full test set)"
+  category: coding
+  unit: "%"
+  url: https://www.swebench.com
+  aliases:
+  - swe-bench:test
+- key: swe-bench-multimodal
+  name: "SWE-bench Multimodal"
+  category: coding
+  unit: "%"
+  url: https://www.swebench.com/multimodal.html
+  aliases:
+  - swe-bench:multimodal
+- key: swe-bench-multilingual
+  name: "SWE-bench Multilingual"
+  category: coding
+  unit: "%"
+  url: https://www.swebench.com/multilingual.html
+  aliases:
+  - swe-bench:multilingual
+- key: bfcl-overall
+  name: "BFCL v4 (overall)"
+  category: agentic
+  unit: "%"
+  url: https://gorilla.cs.berkeley.edu/leaderboard.html
+  aliases:
+  - bfcl:overall
+- key: bfcl-non-live
+  name: "BFCL: Non-live AST"
+  category: agentic
+  unit: "%"
+  url: https://gorilla.cs.berkeley.edu/leaderboard.html
+  aliases:
+  - bfcl:non_live
+- key: bfcl-live
+  name: "BFCL: Live"
+  category: agentic
+  unit: "%"
+  url: https://gorilla.cs.berkeley.edu/leaderboard.html
+  aliases:
+  - bfcl:live
+- key: bfcl-multi-turn
+  name: "BFCL: Multi-turn"
+  category: agentic
+  unit: "%"
+  url: https://gorilla.cs.berkeley.edu/leaderboard.html
+  aliases:
+  - bfcl:multi_turn
+- key: bfcl-web-search
+  name: "BFCL: Web search"
+  category: agentic
+  unit: "%"
+  url: https://gorilla.cs.berkeley.edu/leaderboard.html
+  aliases:
+  - bfcl:web_search
+- key: bfcl-memory
+  name: "BFCL: Memory"
+  category: agentic
+  unit: "%"
+  url: https://gorilla.cs.berkeley.edu/leaderboard.html
+  aliases:
+  - bfcl:memory
+- key: bfcl-irrelevance
+  name: "BFCL: Irrelevance detection"
+  category: agentic
+  unit: "%"
+  url: https://gorilla.cs.berkeley.edu/leaderboard.html
+  aliases:
+  - bfcl:irrelevance
+- key: humaneval
+  name: "HumanEval"
+  category: coding
+  unit: "%"
+  url: https://github.com/openai/human-eval
+  aliases:
+  - evalplus:humaneval
+- key: humaneval-plus
+  name: "HumanEval+"
+  category: coding
+  unit: "%"
+  url: https://evalplus.github.io
+  aliases:
+  - evalplus:humaneval_plus
+- key: mbpp
+  name: "MBPP"
+  category: coding
+  unit: "%"
+  url: https://github.com/google-research/google-research/tree/master/mbpp
+  aliases:
+  - evalplus:mbpp
+- key: mbpp-plus
+  name: "MBPP+"
+  category: coding
+  unit: "%"
+  url: https://evalplus.github.io
+  aliases:
+  - evalplus:mbpp_plus
