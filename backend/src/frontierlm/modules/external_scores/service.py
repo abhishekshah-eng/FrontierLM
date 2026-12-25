@@ -390,7 +390,7 @@ class ExternalService:
                 weight=weight,
                 editable=s.source.connector == MANUAL_SOURCE,
             )
-            if s.provenance == Provenance.LAB:
+            if s.provenance in (Provenance.LAB, Provenance.THIRD_PARTY):
                 lab_reported.append(row)
             else:
                 groups.get(b.category or "", other).rows.append(row)

@@ -136,7 +136,7 @@ const VERB: Record<Provenance, string> = {
   lab: "Reported by",
   benchmark: "Run by",
   independent: "Run by",
-  third_party: "Run by",
+  third_party: "Reported by",
   upstream: "Collected by",
 };
 
@@ -145,7 +145,7 @@ export const PROVENANCE_HELP: Record<Provenance, string> = {
   benchmark: "Run by the benchmark's own maintainers on their leaderboard.",
   independent: "Run by an independent evaluator with its own harness.",
   third_party:
-    "Run by another party that is neither the developer nor the maintainer.",
+    "Another lab's number for this model, from that lab's own results table. Shown, never ranked.",
   upstream: "Collected by the source from elsewhere; who ran it is not stated.",
 };
 
