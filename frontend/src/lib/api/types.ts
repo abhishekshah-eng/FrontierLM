@@ -728,7 +728,7 @@ export interface Overview {
 }
 
 // ---- provider integrations ("Add model") ----------------------------------------------------------
-export type ProviderId = "gemini" | "vertex_ai" | "openai" | "anthropic" | "azure_openai";
+export type ProviderId = "gemini" | "vertex_ai" | "openai" | "anthropic" | "azure_openai" | "self_hosted";
 
 export interface ProviderField {
   key:
@@ -741,13 +741,22 @@ export interface ProviderField {
     | "client_secret"
     | "refresh_token"
     | "project_id"
-    | "location";
+    | "location"
+    | "engine"
+    | "gpu"
+    | "gpu_count"
+    | "quantization"
+    | "gpu_hour_cost";
   label: string;
-  kind: "text" | "secret" | "url" | "select" | "textarea";
+  kind: "text" | "secret" | "url" | "select" | "textarea" | "choice" | "number";
   required: boolean;
   placeholder: string;
   help: string;
   default: string | null;
+  /** choices for kind "choice" */
+  options: string[];
+  /** fields sharing a group are shown together under it */
+  group: string;
 }
 
 export interface ProviderInfo {
@@ -776,6 +785,12 @@ export interface ProviderConnection {
   refresh_token?: string | null;
   project_id?: string | null;
   location?: string | null;
+  /** Self-hosted: what the server runs on (recorded, not used to connect) */
+  engine?: string | null;
+  gpu?: string | null;
+  gpu_count?: number | null;
+  quantization?: string | null;
+  gpu_hour_cost?: number | null;
 }
 
 export interface ProviderModel {
@@ -796,6 +811,8 @@ export interface ConnectionTest {
   code?: string;
   message?: string;
   status_code?: number | null;
+  /** Self-hosted: the engine and version the server reported */
+  server?: { engine: string | null; version: string | null; healthy: boolean | null };
 }
 
 /** Saving a model: ``model_id`` is its identifier, the provider's full model id. */

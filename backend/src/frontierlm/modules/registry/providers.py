@@ -29,11 +29,11 @@ from frontierlm.modules.inference.adapters.vertex import (
     parse_credentials,
 )
 from frontierlm.modules.inference.types import DeploymentSpec, InferenceError, InferenceRequest
-from frontierlm.modules.registry import credentials
+from frontierlm.modules.registry import credentials, self_hosted
 from frontierlm.modules.registry.capabilities import ModelCapabilities
-from frontierlm.modules.registry.models import Deployment, Model
+from frontierlm.modules.registry.models import Deployment, Model, ModelType, Pathway
 
-ProviderId = Literal["gemini", "vertex_ai", "openai", "anthropic", "azure_openai"]
+ProviderId = Literal["gemini", "vertex_ai", "openai", "anthropic", "azure_openai", "self_hosted"]
 OPENAI_URL = "https://api.openai.com/v1"
 TEST_PROMPT = "Reply with the single word: OK"
 
@@ -42,11 +42,13 @@ TEST_PROMPT = "Reply with the single word: OK"
 class FieldSpec:
     key: str
     label: str
-    kind: Literal["text", "secret", "url", "select", "textarea"] = "text"
+    kind: Literal["text", "secret", "url", "select", "textarea", "choice", "number"] = "text"
     required: bool = False
     placeholder: str = ""
     help: str = ""
     default: str | None = None
+    options: tuple[str, ...] = ()  # for kind 'choice'
+    group: str = ""  # fields with a group are shown together under that heading
 
 
 @dataclass(frozen=True)
@@ -170,6 +172,61 @@ PROVIDERS: dict[str, Provider] = {
                 FieldSpec("api_version", "API version", default=AZURE_DEFAULT_API_VERSION),
             ],
         ),
+        Provider(
+            "self_hosted",
+            "Self-hosted (vLLM)",
+            "self-hosted",
+            "openai_compatible",
+            "A model you serve on your own GPUs with vLLM, SGLang, TGI, Ollama or any "
+            "OpenAI-compatible server. Give its URL; FrontierLM benchmarks it like any API.",
+            "https://docs.vllm.ai/en/latest/serving/openai_compatible_server.html",
+            "https://docs.vllm.ai/en/latest/serving/openai_compatible_server.html#api-key",
+            True,
+            [
+                FieldSpec(
+                    "endpoint_url",
+                    "Server URL",
+                    "url",
+                    True,
+                    "http://10.0.0.5:8000",
+                    "Where the server listens; /v1 is added if missing. For a server on this "
+                    "machine use host.docker.internal, not localhost.",
+                ),
+                FieldSpec(
+                    "api_key",
+                    "API key",
+                    "secret",
+                    False,
+                    "the value of --api-key",
+                    "Only if the server was started with an API key.",
+                ),
+                FieldSpec("model_id", "Model", "select", True, "Qwen/Qwen3-8B"),
+                FieldSpec(
+                    "engine",
+                    "Engine",
+                    "choice",
+                    placeholder="Detected when you test",
+                    options=tuple(self_hosted.ENGINES),
+                    group="Hardware (optional)",
+                ),
+                FieldSpec("gpu", "GPU", placeholder="NVIDIA H100 80GB", group="Hardware (optional)"),
+                FieldSpec("gpu_count", "GPU count", "number", placeholder="1", group="Hardware (optional)"),
+                FieldSpec(
+                    "quantization",
+                    "Precision / quantization",
+                    placeholder="bf16, fp8, awq…",
+                    group="Hardware (optional)",
+                ),
+                FieldSpec(
+                    "gpu_hour_cost",
+                    "Cost per GPU-hour (USD)",
+                    "number",
+                    placeholder="2.50",
+                    help="For reports; tokens on your own GPUs have no per-token price.",
+                    group="Hardware (optional)",
+                ),
+            ],
+        ),
     ]
 }
 
@@ -192,9 +249,26 @@ class Connection(BaseModel):
     refresh_token: SecretStr | None = None
     project_id: str | None = Field(None, max_length=100, pattern=r"^[a-z][a-z0-9\-]{3,61}[a-z0-9]$")
     location: str | None = Field(None, max_length=40, pattern=r"^[a-z0-9\-]+$")
+    # Self-hosted: what the server runs on (shown and recorded, not used to connect)
+    engine: str | None = Field(None, max_length=40)
+    gpu: str | None = Field(None, max_length=100)
+    gpu_count: int | None = Field(None, ge=1, le=1024)
+    quantization: str | None = Field(None, max_length=40)
+    gpu_hour_cost: float | None = Field(None, ge=0, le=10_000)
 
     @field_validator(
-        "endpoint_url", "organization", "credential_env", "client_id", "project_id", "location", mode="before"
+        "endpoint_url",
+        "organization",
+        "credential_env",
+        "client_id",
+        "project_id",
+        "location",
+        "engine",
+        "gpu",
+        "quantization",
+        "gpu_count",
+        "gpu_hour_cost",
+        mode="before",
     )
     @classmethod
     def _blank(cls, v: Any) -> Any:
@@ -213,6 +287,8 @@ class Connection(BaseModel):
             raise ValueError("Azure OpenAI needs the resource endpoint")
         if self.provider == "vertex_ai" and not self.project_id:
             raise ValueError("Vertex AI needs the Google Cloud project ID")
+        if self.provider == "self_hosted" and not self.endpoint_url:
+            raise ValueError("enter the server URL")
         return self
 
     def typed_secret(self) -> str | None:
@@ -246,6 +322,8 @@ class Connection(BaseModel):
 
     def need_secret(self) -> str:
         key = self.secret()
+        if not key and self.provider == "self_hosted":
+            return ""  # many self-hosted servers take no key
         if not key:
             raise ValidationError(
                 f"environment variable {self.credential_env} is not set"
@@ -267,11 +345,22 @@ class Connection(BaseModel):
             out["max_tokens_param"] = "max_completion_tokens"
             if self.organization:
                 out["organization"] = self.organization
+        if self.provider == "self_hosted":
+            hardware = {
+                "engine": self.engine,
+                "gpu": self.gpu,
+                "gpu_count": self.gpu_count,
+                "quantization": self.quantization,
+                "gpu_hour_cost": self.gpu_hour_cost,
+            }
+            out |= {k: v for k, v in hardware.items() if v not in (None, "")}
         return out
 
     def endpoint(self) -> str | None:
         if self.provider == "openai":
             return self.endpoint_url or OPENAI_URL
+        if self.provider == "self_hosted" and self.endpoint_url:
+            return self_hosted.normalize_url(self.endpoint_url)
         return self.endpoint_url
 
     def spec(self) -> DeploymentSpec:
@@ -329,14 +418,22 @@ async def test_connection(conn: Connection) -> dict[str, Any]:
                 )
             )
         except InferenceError as exc:
+            message = exc.message
+            if conn.provider == "self_hosted":
+                message = self_hosted.explain(conn.endpoint() or "", exc.code.value, exc.message)
             return {
                 "ok": False,
                 "code": exc.code.value,
-                "message": exc.message,
+                "message": message,
                 "status_code": exc.status_code,
                 "latency_ms": int((time.perf_counter() - started) * 1000),
             }
-    return {
+        server = (
+            await self_hosted.server_info(http, conn.endpoint() or "", key or None)
+            if conn.provider == "self_hosted"
+            else None
+        )
+    out: dict[str, Any] = {
         "ok": True,
         "latency_ms": resp.latency_ms,
         "model_version": resp.model_version,
@@ -345,6 +442,9 @@ async def test_connection(conn: Connection) -> dict[str, Any]:
         "input_tokens": resp.usage.input_tokens,
         "output_tokens": resp.usage.output_tokens,
     }
+    if server is not None:
+        out["server"] = server
+    return out
 
 
 async def list_models(conn: Connection) -> list[dict[str, Any]]:
@@ -370,6 +470,8 @@ async def list_models(conn: Connection) -> list[dict[str, Any]]:
                 ]
             if conn.provider == "vertex_ai":
                 return await _vertex_models(conn, key, http)
+            if conn.provider == "self_hosted":
+                return await self_hosted.list_models(http, conn.endpoint() or "", key or None)
             if conn.provider == "openai":
                 headers = {"authorization": f"Bearer {key}"}
                 if conn.organization:
@@ -464,12 +566,14 @@ async def create_integration(session: AsyncSession, body: IntegrationCreate) -> 
     body.need_secret()
     model_id = body.model_id.strip()
     slug = _slugify(model_id.rsplit("/", 1)[-1] if body.provider != "azure_openai" else body.display_name)
+    hosted = body.provider == "self_hosted"
     model = await session.scalar(select(Model).where(Model.slug == slug))
     if model is None:
         model = Model(
             slug=slug,
             display_name=body.display_name.strip(),
-            provider=p.vendor,
+            provider=self_hosted.developer_of(model_id) if hosted else p.vendor,
+            model_type=ModelType.OPEN_WEIGHT if hosted else ModelType.PROPRIETARY,
             family=(body.family or "").strip() or None,
             context_window=body.context_window,
             description=body.description,
@@ -491,13 +595,16 @@ async def create_integration(session: AsyncSession, body: IntegrationCreate) -> 
         cred = await credentials.store(session, body.provider, typed)
         ref: str | None = f"{credentials.PREFIX}{cred.id}"
         settings["key_hint"] = cred.hint
-    else:
+    elif body.credential_env:
         ref = body.credential_env
         settings["key_hint"] = f"env {body.credential_env}"
+    else:
+        ref = None  # a self-hosted server without a key
     session.add(
         Deployment(
             model_id=model.id,
             name=name,
+            pathway=Pathway.GPU if hosted else Pathway.API,
             adapter=p.adapter,
             provider_model_id=model_id,
             endpoint_url=body.endpoint(),
