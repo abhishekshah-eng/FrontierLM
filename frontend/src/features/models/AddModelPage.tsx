@@ -32,6 +32,7 @@ interface Form {
   project_id: string;
   location: string;
   display_name: string;
+  family: string;
   description: string;
   context_window: string;
 }
@@ -49,6 +50,7 @@ const EMPTY: Form = {
   project_id: "",
   location: "",
   display_name: "",
+  family: "",
   description: "",
   context_window: "",
 };
@@ -181,6 +183,7 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
       registryApi.createIntegration({
         ...connection,
         display_name: form.display_name.trim(),
+        family: form.family.trim() || null,
         description: form.description.trim(),
         context_window: num(form.context_window),
       }),
@@ -421,6 +424,14 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
                   onChange={(e) => set("context_window", e.target.value.replace(/\D/g, ""))}
                 />
               </Field>
+              <Field label="Model family (optional)" hint="Groups versions of the same model, e.g. Flash and Pro of one generation.">
+                <input
+                  className={clsx(inputClass, "w-full")}
+                  placeholder="Gemini 2.5"
+                  value={form.family}
+                  onChange={(e) => set("family", e.target.value)}
+                />
+              </Field>
               <div className="sm:col-span-2">
                 <Field label="Description (optional)">
                   <textarea
@@ -455,6 +466,7 @@ function ConfigureForm({ provider }: { provider: ProviderInfo }) {
             <Row label="Provider" value={provider.name} />
             <Row label={provider.id === "azure_openai" ? "Deployment" : "Identifier"} value={form.model_id || "—"} mono />
             <Row label="Display name" value={form.display_name || "—"} />
+            {form.family.trim() && <Row label="Model family" value={form.family.trim()} />}
             {vertex && <Row label="Project" value={form.project_id ? `${form.project_id} · ${form.location || "us-central1"}` : "—"} mono />}
             <Row
               label={vertex ? "Credentials" : "API key"}

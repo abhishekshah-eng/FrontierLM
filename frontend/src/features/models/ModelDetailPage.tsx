@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardHeader } from "@/components/ui/Card";
@@ -9,22 +9,34 @@ import { StatTile } from "@/components/ui/StatTile";
 import { TableToolbar } from "@/components/ui/TableToolbar";
 import { EmptyState, ErrorState, Spinner } from "@/components/ui/States";
 import { ModelLogo } from "@/components/ui/ModelLogo";
+import { ProviderLogo } from "@/components/ui/ProviderLogo";
 import { BenchmarkLedger } from "@/features/external/BenchmarkLedger";
 import { ConfigSummary } from "@/features/configs/ConfigSummary";
 import { ConditionsBadge } from "@/features/leaderboard/ConditionsBadge";
-import { useInferenceConfigs, useModel, useModelScores } from "@/hooks/queries";
+import { useInferenceConfigs, useModel, useModels, useModelScores, useProviders } from "@/hooks/queries";
+import { providerOf } from "@/lib/models";
 import { fmtContext, fmtDate, fmtPct, fmtUsd, matchesQuery } from "@/lib/format";
+
+import { VersionsTable } from "./VersionsTable";
 
 export function ModelDetailPage() {
   const { slug = "" } = useParams();
   const model = useModel(slug);
   const scores = useModelScores(slug);
   const configs = useInferenceConfigs({ model: slug });
+  const providers = useProviders();
+  const allModels = useModels();
+  const [params, setParams] = useSearchParams();
   const [scoreQ, setScoreQ] = useState("");
 
   if (model.isLoading) return <Spinner />;
   if (model.error) return <ErrorState error={model.error} />;
   const m = model.data!;
+  const via = m.deployments.find((d) => d.id === params.get("via")) ?? null;
+  const viaProvider = via ? providerOf(via, providers.data ?? []) : null;
+  const family = m.family?.trim().toLowerCase();
+  const siblings = family ? (allModels.data ?? []).filter((o) => o.id !== m.id && o.family?.trim().toLowerCase() === family) : [];
+  const select = (id: string) => setParams(id === via?.id ? {} : { via: id }, { replace: true });
 
   return (
     <>
@@ -37,6 +49,12 @@ export function ModelDetailPage() {
         }
         description={m.description || undefined}>
         <div className="mt-3 flex flex-wrap gap-2">
+          {viaProvider && (
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-brand-200 bg-brand-50/60 py-0.5 pl-1 pr-2 text-xs font-medium text-brand-700">
+              <ProviderLogo provider={viaProvider.id} size="sm" />
+              via {viaProvider.name}
+            </span>
+          )}
           <Badge>{m.provider}</Badge>
           {m.model_type === "open_weight" ? <Badge tone="violet">Open weight</Badge> : <Badge tone="sky">Proprietary</Badge>}
           {m.family && <Badge tone="neutral">Family: {m.family}</Badge>}
@@ -51,8 +69,10 @@ export function ModelDetailPage() {
         <StatTile label="Benchmarks run" value={scores.data?.length ?? "—"} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+      <VersionsTable model={m} siblings={siblings} providers={providers.data ?? []} selected={via?.id ?? null} onSelect={select} />
+
+      <div className="mt-6">
+        <Card>
           <CardHeader title="Benchmark scores" subtitle="Latest completed evaluation per run. Hover the evidence label for exact conditions." />
           {!!scores.data?.length && <TableToolbar q={scoreQ} onQ={setScoreQ} placeholder="Search benchmarks or experiments" />}
           {scores.isLoading ? (
@@ -94,29 +114,6 @@ export function ModelDetailPage() {
               </table>
             </div>
           )}
-        </Card>
-
-        <Card>
-          <CardHeader title="Deployments" subtitle="Where this model is served" />
-          <ul className="divide-y divide-stone-100">
-            {m.deployments.map((d) => (
-              <li key={d.id} className="px-5 py-3 text-sm">
-                <div className="flex items-center justify-between">
-                  <span className="font-medium text-stone-900">{d.name}</span>
-                  <Badge tone={d.pathway === "gpu" ? "violet" : "sky"}>{d.pathway.toUpperCase()}</Badge>
-                </div>
-                <dl className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs text-stone-500">
-                  <dt>Adapter</dt><dd className="font-mono text-stone-700">{d.adapter}</dd>
-                  <dt>Provider ID</dt><dd className="truncate font-mono text-stone-700">{d.provider_model_id}</dd>
-                  <dt>Rate limit</dt><dd className="text-stone-700">{d.rate_limit_rpm ? `${d.rate_limit_rpm} RPM` : "none"}</dd>
-                  <dt>Credential</dt>
-                  <dd className={d.credential_configured ? "text-emerald-700" : "text-amber-700"}>
-                    {d.credential_ref ? (d.credential_configured ? `${d.credential_ref} ✓` : `${d.credential_ref} missing`) : "not required"}
-                  </dd>
-                </dl>
-              </li>
-            ))}
-          </ul>
         </Card>
       </div>
 

@@ -355,6 +355,8 @@ export interface Deployment {
   endpoint_url: string | null;
   credential_ref: string | null;
   credential_configured: boolean;
+  /** masked ending of the key in use, e.g. "••••a91f"; never the key */
+  credential_hint: string | null;
   rate_limit_rpm: number | null;
   max_concurrency: number;
   is_active: boolean;
@@ -799,6 +801,7 @@ export interface ConnectionTest {
 /** Saving a model: ``model_id`` is its identifier, the provider's full model id. */
 export interface IntegrationCreate extends ProviderConnection {
   display_name: string;
+  family?: string | null;
   description?: string;
   context_window?: number | null;
 }

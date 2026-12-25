@@ -80,8 +80,10 @@ export function ProviderLogo({ provider, size = "md" }: { provider: ProviderId |
       <AzureMark className={inner} />
     ) : provider === "anthropic" ? (
       <Simple path={siClaude.path} hex={siClaude.hex} title="Claude" className={inner} />
-    ) : (
+    ) : provider === "openai" ? (
       <Simple path={siOpenai.path} hex="1c1917" title="OpenAI" className={inner} />
+    ) : (
+      <span className="text-[10px] font-semibold text-stone-600">{monogram(provider)}</span>
     );
   return (
     <span
@@ -93,4 +95,9 @@ export function ProviderLogo({ provider, size = "md" }: { provider: ProviderId |
       {mark}
     </span>
   );
+}
+
+function monogram(name: string): string {
+  const words = name.replace(/[^A-Za-z0-9]+/g, " ").trim().split(/\s+/);
+  return words.map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "?";
 }

@@ -213,7 +213,7 @@ def worker(
 
 @app.command()
 def seed() -> None:
-    """Seed prompts, Gemini models/deployments and the mock baseline (idempotent)."""
+    """Seed prompts, the Gemini 2.5 Flash model and deployment (idempotent)."""
     from frontierlm.db.session import session_scope
     from frontierlm.seed import seed as run_seed
 

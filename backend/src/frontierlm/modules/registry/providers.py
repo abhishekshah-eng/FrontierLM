@@ -292,6 +292,7 @@ class IntegrationCreate(Connection):
     Rate limits and concurrency use defaults and are tuned later on the deployment."""
 
     display_name: str = Field(min_length=1, max_length=200)
+    family: str | None = Field(None, max_length=100)
     description: str = Field("", max_length=2000)
     context_window: int | None = Field(None, ge=1)
 
@@ -469,7 +470,7 @@ async def create_integration(session: AsyncSession, body: IntegrationCreate) -> 
             slug=slug,
             display_name=body.display_name.strip(),
             provider=p.vendor,
-            family=None,
+            family=(body.family or "").strip() or None,
             context_window=body.context_window,
             description=body.description,
             capabilities=ModelCapabilities.model_validate({}).model_dump(),
