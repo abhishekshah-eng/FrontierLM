@@ -12,11 +12,11 @@ import { ModelLogo } from "@/components/ui/ModelLogo";
 import { ProviderLogo } from "@/components/ui/ProviderLogo";
 import { ConfigSummary } from "@/features/configs/ConfigSummary";
 import { ConditionsBadge } from "@/features/leaderboard/ConditionsBadge";
-import { useInferenceConfigs, useModel, useModelScores, useProviders } from "@/hooks/queries";
+import { useInferenceConfigs, useModel, useModels, useModelScores, useProviders } from "@/hooks/queries";
 import { providerOf } from "@/lib/models";
 import { fmtContext, fmtDate, fmtPct, fmtUsd, matchesQuery } from "@/lib/format";
 
-import { AvailableFrom } from "./AvailableFrom";
+import { VersionsTable } from "./VersionsTable";
 
 export function ModelDetailPage() {
   const { slug = "" } = useParams();
@@ -24,6 +24,7 @@ export function ModelDetailPage() {
   const scores = useModelScores(slug);
   const configs = useInferenceConfigs({ model: slug });
   const providers = useProviders();
+  const allModels = useModels();
   const [params, setParams] = useSearchParams();
   const [scoreQ, setScoreQ] = useState("");
 
@@ -32,6 +33,8 @@ export function ModelDetailPage() {
   const m = model.data!;
   const via = m.deployments.find((d) => d.id === params.get("via")) ?? null;
   const viaProvider = via ? providerOf(via, providers.data ?? []) : null;
+  const family = m.family?.trim().toLowerCase();
+  const siblings = family ? (allModels.data ?? []).filter((o) => o.id !== m.id && o.family?.trim().toLowerCase() === family) : [];
   const select = (id: string) => setParams(id === via?.id ? {} : { via: id }, { replace: true });
 
   return (
@@ -65,8 +68,10 @@ export function ModelDetailPage() {
         <StatTile label="Benchmarks run" value={scores.data?.length ?? "—"} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+      <VersionsTable model={m} siblings={siblings} providers={providers.data ?? []} selected={via?.id ?? null} onSelect={select} />
+
+      <div className="mt-6">
+        <Card>
           <CardHeader title="Benchmark scores" subtitle="Latest completed evaluation per run. Hover the evidence label for exact conditions." />
           {!!scores.data?.length && <TableToolbar q={scoreQ} onQ={setScoreQ} placeholder="Search benchmarks or experiments" />}
           {scores.isLoading ? (
@@ -109,8 +114,6 @@ export function ModelDetailPage() {
             </div>
           )}
         </Card>
-
-        <AvailableFrom model={m} providers={providers.data ?? []} selected={via?.id ?? null} onSelect={select} />
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
