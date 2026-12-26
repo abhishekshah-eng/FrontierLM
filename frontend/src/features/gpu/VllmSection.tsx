@@ -41,15 +41,19 @@ function foundBy(job: VllmInstallJob, i: VllmInstall): boolean {
 
 function rowsFor(m: GpuMachine, jobs: VllmInstallJob[]): Row[] {
   const visible = jobs.filter((j) => j.status !== "removed");
+  const found = m.facts.vllm_installs ?? [];
+  // A later check that no longer finds the install means it was deleted on the machine.
+  const gone = (j: VllmInstallJob) =>
+    !!m.last_checked_at && !!j.finished_at && m.last_checked_at > j.finished_at && !found.some((i) => foundBy(j, i));
   const rows: Row[] = visible.map((j) => ({
     key: j.id,
     version: j.version,
     method: j.method,
     where: j.target,
-    status: j.status === "completed" ? "installed" : j.status,
+    status: j.status === "completed" ? (gone(j) ? "missing" : "installed") : j.status,
     job: j,
   }));
-  for (const i of m.facts.vllm_installs ?? []) {
+  for (const i of found) {
     if (visible.some((j) => j.status === "completed" && foundBy(j, i)))
       continue;
     rows.push({
@@ -110,7 +114,7 @@ function ServersList({ machine: m }: { machine: GpuMachine }) {
 
 /** Read-only: what the check found. Installing happens in the setup on the Models page. */
 export function VllmFoundCard({ machine: m }: { machine: GpuMachine }) {
-  const { rows } = useInstalls(m);
+  const rows = useInstalls(m).rows.filter(usableVllm);
   if (!m.last_checked_at) return null;
   return (
     <Card className="overflow-x-auto">
@@ -228,7 +232,9 @@ export function VllmPicker({
                       title={
                         r.status === "found"
                           ? "Already on the machine: FrontierLM doesn't change it"
-                          : (r.job?.error ?? undefined)
+                          : r.status === "missing"
+                            ? "The last check didn't find it: it was removed on the machine. Install it again."
+                            : (r.job?.error ?? undefined)
                       }
                     >
                       <StatusBadge status={r.status} />

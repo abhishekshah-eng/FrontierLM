@@ -26,6 +26,7 @@ const TONE: Record<ExperimentStatus | RunStatus | string, Tone> = {
   cancelling: "amber",
   installed: "green",
   found: "sky",
+  missing: "amber",
   downloading: "brand",
   verifying: "violet",
 };
