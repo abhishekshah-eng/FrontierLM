@@ -34,7 +34,7 @@ interface Row {
 
 function foundBy(job: VllmInstallJob, i: VllmInstall): boolean {
   if (job.method !== i.method) return false;
-  if (i.method === "docker") return `${i.image}:${i.version}` === job.target;
+  if (i.method === "docker") return `${i.image}:${i.tag ?? i.version}` === job.target;
   return !!i.python?.endsWith(job.target.replace(/^~/, "") + "/bin/python");
 }
 
@@ -56,7 +56,7 @@ function rowsFor(m: GpuMachine, jobs: VllmInstallJob[]): Row[] {
       version: i.version,
       method: i.method,
       where:
-        i.method === "docker" ? `${i.image}:${i.version}` : (i.python ?? ""),
+        i.method === "docker" ? `${i.image}:${i.tag ?? i.version}` : (i.python ?? ""),
       size: i.size,
       status: "found",
     });

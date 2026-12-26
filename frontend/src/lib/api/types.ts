@@ -856,6 +856,7 @@ export interface AcceleratorFamily {
 export interface VllmInstall {
   method: "docker" | "python";
   version: string;
+  tag?: string;
   image?: string;
   python?: string;
   size?: string | null;
