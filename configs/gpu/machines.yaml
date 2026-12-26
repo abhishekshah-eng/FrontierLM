@@ -1,0 +1,189 @@
+# GPU machines: connection defaults, supported accelerators and the machine check.
+# User values are shell-quoted before substitution.
+
+defaults:
+  ssh_port: 22
+  username: ""
+  workspace: "~/frontierlm"
+  auth_methods: [key, password]
+
+ssh:
+  connect_timeout_seconds: 15
+  command_timeout_seconds: 60
+  keepalive_seconds: 30
+
+# Accelerator families vLLM runs on. Every family found is reported; a fallback only if none is.
+accelerators:
+  - id: nvidia
+    label: NVIDIA (CUDA)
+    detect: >-
+      nvidia-smi --query-gpu=index,name,uuid,memory.total,memory.used,memory.free,driver_version,compute_cap,utilization.gpu
+      --format=csv,noheader,nounits
+    parser: smi_csv
+    columns: [index, name, uuid, memory_total, memory_used, memory_free, driver, compute_capability, utilization]
+    memory_unit: MiB
+    runtime: {label: CUDA, command: nvidia-smi, pattern: 'CUDA Version:\s*([\d.]+)', min_version: "12.0"}
+    docker: {label: NVIDIA Container Toolkit, command: "docker info --format '{{{{json .Runtimes}}}}'; command -v nvidia-container-cli nvidia-ctk 2>/dev/null; true", match: [nvidia]}
+    docker_images: [vllm/vllm-openai]
+    features:
+      - {feature: fp16, min_compute_capability: 6.0}
+      - {feature: bf16, min_compute_capability: 8.0}
+      - {feature: fp8, min_compute_capability: 8.9}
+
+  - id: amd
+    label: AMD (ROCm)
+    detect: "rocm-smi --showproductname --showmeminfo vram --showuniqueid --json"
+    parser: rocm_smi_json
+    arch_command: "rocminfo 2>/dev/null | grep -o -m1 'gfx[0-9a-f]*'"
+    runtime: {label: ROCm, command: "cat /opt/rocm/.info/version 2>/dev/null || amd-smi version", pattern: '(\d+\.\d+(?:\.\d+)?)', min_version: "6.0"}
+    docker: {label: GPU devices for containers, command: "ls -d /dev/kfd /dev/dri 2>/dev/null; id -nG", match: [/dev/kfd, render]}
+    docker_images: [rocm/vllm, rocm/vllm-dev]
+    features:
+      - {feature: fp16}
+      - {feature: bf16, arch_in: [gfx90a, gfx942, gfx950, gfx1100, gfx1101, gfx1200, gfx1201]}
+      - {feature: fp8, arch_in: [gfx942, gfx950, gfx1200, gfx1201]}
+
+  - id: intel_gaudi
+    label: Intel Gaudi (HPU)
+    detect: "hl-smi -Q index,name,uuid,memory.total,memory.used,memory.free,driver_version -f csv,noheader,nounits"
+    parser: smi_csv
+    columns: [index, name, uuid, memory_total, memory_used, memory_free, driver]
+    memory_unit: MiB
+    docker: {label: Habana container runtime, command: "docker info --format '{{{{json .Runtimes}}}}'", match: [habana]}
+    docker_images: [vault.habana.ai/gaudi-docker/vllm]
+    features:
+      - {feature: bf16}
+      - {feature: fp8, name_contains: [Gaudi3, HL-325]}
+
+  - id: intel_xpu
+    label: Intel GPU (XPU)
+    detect: "xpu-smi discovery --json"
+    parser: xpu_smi_json
+    docker: {label: GPU devices for containers, command: "ls -d /dev/dri 2>/dev/null; id -nG", match: [/dev/dri, render]}
+    docker_images: [intel/vllm]
+    features:
+      - {feature: fp16}
+      - {feature: bf16}
+
+  - id: google_tpu
+    label: Google TPU
+    detect: >-
+      curl -sf -m 3 -H 'Metadata-Flavor: Google'
+      http://metadata.google.internal/computeMetadata/v1/instance/attributes/accelerator-type;
+      echo; ls /dev/accel* /dev/vfio/[0-9]* 2>/dev/null
+    parser: tpu
+    docker: {label: Docker, command: "docker version --format '{{{{.Server.Version}}}}'", match: ["."]}
+    docker_images: [vllm/vllm-tpu]
+    features:
+      - {feature: bf16}
+
+  - id: aws_neuron
+    label: AWS Inferentia / Trainium (Neuron)
+    detect: "neuron-ls --json-output"
+    parser: neuron_json
+    docker: {label: Neuron devices for containers, command: "ls -d /dev/neuron* 2>/dev/null", match: [/dev/neuron]}
+    docker_images: [public.ecr.aws/neuron/pytorch-inference-vllm-neuronx]
+    features:
+      - {feature: bf16}
+      - {feature: fp8, name_contains: [trn2]}
+
+  - id: cpu
+    label: CPU only (small models)
+    fallback: true
+    detect: "nproc; grep -m1 -o -w -E 'avx512f|avx2|asimd' /proc/cpuinfo || true"
+    parser: cpu_device
+    docker: {label: Docker, command: "docker version --format '{{{{.Server.Version}}}}'", match: ["."]}
+    docker_images: [vllm/vllm-openai-cpu]
+    features:
+      - {feature: bf16}
+
+# Where an existing vLLM may be found (reused, never modified). Globs expand on the machine.
+vllm:
+  python_candidates:
+    - "{workspace}/envs/*/bin/python"
+    - python3
+    - "~/.venv/bin/python"
+    - "~/venv/bin/python"
+    - "~/*/.venv/bin/python"
+    - "~/miniconda3/envs/*/bin/python"
+    - "~/anaconda3/envs/*/bin/python"
+    - "/opt/conda/bin/python"
+    - "/opt/conda/envs/*/bin/python"
+  process_patterns: ["vllm serve", "vllm.entrypoints.openai.api_server"]
+
+# In order of preference; requires = check ids that must pass.
+install_methods:
+  - id: docker
+    label: Docker image
+    requires: [docker, docker_accelerator]
+  - id: python
+    label: Python environment (uv)
+    requires: [python]
+
+# builtin steps come from `accelerators`.
+# severity: required = unusable if it fails, warning = usable with a fix, info = shown only.
+checks:
+  - id: os
+    label: Operating system
+    command: "cat /etc/os-release 2>/dev/null; echo; uname -srm"
+    parser: os_release
+  - id: cpu
+    label: CPU
+    command: "nproc; (lscpu 2>/dev/null | grep -m1 'Model name' || true)"
+    parser: cpu
+  - id: memory
+    label: System memory
+    command: "cat /proc/meminfo"
+    parser: meminfo
+  - id: accelerators
+    label: Accelerators
+    builtin: true
+    severity: required
+    fix: "No supported accelerator was found. Install the vendor driver so its tool (nvidia-smi, rocm-smi, hl-smi…) lists the devices."
+  - id: runtime
+    label: Driver runtime
+    builtin: true
+    severity: warning
+    fix: "Update the driver: its runtime is older than recent vLLM releases need."
+  - id: disk
+    label: Disk space in the workspace
+    command: "p={workspace}; while [ ! -e \"$p\" ] && [ \"$p\" != / ]; do p=$(dirname \"$p\"); done; df -PB1 \"$p\""
+    parser: df
+    severity: warning
+    min_free_gb: 50
+    fix: "Free up space or choose a workspace on a larger disk: models take 1–150 GB each."
+  - id: docker
+    label: Docker
+    command: "docker version --format '{{{{.Server.Version}}}}'"
+    parser: version_line
+    severity: warning
+    fix: "Install Docker and add this user to the docker group, or use the Python environment install."
+  - id: docker_accelerator
+    label: Accelerators inside Docker
+    builtin: true
+    severity: warning
+    fix: "Give containers access to the devices (vendor container toolkit, or the render/video groups)."
+  - id: python
+    label: Python and uv
+    command: "python3 --version; (uv --version 2>/dev/null || echo 'uv: not installed')"
+    parser: python
+    severity: warning
+    min_version: "3.10"
+    fix: "Install Python 3.10 or newer."
+  - id: vllm_docker
+    label: vLLM images already pulled
+    builtin: true
+  - id: vllm_python
+    label: vLLM already installed in Python
+    command: >-
+      for py in {pythons}; do [ -x "$py" ] || py=$(command -v "$py" 2>/dev/null) || continue;
+      "$py" -c "import importlib.metadata as m, sys; print(m.version('vllm') + '\t' + sys.executable)" 2>/dev/null;
+      done | sort -u
+    parser: vllm_python
+  - id: vllm_running
+    label: vLLM servers already running
+    command: >-
+      (docker ps --format '{{{{.ID}}}}\t{{{{.Image}}}}\t{{{{.Ports}}}}\t{{{{.Names}}}}' 2>/dev/null | grep -i vllm | sed 's/^/docker\t/');
+      (ps -eo pid=,args= | grep -E {patterns} | grep -v grep | sed 's/^ */process\t/');
+      true
+    parser: vllm_running
