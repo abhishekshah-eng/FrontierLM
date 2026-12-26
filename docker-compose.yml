@@ -16,6 +16,7 @@ x-backend: &backend
     S3_SECRET_KEY: ${S3_SECRET_KEY:-frontierlm-secret}
     S3_BUCKET: ${S3_BUCKET:-frontierlm}
     INFERENCE_CONFIGS_DIR: /app/configs/inference
+    GPU_CONFIG_PATH: /app/configs/gpu/machines.yaml
     LOG_JSON: "true"
   depends_on:
     postgres: { condition: service_healthy }
@@ -82,7 +83,7 @@ services:
 
   worker-control:
     <<: *backend
-    command: ["frontierlm", "worker", "--queues", "control,evaluation,ingest"]
+    command: ["frontierlm", "worker", "--queues", "control,evaluation,ingest,gpu"]
     depends_on:
       migrate: { condition: service_completed_successfully }
 

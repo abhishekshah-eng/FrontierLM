@@ -19,6 +19,7 @@ from frontierlm.modules.dataset_imports.router import router as imports_router
 from frontierlm.modules.datasets.router import router as datasets_router
 from frontierlm.modules.evaluation.router import router as evaluation_router
 from frontierlm.modules.experiments.router import router as experiments_router
+from frontierlm.modules.gpu.router import router as gpu_router
 from frontierlm.modules.inference_configs.router import router as inference_configs_router
 from frontierlm.modules.leaderboard.router import router as leaderboard_router
 from frontierlm.modules.prompts.router import router as prompts_router
@@ -64,6 +65,7 @@ def create_app() -> FastAPI:
         imports_router,
         assets_router,
         experiments_router,
+        gpu_router,
         evaluation_router,
     ):
         app.include_router(router, prefix=API_PREFIX)
