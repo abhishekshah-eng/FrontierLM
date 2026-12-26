@@ -113,6 +113,23 @@ class InstallSettings(BaseModel):
     python: InstallCommands
 
 
+class ModelsSettings(BaseModel):
+    huggingface_endpoint: str
+    search_limit: int = Field(10, ge=1, le=100)
+    folder: str
+    search_paths: list[str] = Field(default_factory=list)
+    search_depth: int = Field(5, ge=1, le=10)
+    include: list[str] = Field(default_factory=list)
+    exclude: list[str] = Field(default_factory=list)
+    weight_patterns: list[str] = Field(min_length=1)
+    prefer_safetensors: bool = True
+    verify_checksums: bool = True
+    disk_headroom_gb: float = Field(10, ge=0)
+    timeout_seconds: float = Field(gt=0)
+    progress_seconds: float = Field(2, gt=0)
+    download_file: str
+
+
 class InstallMethod(BaseModel):
     id: str
     label: str
@@ -146,6 +163,7 @@ class MachinesConfig(BaseModel):
     vllm: VllmDiscovery = Field(default_factory=VllmDiscovery)
     versions: VersionSources
     install: InstallSettings
+    models: ModelsSettings
     install_methods: list[InstallMethod] = Field(default_factory=list)
     checks: list[CheckSpec] = Field(min_length=1)
 

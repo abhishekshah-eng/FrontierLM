@@ -24,7 +24,7 @@ import { gpuApi } from "@/lib/api/endpoints";
 import type { CheckStep, GpuMachine } from "@/lib/api/types";
 
 import { ago, bytes, familySummary } from "./format";
-import { VllmCard } from "./VllmSection";
+import { VllmFoundCard } from "./VllmSection";
 
 const STEP_ICON = {
   pass: <CheckCircle2 className="h-4 w-4 text-emerald-600" />,
@@ -162,7 +162,7 @@ export function MachineDetailPage() {
 
       <CheckCard machine={m} />
       <AcceleratorsCard machine={m} />
-      <VllmCard machine={m} />
+      <VllmFoundCard machine={m} />
       <ConnectionCard machine={m} onReviewKey={() => setReviewKey(true)} />
       {reviewKey && (
         <HostKeyDialog

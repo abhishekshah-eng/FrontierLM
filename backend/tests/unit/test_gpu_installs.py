@@ -9,7 +9,7 @@ import asyncssh
 import httpx
 import pytest
 
-from frontierlm.modules.gpu import installs, ssh, versions
+from frontierlm.modules.gpu import installs, jobs, ssh, versions
 from frontierlm.modules.gpu.config import parse_config
 
 CONFIG = os.path.join(os.path.dirname(__file__), "..", "..", "..", "configs", "gpu", "machines.yaml")
@@ -161,7 +161,7 @@ def test_display_version_and_trim(cfg):
         installs.display_version(amd, "rocm10.2.0_ubuntu24.04_py3.14-pytorch_2.14.0_vllm-0.32.0") == "0.32.0"
     )
     assert installs.display_version(amd, "custom-tag") == "custom-tag"
-    assert installs.trim("x" * 50, 20).endswith("x" * 20) and "trimmed" in installs.trim("x" * 50, 20)
+    assert jobs.trim("x" * 50, 20).endswith("x" * 20) and "trimmed" in jobs.trim("x" * 50, 20)
 
 
 # ---- running a job over SSH: real shell, cancel by process group ------------------------

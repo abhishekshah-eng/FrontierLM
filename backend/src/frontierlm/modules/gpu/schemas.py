@@ -147,3 +147,40 @@ class InstallMethodOption(BaseModel):
 class InstallOptions(BaseModel):
     accelerator: dict[str, str]
     methods: list[InstallMethodOption]
+
+
+class HubRef(BaseModel):
+    repo_id: str = Field(min_length=3, max_length=200)
+    revision: str = Field("main", max_length=100)
+
+
+class FolderRef(BaseModel):
+    path: str = Field(min_length=1, max_length=1000)
+
+
+class HfTokenIn(BaseModel):
+    token: str = Field(min_length=8, max_length=500)
+
+
+class MachineModelOut(ORMModel):
+    id: uuid.UUID
+    machine_id: uuid.UUID
+    source: str
+    repo_id: str | None
+    revision: str | None
+    commit_sha: str | None
+    path: str
+    status: str
+    total_bytes: int | None
+    done_bytes: int | None
+    info: dict[str, Any]
+    error: str | None
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+class MachineModelDetail(MachineModelOut):
+    files: list[dict[str, Any]]
+    config: dict[str, Any] | None
+    log: str

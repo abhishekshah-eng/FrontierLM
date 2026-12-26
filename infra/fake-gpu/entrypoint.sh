@@ -15,4 +15,11 @@ if [ -n "$FAKE_VLLM" ] && [ ! -d /home/ubuntu/venv ]; then
   printf 'Metadata-Version: 2.1\nName: vllm\nVersion: %s\n' "$FAKE_VLLM" > "$site/vllm-$FAKE_VLLM.dist-info/METADATA"
   chown -R ubuntu:ubuntu /home/ubuntu/venv
 fi
+snap=/home/ubuntu/.cache/huggingface/hub/models--fake-org--preloaded-7b/snapshots/5a6b7c8d9e0f
+if [ -n "$FAKE_PRELOADED_MODEL" ] && [ ! -d "$snap" ]; then
+  mkdir -p "$snap"
+  printf '{"architectures": ["LlamaForCausalLM"], "num_hidden_layers": 32, "hidden_size": 4096}\n' > "$snap/config.json"
+  head -c 2000000 /dev/zero > "$snap/model.safetensors"
+  chown -R ubuntu:ubuntu /home/ubuntu/.cache
+fi
 exec /usr/sbin/sshd -D -e

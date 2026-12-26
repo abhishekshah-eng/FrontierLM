@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import asyncio
 import re
 import shlex
-import time
 import uuid
 from datetime import timedelta
 from typing import Any
@@ -22,6 +20,7 @@ from frontierlm.infra.queue import Queue, get_queue
 from frontierlm.modules.gpu import ssh, versions
 from frontierlm.modules.gpu.checks import shell_path
 from frontierlm.modules.gpu.config import Accelerator, MachinesConfig, load_config
+from frontierlm.modules.gpu.jobs import RemoteJob
 from frontierlm.modules.gpu.models import GpuMachine, InstallStatus, MachineStatus, VllmInstall
 from frontierlm.modules.registry import credentials
 from frontierlm.modules.registry.models import Credential
@@ -89,12 +88,6 @@ def render(cfg: MachinesConfig, template: str, m: GpuMachine, inst: VllmInstall,
         python_version=q(cfg.install.python_version),
         uv_installer_url=q(cfg.install.uv_installer_url),
     )
-
-
-def trim(text: str, limit: int) -> str:
-    if len(text) <= limit:
-        return text
-    return "… earlier output trimmed …\n" + text[-limit:]
 
 
 async def _target(m: GpuMachine) -> ssh.Target:
@@ -275,67 +268,37 @@ async def run_install(install_id: uuid.UUID) -> None:
             render(cfg, commands.verify, m, inst, accel),
         )
 
-    buffer: list[str] = []
-    state: dict[str, Any] = {"log": "", "pgid": None, "flushed": time.monotonic(), "cancel": False}
+    job_log: dict[str, Any] = {"log": "", "pgid": None}
 
-    async def flush(force: bool = False) -> None:
-        if not force and time.monotonic() - state["flushed"] < FLUSH_SECONDS:
-            return
-        state["flushed"] = time.monotonic()
-        if buffer:
-            text = "".join(buffer)
-            buffer.clear()
-            if state["pgid"] is None and ssh.PGID_MARKER in text:
-                line = next(ln for ln in text.splitlines() if ln.startswith(ssh.PGID_MARKER))
-                state["pgid"] = int(line[len(ssh.PGID_MARKER) :].strip() or 0) or None
-                text = text.replace(line + "\n", "", 1)
-            state["log"] = trim(state["log"] + text, cfg.install.log_max_bytes)
+    async def save(job: RemoteJob | None = None) -> bool:
+        if job:
+            job_log.update(log=job.log, pgid=job.pgid)
         async with session_scope() as session:
             row = await session.get(VllmInstall, install_id)
             if row is None:
-                return
-            row.log, row.pgid, row.heartbeat_at = state["log"], state["pgid"], utcnow()
-            state["cancel"] = row.status == InstallStatus.CANCELLING
+                return False
+            row.log, row.pgid, row.heartbeat_at = job_log["log"], job_log["pgid"], utcnow()
+            return row.status == InstallStatus.CANCELLING
 
     error, status, exit_code = None, InstallStatus.FAILED, None
     try:
         async with ssh.connect(await _target(m), cfg.ssh) as conn:
-
-            async def on_output(chunk: str) -> None:
-                buffer.append(chunk)
-
-            async def watch() -> None:
-                killed = False
-                while True:
-                    await asyncio.sleep(FLUSH_SECONDS)
-                    await flush(force=True)
-                    if state["cancel"] and state["pgid"] and not killed:
-                        killed = True
-                        await ssh.run(conn, ssh.kill_command(state["pgid"]), cfg.ssh.command_timeout_seconds)
-
-            watcher = asyncio.create_task(watch())
-            try:
-                exit_code = await ssh.stream(
-                    conn, ssh.job_command(script), on_output, cfg.install.timeout_seconds
-                )
-            finally:
-                watcher.cancel()
-            await flush(force=True)
-            async with session_scope() as session:
-                row = await session.get(VllmInstall, install_id)
-                cancelled = row is not None and row.status == InstallStatus.CANCELLING
-            if cancelled:
+            job = RemoteJob(conn, cfg.install.log_max_bytes, cfg.ssh.command_timeout_seconds)
+            exit_code = await job.run(script, cfg.install.timeout_seconds, save, FLUSH_SECONDS)
+            if await save(job) or job.cancelled:
                 status = InstallStatus.CANCELLED
             elif exit_code == 0:
                 check = await ssh.run(conn, ssh.job_command(verify), cfg.ssh.command_timeout_seconds)
                 if check.ok:
                     status = InstallStatus.COMPLETED
                     lines = check.stdout.strip().splitlines()
-                    buffer.append(f"\n✓ verified: {lines[-1] if lines else 'ok'}\n")
+                    job.note(f"\n✓ verified: {lines[-1] if lines else 'ok'}\n")
                 else:
                     error = f"installed, but the check afterwards failed: {check.reason()}"
             else:
                 error = f"the install exited with status {exit_code}"
+            job.drain()
+            await save(job)
     except TimeoutError:
         error = f"timed out after {cfg.install.timeout_seconds:.0f}s"
     except ValidationError as exc:
@@ -344,7 +307,6 @@ async def run_install(install_id: uuid.UUID) -> None:
         log.exception("gpu.install_failed", install_id=str(install_id))
         error = f"install failed: {exc.__class__.__name__}"
 
-    await flush(force=True)
     async with session_scope() as session:
         row = await session.get(VllmInstall, install_id)
         if row is None:

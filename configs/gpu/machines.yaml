@@ -166,6 +166,23 @@ install:
     verify: "{env}/bin/python -c \"import importlib.metadata as m; print(m.version('vllm'))\""
     remove: "rm -rf {env}"
 
+# Models on a machine. Downloads go to <folder>/<org>/<name>/<commit>, pinned to the commit.
+models:
+  huggingface_endpoint: "https://huggingface.co"
+  search_limit: 10
+  folder: "{workspace}/models"
+  search_paths: ["{workspace}/models", "~/.cache/huggingface/hub", "/models", "/data/models"]
+  search_depth: 5
+  include: ["*.json", "*.safetensors", "*.model", "*.tiktoken", "*.txt", "*.jinja", "*.py", "tokenizer*"]
+  exclude: ["original/*", "*.gguf", "*.onnx", "*.msgpack", "*.h5", "*.ot", "*.mlmodel", "*.tflite", "*.ckpt", ".gitattributes"]
+  weight_patterns: ["*.safetensors", "*.bin", "*.pt", "*.pth", "*.gguf"]
+  prefer_safetensors: true  # skip .bin/.pt weights when safetensors exist
+  verify_checksums: true
+  disk_headroom_gb: 10
+  timeout_seconds: 86400
+  progress_seconds: 2
+  download_file: "curl -fsSL --retry 5 --retry-delay 5 -C - -H @\"$hdr\" -o {dest} {url}"
+
 # In order of preference; requires = check ids that must pass.
 install_methods:
   - id: docker

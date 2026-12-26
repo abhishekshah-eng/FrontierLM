@@ -144,9 +144,13 @@ async def stream(
     command: str,
     on_output: Callable[[str], Awaitable[None]],
     timeout: float,  # noqa: ASYNC109
+    stdin: str | None = None,
 ) -> int | None:
     """Runs a command, passing output (stdout and stderr together) as it arrives; returns the exit status."""
     proc = await conn.create_process(command, stderr=asyncssh.STDOUT)
+    if stdin is not None:  # secrets go in here, never on the command line
+        proc.stdin.write(stdin)
+    proc.stdin.write_eof()
 
     async def pump() -> None:
         while chunk := await proc.stdout.read(4096):

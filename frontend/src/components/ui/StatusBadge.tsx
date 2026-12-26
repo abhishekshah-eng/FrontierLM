@@ -26,9 +26,12 @@ const TONE: Record<ExperimentStatus | RunStatus | string, Tone> = {
   cancelling: "amber",
   installed: "green",
   found: "sky",
+  missing: "amber",
+  downloading: "brand",
+  verifying: "violet",
 };
 
-const LIVE = ["checking", "cancelling", "running", "evaluating", "importing", "inspecting", "processing", "uploading"];
+const LIVE = ["checking", "cancelling", "downloading", "verifying", "running", "evaluating", "importing", "inspecting", "processing", "uploading"];
 
 export function StatusBadge({ status }: { status: string }) {
   const live = LIVE.includes(status);
