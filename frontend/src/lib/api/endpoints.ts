@@ -51,6 +51,12 @@ import type {
   InstallOptions,
   VllmInstallDetail,
   VllmInstallJob,
+  FoundModelFolder,
+  HfTokenStatus,
+  HubLookup,
+  HubSearchResult,
+  MachineModel,
+  MachineModelDetail,
 } from "./types";
 
 export const leaderboardApi = {
@@ -184,4 +190,20 @@ export const gpuApi = {
   installDetail: (id: UUID) => apiFetch<VllmInstallDetail>(`/gpu/installs/${id}`),
   cancelInstall: (id: UUID) => apiFetch<VllmInstallJob>(`/gpu/installs/${id}/cancel`, { method: "POST" }),
   removeInstall: (id: UUID) => apiFetch<VllmInstallJob>(`/gpu/installs/${id}`, { method: "DELETE" }),
+  hfToken: () => apiFetch<HfTokenStatus>("/gpu/huggingface/token"),
+  saveHfToken: (token: string) => apiFetch<HfTokenStatus>("/gpu/huggingface/token", { method: "PUT", body: { token } }),
+  deleteHfToken: () => apiFetch<void>("/gpu/huggingface/token", { method: "DELETE" }),
+  hubSearch: (q: string) => apiFetch<HubSearchResult[]>(`/gpu/huggingface/search?q=${encodeURIComponent(q)}`),
+  hubLookup: (id: UUID, repo_id: string, revision: string) =>
+    apiFetch<HubLookup>(`/gpu/machines/${id}/models/lookup`, { method: "POST", body: { repo_id, revision } }),
+  models: (id: UUID) => apiFetch<MachineModel[]>(`/gpu/machines/${id}/models`),
+  downloadModel: (id: UUID, repo_id: string, revision: string) =>
+    apiFetch<MachineModel>(`/gpu/machines/${id}/models`, { method: "POST", body: { repo_id, revision } }),
+  scanModels: (id: UUID) => apiFetch<FoundModelFolder[]>(`/gpu/machines/${id}/models/scan`, { method: "POST" }),
+  addModelFolder: (id: UUID, path: string) =>
+    apiFetch<MachineModel>(`/gpu/machines/${id}/models/folder`, { method: "POST", body: { path } }),
+  modelDetail: (id: UUID) => apiFetch<MachineModelDetail>(`/gpu/models/${id}`),
+  cancelModel: (id: UUID) => apiFetch<MachineModel>(`/gpu/models/${id}/cancel`, { method: "POST" }),
+  removeModel: (id: UUID, deleteFiles: boolean) =>
+    apiFetch<MachineModel>(`/gpu/models/${id}?delete_files=${deleteFiles}`, { method: "DELETE" }),
 };

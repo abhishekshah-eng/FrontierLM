@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Download } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -22,7 +23,7 @@ const ACTIVE = ["queued", "running", "cancelling"];
 const OTHER = "__other__";
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-interface Row {
+export interface Row {
   key: string;
   version: string;
   method: "docker" | "python";
@@ -64,10 +65,8 @@ function rowsFor(m: GpuMachine, jobs: VllmInstallJob[]): Row[] {
   return rows;
 }
 
-export function VllmCard({ machine: m }: { machine: GpuMachine }) {
+function useInstalls(m: GpuMachine) {
   const qc = useQueryClient();
-  const [installing, setInstalling] = useState(false);
-  const [logFor, setLogFor] = useState<string | null>(null);
   const jobs = useQuery({
     queryKey: ["gpu", "installs", m.id],
     queryFn: () => gpuApi.installs(m.id),
@@ -77,43 +76,51 @@ export function VllmCard({ machine: m }: { machine: GpuMachine }) {
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["gpu", "installs", m.id] });
     qc.invalidateQueries({ queryKey: ["gpu", "machine", m.id] });
+    qc.invalidateQueries({ queryKey: ["gpu", "machines"] });
   };
-  const cancel = useMutation({
-    mutationFn: gpuApi.cancelInstall,
-    onSuccess: refresh,
-  });
-  const remove = useMutation({
-    mutationFn: gpuApi.removeInstall,
-    onSuccess: refresh,
-  });
-
+  // The machine is rechecked after an install, so refresh it once the job ends.
   const prevActive = useRef(false);
   const active = !!jobs.data?.some((j) => ACTIVE.includes(j.status));
   useEffect(() => {
-    if (prevActive.current && !active)
-      qc.invalidateQueries({ queryKey: ["gpu", "machine", m.id] });
+    if (prevActive.current && !active) refresh();
     prevActive.current = active;
-  }, [active, m.id, qc]);
+  });
+  return { jobs, refresh, rows: rowsFor(m, jobs.data ?? []) };
+}
 
-  if (!m.last_checked_at) return null;
-  const rows = rowsFor(m, jobs.data ?? []);
+export const usableVllm = (r: Row) => r.status === "installed" || r.status === "found";
+
+function ServersList({ machine: m }: { machine: GpuMachine }) {
   const servers = m.facts.servers ?? [];
-  const usable = m.status === "ready" || m.status === "warning";
+  if (!servers.length) return null;
+  return (
+    <div className="border-t border-line px-5 py-4 text-sm">
+      <div className="mb-2 font-medium text-stone-900">Already running</div>
+      <ul className="space-y-1 font-mono text-xs text-stone-600">
+        {servers.map((s) => (
+          <li key={s.id}>
+            {s.kind === "docker" ? `${s.name || s.id} · ${s.image}` : `pid ${s.id} · ${s.command}`}
+            {s.ports && <span className="text-stone-400"> · {s.ports}</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
+/** Read-only: what the check found. Installing happens in the setup on the Models page. */
+export function VllmFoundCard({ machine: m }: { machine: GpuMachine }) {
+  const { rows } = useInstalls(m);
+  if (!m.last_checked_at) return null;
   return (
     <Card className="overflow-x-auto">
       <CardHeader
         title="vLLM on this machine"
-        subtitle="Installs found on the machine are reused as they are and never changed. New versions install alongside them."
+        subtitle="Found by the last check. Install or pick a version when you set up a model."
         actions={
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={!usable}
-            onClick={() => setInstalling(true)}
-          >
-            <Download className="h-4 w-4" /> Install vLLM
-          </Button>
+          <Link to={`/models?tab=gpu&machine=${m.id}`} className="text-sm font-medium text-brand-700 hover:underline">
+            Set up a model on this machine →
+          </Link>
         }
       />
       {rows.length ? (
@@ -124,97 +131,150 @@ export function VllmCard({ machine: m }: { machine: GpuMachine }) {
               <th>Installed as</th>
               <th>Where</th>
               <th>Status</th>
-              <th />
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.key}>
                 <td className="font-medium text-stone-900">{r.version}</td>
-                <td>
-                  {r.method === "docker"
-                    ? "Docker image"
-                    : "Python environment"}
-                </td>
+                <td>{r.method === "docker" ? "Docker image" : "Python environment"}</td>
                 <td className="font-mono text-xs text-stone-600">
                   {r.where}
-                  {r.size && (
-                    <span className="ml-2 text-stone-400">{r.size}</span>
-                  )}
+                  {r.size && <span className="ml-2 text-stone-400">{r.size}</span>}
                 </td>
                 <td>
-                  <span
-                    title={
-                      r.status === "found"
-                        ? "Already on the machine: FrontierLM doesn't change it"
-                        : (r.job?.error ?? undefined)
-                    }
-                  >
-                    <StatusBadge status={r.status} />
-                  </span>
-                </td>
-                <td className="text-right">
-                  {r.job && (
-                    <div className="flex justify-end gap-3 text-sm">
-                      <button
-                        className="text-brand-700 hover:underline"
-                        onClick={() => setLogFor(r.job!.id)}
-                      >
-                        Log
-                      </button>
-                      {r.job.status === "running" && (
-                        <button
-                          className="text-rose-700 hover:underline"
-                          onClick={() => cancel.mutate(r.job!.id)}
-                        >
-                          Cancel
-                        </button>
-                      )}
-                      {["completed", "failed", "cancelled"].includes(
-                        r.job.status,
-                      ) && (
-                        <button
-                          className="text-stone-500 hover:text-rose-700 hover:underline disabled:opacity-50"
-                          disabled={remove.isPending}
-                          onClick={() => remove.mutate(r.job!.id)}
-                        >
-                          Remove
-                        </button>
-                      )}
-                    </div>
-                  )}
+                  <StatusBadge status={r.status} />
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       ) : (
-        <p className="px-5 py-4 text-sm text-stone-500">
-          No vLLM on this machine yet.
-        </p>
+        <p className="px-5 py-4 text-sm text-stone-500">No vLLM on this machine yet.</p>
       )}
-      {remove.error && (
-        <p className="px-5 pb-3 text-sm text-rose-700">
-          {message(remove.error)}
-        </p>
+      <ServersList machine={m} />
+    </Card>
+  );
+}
+
+/** Setup step: pick a vLLM that's on the machine, or install one. */
+export function VllmPicker({
+  machine: m,
+  selected,
+  onSelect,
+}: {
+  machine: GpuMachine;
+  selected: string | null;
+  onSelect: (key: string | null) => void;
+}) {
+  const { rows, refresh } = useInstalls(m);
+  const [installing, setInstalling] = useState(false);
+  const [logFor, setLogFor] = useState<string | null>(null);
+  const cancel = useMutation({ mutationFn: gpuApi.cancelInstall, onSuccess: refresh });
+  const remove = useMutation({
+    mutationFn: gpuApi.removeInstall,
+    onSuccess: (j) => {
+      if (selected === j.id) onSelect(null);
+      refresh();
+    },
+  });
+
+  const usable = rows.filter(usableVllm);
+  useEffect(() => {
+    if (!selected && usable.length === 1) onSelect(usable[0].key);
+  }, [selected, usable, onSelect]);
+
+  return (
+    <>
+      {rows.length ? (
+        <table className="table-base">
+          <thead>
+            <tr>
+              <th className="w-10" />
+              <th>Version</th>
+              <th>Installed as</th>
+              <th>Where</th>
+              <th>Status</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const pickable = usableVllm(r);
+              return (
+                <tr
+                  key={r.key}
+                  className={clsx(pickable && "cursor-pointer", selected === r.key && "bg-brand-50/50")}
+                  onClick={() => pickable && onSelect(r.key)}
+                >
+                  <td>
+                    <input
+                      type="radio"
+                      name={`vllm-${m.id}`}
+                      aria-label={`Use vLLM ${r.version}`}
+                      disabled={!pickable}
+                      checked={selected === r.key}
+                      onChange={() => onSelect(r.key)}
+                    />
+                  </td>
+                  <td className="font-medium text-stone-900">{r.version}</td>
+                  <td>{r.method === "docker" ? "Docker image" : "Python environment"}</td>
+                  <td className="font-mono text-xs text-stone-600">
+                    {r.where}
+                    {r.size && <span className="ml-2 text-stone-400">{r.size}</span>}
+                  </td>
+                  <td>
+                    <span
+                      title={
+                        r.status === "found"
+                          ? "Already on the machine: FrontierLM doesn't change it"
+                          : (r.job?.error ?? undefined)
+                      }
+                    >
+                      <StatusBadge status={r.status} />
+                    </span>
+                  </td>
+                  <td className="text-right" onClick={(e) => e.stopPropagation()}>
+                    {r.job && (
+                      <div className="flex justify-end gap-3 text-sm">
+                        <button className="text-brand-700 hover:underline" onClick={() => setLogFor(r.job!.id)}>
+                          Log
+                        </button>
+                        {r.job.status === "running" && (
+                          <button className="text-rose-700 hover:underline" onClick={() => cancel.mutate(r.job!.id)}>
+                            Cancel
+                          </button>
+                        )}
+                        {["completed", "failed", "cancelled"].includes(r.job.status) && (
+                          <button
+                            className="text-stone-500 hover:text-rose-700 hover:underline disabled:opacity-50"
+                            disabled={remove.isPending}
+                            onClick={() => remove.mutate(r.job!.id)}
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      ) : (
+        <p className="px-5 py-4 text-sm text-stone-500">No vLLM on this machine yet: install one to continue.</p>
       )}
-      {servers.length > 0 && (
-        <div className="border-t border-line px-5 py-4 text-sm">
-          <div className="mb-2 font-medium text-stone-900">Already running</div>
-          <ul className="space-y-1 font-mono text-xs text-stone-600">
-            {servers.map((s) => (
-              <li key={s.id}>
-                {s.kind === "docker"
-                  ? `${s.name || s.id} · ${s.image}`
-                  : `pid ${s.id} · ${s.command}`}
-                {s.ports && (
-                  <span className="text-stone-400"> · {s.ports}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {remove.error && <p className="px-5 pb-3 text-sm text-rose-700">{message(remove.error)}</p>}
+      <div className="flex items-center justify-between gap-3 border-t border-line px-5 py-3">
+        <span className="text-xs text-stone-500">
+          Installs found on the machine are reused as they are. New versions install alongside them.
+        </span>
+        <Button variant={usable.length ? "secondary" : "primary"} size="sm" onClick={() => setInstalling(true)}>
+          <Download className="h-4 w-4" /> Install {usable.length ? "another version" : "vLLM"}
+        </Button>
+      </div>
+      <ServersList machine={m} />
       {installing && (
         <InstallDialog
           machine={m}
@@ -226,14 +286,8 @@ export function VllmCard({ machine: m }: { machine: GpuMachine }) {
           }}
         />
       )}
-      {logFor && (
-        <InstallLog
-          id={logFor}
-          onClose={() => setLogFor(null)}
-          onChange={refresh}
-        />
-      )}
-    </Card>
+      {logFor && <InstallLog id={logFor} onClose={() => setLogFor(null)} onChange={refresh} />}
+    </>
   );
 }
 

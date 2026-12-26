@@ -1,6 +1,6 @@
 import { ArrowUpRight, FileCode2, Info, Link2, Plug, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { Button, buttonClass } from "@/components/ui/Button";
 import { CheckRow, FilterPanel, FilterSection, RadioRow } from "@/components/ui/Filters";
@@ -16,6 +16,8 @@ import type { Model } from "@/lib/api/types";
 import { fmtContext, fmtUsd } from "@/lib/format";
 import { blendedPrice, listingsOf, modeLabel, modeOf, type Listing } from "@/lib/models";
 
+import { SelfHostPanel } from "@/features/gpu/SelfHostPanel";
+
 import { FamilyCell } from "./FamilyCell";
 import { ModelCell } from "./ModelCell";
 
@@ -27,6 +29,8 @@ const DEFAULTS = { providers: [] as string[], developers: [] as string[], licens
 
 export function ModelsPage() {
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "gpu" ? "gpu" : "directory";
   const models = useModels();
   const providerInfo = useProviders();
   const configs = useInferenceConfigs();
@@ -154,6 +158,20 @@ export function ModelsPage() {
         </div>
       </PageHeader>
 
+      <div className="mb-5">
+        <Tabs<"directory" | "gpu">
+          tabs={[
+            { value: "directory", label: "Model directory", count: listings.length },
+            { value: "gpu", label: "Run on your GPU" },
+          ]}
+          value={tab}
+          onChange={(t) => setParams(t === "gpu" ? { tab: "gpu" } : {})}
+        />
+      </div>
+
+      {tab === "gpu" ? (
+        <SelfHostPanel />
+      ) : (
       <div className="grid items-start gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-5">
         <FilterPanel onReset={reset}>
           <FilterSection title="Served via">
@@ -319,6 +337,7 @@ export function ModelsPage() {
           )}
         </div>
       </div>
+      )}
     </>
   );
 }
