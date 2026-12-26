@@ -175,6 +175,8 @@ export const gpuApi = {
     apiFetch<GpuMachine>(`/gpu/machines/${id}`, { method: "PATCH", body }),
   remove: (id: UUID) => apiFetch<void>(`/gpu/machines/${id}`, { method: "DELETE" }),
   recheck: (id: UUID) => apiFetch<MachineCheck>(`/gpu/machines/${id}/checks`, { method: "POST" }),
+  trustHostKey: (id: UUID, host_key: string) =>
+    apiFetch<GpuMachine>(`/gpu/machines/${id}/host-key`, { method: "POST", body: { host_key } }),
   installOptions: (id: UUID) => apiFetch<InstallOptions>(`/gpu/machines/${id}/install-options`),
   installs: (id: UUID) => apiFetch<VllmInstallJob[]>(`/gpu/machines/${id}/installs`),
   install: (id: UUID, method: string, version: string) =>

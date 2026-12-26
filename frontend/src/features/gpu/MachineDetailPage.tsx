@@ -44,6 +44,7 @@ export function MachineDetailPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [reviewKey, setReviewKey] = useState(false);
   const machine = useQuery({
     queryKey: ["gpu", "machine", id],
     queryFn: () => gpuApi.machine(id),
@@ -109,6 +110,17 @@ export function MachineDetailPage() {
           icon={<XCircle className="h-4 w-4" />}
           label="Couldn't connect"
           tone="amber"
+          action={
+            check.error.includes("host key") ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setReviewKey(true)}
+              >
+                Review new host key
+              </Button>
+            ) : undefined
+          }
         >
           {check.error}
         </Notice>
@@ -151,7 +163,14 @@ export function MachineDetailPage() {
       <CheckCard machine={m} />
       <AcceleratorsCard machine={m} />
       <VllmCard machine={m} />
-      <ConnectionCard machine={m} />
+      <ConnectionCard machine={m} onReviewKey={() => setReviewKey(true)} />
+      {reviewKey && (
+        <HostKeyDialog
+          machine={m}
+          onClose={() => setReviewKey(false)}
+          onTrusted={refresh}
+        />
+      )}
 
       <Dialog
         open={confirmDelete}
@@ -307,12 +326,26 @@ function AcceleratorsCard({ machine: m }: { machine: GpuMachine }) {
   );
 }
 
-function ConnectionCard({ machine: m }: { machine: GpuMachine }) {
+function ConnectionCard({
+  machine: m,
+  onReviewKey,
+}: {
+  machine: GpuMachine;
+  onReviewKey: () => void;
+}) {
   const rows: [string, React.ReactNode][] = [
     [
       "Host key",
-      <span className="break-all font-mono text-xs">
-        {m.host_key_fingerprint}
+      <span>
+        <span className="break-all font-mono text-xs">
+          {m.host_key_fingerprint}
+        </span>
+        <button
+          className="ml-3 text-xs text-brand-700 hover:underline"
+          onClick={onReviewKey}
+        >
+          Check for a new key
+        </button>
       </span>,
     ],
     [
@@ -353,5 +386,81 @@ function ConnectionCard({ machine: m }: { machine: GpuMachine }) {
         ))}
       </dl>
     </Card>
+  );
+}
+
+function HostKeyDialog({
+  machine: m,
+  onClose,
+  onTrusted,
+}: {
+  machine: GpuMachine;
+  onClose: () => void;
+  onTrusted: () => void;
+}) {
+  const scan = useQuery({
+    queryKey: ["gpu", "scan", m.id],
+    queryFn: () => gpuApi.scan(m.host, m.port),
+    retry: false,
+    gcTime: 0,
+  });
+  const trust = useMutation({
+    mutationFn: (key: string) => gpuApi.trustHostKey(m.id, key),
+    onSuccess: () => {
+      onTrusted();
+      onClose();
+    },
+  });
+  const current = scan.data;
+  const same = current?.fingerprint === m.host_key_fingerprint;
+  return (
+    <Dialog open onClose={onClose} title="Host key">
+      {scan.isLoading ? (
+        <Spinner label="Reading the machine's key…" />
+      ) : scan.error ? (
+        <p className="text-sm text-rose-700">{(scan.error as Error).message}</p>
+      ) : current ? (
+        <div className="space-y-4 text-sm">
+          <dl className="grid gap-2 sm:grid-cols-[110px_1fr]">
+            <dt className="text-stone-500">Trusted</dt>
+            <dd className="break-all font-mono text-xs">
+              {m.host_key_fingerprint}
+            </dd>
+            <dt className="text-stone-500">Machine now</dt>
+            <dd className="break-all font-mono text-xs">
+              {current.fingerprint}
+            </dd>
+          </dl>
+          {same ? (
+            <p className="text-emerald-700">
+              The machine still presents the key you trusted.
+            </p>
+          ) : (
+            <p className="text-amber-800">
+              The key changed. Trust the new one only if this machine was
+              rebuilt or reinstalled: otherwise something else may be answering
+              at {m.host}.
+            </p>
+          )}
+          {trust.error && (
+            <p className="text-rose-700">{(trust.error as Error).message}</p>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={onClose}>
+              Close
+            </Button>
+            {!same && (
+              <Button
+                variant="primary"
+                disabled={trust.isPending}
+                onClick={() => trust.mutate(current.public_key)}
+              >
+                {trust.isPending ? "Signing in…" : "Trust new key"}
+              </Button>
+            )}
+          </div>
+        </div>
+      ) : null}
+    </Dialog>
   );
 }
