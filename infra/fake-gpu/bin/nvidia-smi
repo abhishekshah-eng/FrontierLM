@@ -1,0 +1,10 @@
+#!/bin/sh
+. /etc/fake-gpu.env 2>/dev/null
+count=${FAKE_GPU_COUNT:-2}; name=${FAKE_GPU_NAME:-NVIDIA H100 80GB HBM3}; mem=${FAKE_GPU_MEMORY_MIB:-81559}
+case "$*" in
+  *--query-gpu*)
+    i=0; while [ "$i" -lt "$count" ]; do
+      echo "$i, $name, GPU-fake-$i, $mem, 4, $((mem - 4)), ${FAKE_DRIVER:-550.54.15}, ${FAKE_COMPUTE_CAP:-9.0}, 0"; i=$((i + 1))
+    done ;;
+  *) echo "| NVIDIA-SMI ${FAKE_DRIVER:-550.54.15}  Driver Version: ${FAKE_DRIVER:-550.54.15}  CUDA Version: ${FAKE_CUDA:-12.4} |" ;;
+esac

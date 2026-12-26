@@ -101,6 +101,20 @@ services:
       api: { condition: service_healthy }
     restart: unless-stopped
 
+  # Pretend GPU machine for the GPU servers screens: docker compose --profile fake-gpu up -d fake-gpu
+  fake-gpu:
+    profiles: [fake-gpu]
+    build: ./infra/fake-gpu
+    environment:
+      AUTHORIZED_KEY: ${FAKE_GPU_AUTHORIZED_KEY:-}
+      FAKE_GPU_COUNT: "2"
+      FAKE_GPU_NAME: NVIDIA H100 80GB HBM3
+      FAKE_GPU_MEMORY_MIB: "81559"
+      FAKE_CUDA: "12.4"
+      FAKE_VLLM: 0.8.5
+      FAKE_IMAGES: vllm/vllm-openai:v0.9.2
+    ports: ["2222:22"]
+
 volumes:
   postgres_data:
   redis_data:

@@ -1,0 +1,10 @@
+#!/bin/sh
+. /etc/fake-gpu.env 2>/dev/null
+for last; do :; done
+case "$1" in
+  version) echo "${FAKE_DOCKER:-27.1.1}" ;;
+  info) echo '{"nvidia":{"path":"nvidia-container-runtime"},"runc":{"path":"runc"}}' ;;
+  images) for img in $FAKE_IMAGES; do case "$img" in "$last":*) printf '%s\tfake01\t20GB\n' "$img" ;; esac; done ;;
+  ps) ;;
+  *) echo "fake docker: $1 not supported" >&2; exit 1 ;;
+esac
