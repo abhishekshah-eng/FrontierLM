@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import shlex
 import socket
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
@@ -117,3 +118,43 @@ async def run(conn: asyncssh.SSHClientConnection, command: str, timeout: float) 
     except (asyncssh.Error, OSError) as exc:
         return Output(error=explain(exc, "the machine"), exit_status=None)
     return Output(str(r.stdout or ""), str(r.stderr or ""), r.exit_status)
+
+
+PGID_MARKER = "@@pgid "
+
+
+def job_command(script: str) -> str:
+    """Runs a script in its own process group (printed first) so it can be cancelled."""
+    inner = 'echo "' + PGID_MARKER + '$$"; exec sh -lc "$1"'
+    q = shlex.quote
+    body = (
+        "export LC_ALL=C; if command -v setsid >/dev/null 2>&1; "
+        f"then exec setsid -w sh -c {q(inner)} job {q(script)}; "
+        f"else exec sh -c {q(inner)} job {q(script)}; fi"
+    )
+    return "sh -c " + q(body)
+
+
+def kill_command(pgid: int) -> str:
+    return f"kill -TERM -{int(pgid)} 2>/dev/null || kill -TERM {int(pgid)}"  # dash rejects `kill --`
+
+
+async def stream(
+    conn: asyncssh.SSHClientConnection,
+    command: str,
+    on_output: Callable[[str], Awaitable[None]],
+    timeout: float,  # noqa: ASYNC109
+) -> int | None:
+    """Runs a command, passing output (stdout and stderr together) as it arrives; returns the exit status."""
+    proc = await conn.create_process(command, stderr=asyncssh.STDOUT)
+
+    async def pump() -> None:
+        while chunk := await proc.stdout.read(4096):
+            await on_output(str(chunk))
+        await proc.wait()
+
+    try:
+        await asyncio.wait_for(pump(), timeout)
+    finally:
+        proc.close()
+    return proc.exit_status

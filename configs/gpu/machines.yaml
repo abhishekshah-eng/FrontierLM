@@ -25,6 +25,11 @@ accelerators:
     runtime: {label: CUDA, command: nvidia-smi, pattern: 'CUDA Version:\s*([\d.]+)', min_version: "12.0"}
     docker: {label: NVIDIA Container Toolkit, command: "docker info --format '{{{{json .Runtimes}}}}'; command -v nvidia-container-cli nvidia-ctk 2>/dev/null; true", match: [nvidia]}
     docker_images: [vllm/vllm-openai]
+    install:
+      docker_image: vllm/vllm-openai
+      tag_filter: "v0."
+      tag_pattern: '^v(?P<version>\d+\.\d+\.\d+)$'
+      python_package: vllm
     features:
       - {feature: fp16, min_compute_capability: 6.0}
       - {feature: bf16, min_compute_capability: 8.0}
@@ -38,6 +43,10 @@ accelerators:
     runtime: {label: ROCm, command: "cat /opt/rocm/.info/version 2>/dev/null || amd-smi version", pattern: '(\d+\.\d+(?:\.\d+)?)', min_version: "6.0"}
     docker: {label: GPU devices for containers, command: "ls -d /dev/kfd /dev/dri 2>/dev/null; id -nG", match: [/dev/kfd, render]}
     docker_images: [rocm/vllm, rocm/vllm-dev]
+    install:
+      docker_image: rocm/vllm
+      tag_filter: "vllm"
+      tag_pattern: '^rocm[\d.]+(_cdna)?_ubuntu[\d.]+_py[\d.]+[-_]pytorch_[\d.]+[-_]vllm[-_](?P<version>\d+\.\d+\.\d+)$'
     features:
       - {feature: fp16}
       - {feature: bf16, arch_in: [gfx90a, gfx942, gfx950, gfx1100, gfx1101, gfx1200, gfx1201]}
@@ -51,6 +60,8 @@ accelerators:
     memory_unit: MiB
     docker: {label: Habana container runtime, command: "docker info --format '{{{{json .Runtimes}}}}'", match: [habana]}
     docker_images: [vault.habana.ai/gaudi-docker/vllm]
+    install:
+      docker_image: vault.habana.ai/gaudi-docker/vllm
     features:
       - {feature: bf16}
       - {feature: fp8, name_contains: [Gaudi3, HL-325]}
@@ -61,6 +72,10 @@ accelerators:
     parser: xpu_smi_json
     docker: {label: GPU devices for containers, command: "ls -d /dev/dri 2>/dev/null; id -nG", match: [/dev/dri, render]}
     docker_images: [intel/vllm]
+    install:
+      docker_image: intel/vllm
+      tag_filter: "-xpu"
+      tag_pattern: '^(?P<version>\d+\.\d+\.\d+)-xpu$'
     features:
       - {feature: fp16}
       - {feature: bf16}
@@ -74,6 +89,10 @@ accelerators:
     parser: tpu
     docker: {label: Docker, command: "docker version --format '{{{{.Server.Version}}}}'", match: ["."]}
     docker_images: [vllm/vllm-tpu]
+    install:
+      docker_image: vllm/vllm-tpu
+      tag_filter: "nightly-"
+      tag_pattern: '^nightly-(?P<version>\d{8})-'
     features:
       - {feature: bf16}
 
@@ -83,6 +102,8 @@ accelerators:
     parser: neuron_json
     docker: {label: Neuron devices for containers, command: "ls -d /dev/neuron* 2>/dev/null", match: [/dev/neuron]}
     docker_images: [public.ecr.aws/neuron/pytorch-inference-vllm-neuronx]
+    install:
+      docker_image: public.ecr.aws/neuron/pytorch-inference-vllm-neuronx
     features:
       - {feature: bf16}
       - {feature: fp8, name_contains: [trn2]}
@@ -94,6 +115,10 @@ accelerators:
     parser: cpu_device
     docker: {label: Docker, command: "docker version --format '{{{{.Server.Version}}}}'", match: ["."]}
     docker_images: [vllm/vllm-openai-cpu]
+    install:
+      docker_image: vllm/vllm-openai-cpu
+      tag_filter: "v0."
+      tag_pattern: '^v(?P<version>\d+\.\d+\.\d+)$'
     features:
       - {feature: bf16}
 
@@ -110,6 +135,36 @@ vllm:
     - "/opt/conda/bin/python"
     - "/opt/conda/envs/*/bin/python"
   process_patterns: ["vllm serve", "vllm.entrypoints.openai.api_server"]
+
+# Where published versions are listed. Images outside Docker Hub take a typed tag.
+versions:
+  dockerhub_tags_url: "https://hub.docker.com/v2/repositories/{repository}/tags?page_size=100&ordering=last_updated&name={name}"
+  pypi_url: "https://pypi.org/pypi/{package}/json"
+  max_versions: 20
+  cache_seconds: 600
+
+# Installing vLLM. {env} is {workspace}/envs/vllm-<version>.
+install:
+  timeout_seconds: 7200
+  log_max_bytes: 200000
+  python_version: "3.12"
+  uv_installer_url: "https://astral.sh/uv/install.sh"
+  docker:
+    command: "docker pull {image}"
+    verify: "docker image inspect --format '{{{{.Id}}}}' {image}"
+    remove: "docker rmi {image}"
+  python:
+    command: >-
+      set -e;
+      ws={workspace}; mkdir -p "$ws/envs" "$ws/bin";
+      UV=$(command -v uv || true);
+      if [ -z "$UV" ]; then
+      [ -x "$ws/bin/uv" ] || curl -LsSf {uv_installer_url} | env UV_INSTALL_DIR="$ws/bin" INSTALLER_NO_MODIFY_PATH=1 sh;
+      UV="$ws/bin/uv"; fi;
+      "$UV" venv --allow-existing --python {python_version} {env};
+      VIRTUAL_ENV={env} "$UV" pip install {package}=={version} --torch-backend=auto
+    verify: "{env}/bin/python -c \"import importlib.metadata as m; print(m.version('vllm'))\""
+    remove: "rm -rf {env}"
 
 # In order of preference; requires = check ids that must pass.
 install_methods:
