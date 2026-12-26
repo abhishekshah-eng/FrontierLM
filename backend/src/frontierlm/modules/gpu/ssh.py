@@ -48,6 +48,8 @@ def normalize_private_key(text: str, passphrase: str | None = None) -> tuple[str
 def explain(exc: BaseException, host: str) -> str:
     if isinstance(exc, asyncssh.HostKeyNotVerifiable):
         return f"{host}'s host key doesn't match the one you confirmed: it was rebuilt, or isn't that machine"
+    if isinstance(exc, asyncssh.ConnectionLost):
+        return f"{host} closed the connection: is SSH running on that port?"
     if isinstance(exc, asyncssh.PermissionDenied):
         return "the machine refused the login: check the username and key or password"
     if isinstance(exc, asyncio.TimeoutError | TimeoutError):
