@@ -48,6 +48,9 @@ import type {
   HostKey,
   MachineCheck,
   MachineCreate,
+  InstallOptions,
+  VllmInstallDetail,
+  VllmInstallJob,
 } from "./types";
 
 export const leaderboardApi = {
@@ -172,4 +175,11 @@ export const gpuApi = {
     apiFetch<GpuMachine>(`/gpu/machines/${id}`, { method: "PATCH", body }),
   remove: (id: UUID) => apiFetch<void>(`/gpu/machines/${id}`, { method: "DELETE" }),
   recheck: (id: UUID) => apiFetch<MachineCheck>(`/gpu/machines/${id}/checks`, { method: "POST" }),
+  installOptions: (id: UUID) => apiFetch<InstallOptions>(`/gpu/machines/${id}/install-options`),
+  installs: (id: UUID) => apiFetch<VllmInstallJob[]>(`/gpu/machines/${id}/installs`),
+  install: (id: UUID, method: string, version: string) =>
+    apiFetch<VllmInstallJob>(`/gpu/machines/${id}/installs`, { method: "POST", body: { method, version } }),
+  installDetail: (id: UUID) => apiFetch<VllmInstallDetail>(`/gpu/installs/${id}`),
+  cancelInstall: (id: UUID) => apiFetch<VllmInstallJob>(`/gpu/installs/${id}/cancel`, { method: "POST" }),
+  removeInstall: (id: UUID) => apiFetch<VllmInstallJob>(`/gpu/installs/${id}`, { method: "DELETE" }),
 };

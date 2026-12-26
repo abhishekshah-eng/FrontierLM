@@ -24,6 +24,7 @@ import { gpuApi } from "@/lib/api/endpoints";
 import type { CheckStep, GpuMachine } from "@/lib/api/types";
 
 import { ago, bytes, familySummary } from "./format";
+import { VllmCard } from "./VllmSection";
 
 const STEP_ICON = {
   pass: <CheckCircle2 className="h-4 w-4 text-emerald-600" />,
@@ -302,93 +303,6 @@ function AcceleratorsCard({ machine: m }: { machine: GpuMachine }) {
           )}
         </tbody>
       </table>
-    </Card>
-  );
-}
-
-function VllmCard({ machine: m }: { machine: GpuMachine }) {
-  if (!m.last_checked_at) return null;
-  const installs = m.facts.vllm_installs ?? [];
-  const servers = m.facts.servers ?? [];
-  const methods = m.facts.install_methods ?? [];
-  return (
-    <Card className="overflow-x-auto">
-      <CardHeader
-        title="vLLM on this machine"
-        subtitle="Installs FrontierLM found. They can be reused as they are, or a new version installed alongside; nothing existing is changed."
-      />
-      {installs.length ? (
-        <table className="table-base">
-          <thead>
-            <tr>
-              <th>Version</th>
-              <th>Installed as</th>
-              <th>Where</th>
-            </tr>
-          </thead>
-          <tbody>
-            {installs.map((i) => (
-              <tr key={`${i.method}-${i.image ?? i.python}-${i.version}`}>
-                <td className="font-medium text-stone-900">{i.version}</td>
-                <td>
-                  {i.method === "docker" ? "Docker image" : "Python package"}
-                </td>
-                <td className="font-mono text-xs text-stone-600">
-                  {i.method === "docker" ? `${i.image}:${i.version}` : i.python}
-                  {i.size && (
-                    <span className="ml-2 text-stone-400">{i.size}</span>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : (
-        <p className="px-5 py-4 text-sm text-stone-500">
-          No vLLM found. FrontierLM can install one.
-        </p>
-      )}
-      {servers.length > 0 && (
-        <div className="border-t border-line px-5 py-4 text-sm">
-          <div className="mb-2 font-medium text-stone-900">Already running</div>
-          <ul className="space-y-1 font-mono text-xs text-stone-600">
-            {servers.map((s) => (
-              <li key={s.id}>
-                {s.kind === "docker"
-                  ? `${s.name || s.id} · ${s.image}`
-                  : `pid ${s.id} · ${s.command}`}
-                {s.ports && (
-                  <span className="text-stone-400"> · {s.ports}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {methods.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-4 text-sm">
-          <span className="text-stone-500">Install options:</span>
-          {methods.map((x) => (
-            <Badge
-              key={x.id}
-              tone={
-                x.available
-                  ? x.id === m.facts.recommended_install
-                    ? "green"
-                    : "neutral"
-                  : "neutral"
-              }
-              title={
-                x.missing.length ? `Needs: ${x.missing.join(", ")}` : undefined
-              }
-            >
-              {x.label}
-              {x.id === m.facts.recommended_install && " · recommended"}
-              {!x.available && " · unavailable"}
-            </Badge>
-          ))}
-        </div>
-      )}
     </Card>
   );
 }
