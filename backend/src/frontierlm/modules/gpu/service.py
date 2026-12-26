@@ -21,6 +21,7 @@ from frontierlm.modules.gpu.schemas import (
     CheckOut,
     GpuSettingsOut,
     HostKeyOut,
+    HostKeyTrust,
     HostScan,
     MachineCreate,
     MachineOut,
@@ -136,6 +137,28 @@ class GpuService:
         if body.workspace and body.workspace != m.workspace:
             m.workspace = validate_workspace(body.workspace)
         await self.session.commit()
+        return await self.get(machine_id)
+
+    async def trust_host_key(self, machine_id: uuid.UUID, body: HostKeyTrust) -> GpuMachine:
+        """Replaces the pinned host key after a rebuild, once a login with it succeeds."""
+        m = await self.get(machine_id)
+        cred = await self.session.get(Credential, m.credential_id) if m.credential_id else None
+        secret = await credentials.decrypt(cred.ciphertext) if cred else None
+        target = ssh.Target(
+            m.host,
+            m.port,
+            m.username,
+            body.host_key,
+            secret if m.auth_method == "key" else None,
+            secret if m.auth_method == "password" else None,
+        )
+        async with ssh.connect(target, self.cfg.ssh) as conn:
+            probe = await ssh.run(conn, "echo frontierlm-ok", self.cfg.ssh.command_timeout_seconds)
+            if "frontierlm-ok" not in probe.stdout:
+                raise ValidationError(f"logged in, but couldn't run a command: {probe.reason()}")
+        m.host_key = body.host_key
+        m.host_key_fingerprint = ssh.asyncssh.import_public_key(body.host_key).get_fingerprint("sha256")
+        await self._queue_check(m)
         return await self.get(machine_id)
 
     async def delete(self, machine_id: uuid.UUID) -> None:

@@ -11,6 +11,7 @@ from frontierlm.modules.gpu.schemas import (
     CheckOut,
     GpuSettingsOut,
     HostKeyOut,
+    HostKeyTrust,
     HostScan,
     InstallCreate,
     InstallDetail,
@@ -69,6 +70,14 @@ async def delete_machine(machine_id: uuid.UUID, session: AsyncSession = Depends(
 @router.post("/machines/{machine_id}/checks", response_model=CheckOut, status_code=status.HTTP_202_ACCEPTED)
 async def recheck_machine(machine_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
     return await GpuService(session).recheck(machine_id)
+
+
+@router.post("/machines/{machine_id}/host-key", response_model=MachineOut)
+async def trust_host_key(
+    machine_id: uuid.UUID, body: HostKeyTrust, session: AsyncSession = Depends(get_session)
+):
+    svc = GpuService(session)
+    return await svc.out(await svc.trust_host_key(machine_id, body))
 
 
 @router.get("/checks/{check_id}", response_model=CheckOut)

@@ -50,6 +50,10 @@ class MachineCreate(HostScan):
         return self
 
 
+class HostKeyTrust(BaseModel):
+    host_key: str = Field(min_length=20, max_length=20_000)
+
+
 class MachineUpdate(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=100)
     workspace: str | None = Field(None, max_length=500)
