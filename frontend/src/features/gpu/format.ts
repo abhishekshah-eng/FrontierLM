@@ -3,6 +3,8 @@ import type { AcceleratorFamily, GpuMachine } from "@/lib/api/types";
 export function bytes(n: number | null | undefined): string {
   if (n == null) return "—";
   const gb = n / 1024 ** 3;
+  if (n < 1024 ** 2) return `${Math.max(1, Math.round(n / 1024))} KB`;
+  if (gb < 1) return `${Math.round(n / 1024 ** 2)} MB`;
   if (gb >= 1024) return `${(gb / 1024).toFixed(1)} TB`;
   return gb >= 10 ? `${gb.toFixed(0)} GB` : `${gb.toFixed(1)} GB`;
 }
