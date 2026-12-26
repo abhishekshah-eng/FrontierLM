@@ -26,6 +26,7 @@ class Queue(StrEnum):
     INFERENCE = "inference"  # one message per inference job
     EVALUATION = "evaluation"  # one message per evaluation run
     INGEST = "ingest"  # dataset import inspection + processing (CPU/disk heavy)
+    GPU = "gpu"  # SSH work on GPU machines
 
 
 @dataclass(frozen=True, slots=True)

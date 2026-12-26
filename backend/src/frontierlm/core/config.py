@@ -60,6 +60,8 @@ class Settings(BaseSettings):
     # YAML inference configs (<model-id>--<variant>.yaml), synced into Postgres.
     inference_configs_dir: str | None = None
 
+    gpu_config_path: str | None = None
+
     def resolve_configs_dir(self) -> str | None:
         candidates = [self.inference_configs_dir] if self.inference_configs_dir else []
         candidates += ["configs/inference", "../configs/inference"]
