@@ -6,11 +6,17 @@ from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from frontierlm.db.session import get_session
+from frontierlm.modules.gpu.installs import InstallService
 from frontierlm.modules.gpu.schemas import (
     CheckOut,
     GpuSettingsOut,
     HostKeyOut,
+    HostKeyTrust,
     HostScan,
+    InstallCreate,
+    InstallDetail,
+    InstallOptions,
+    InstallOut,
     MachineCreate,
     MachineOut,
     MachineUpdate,
@@ -66,6 +72,48 @@ async def recheck_machine(machine_id: uuid.UUID, session: AsyncSession = Depends
     return await GpuService(session).recheck(machine_id)
 
 
+@router.post("/machines/{machine_id}/host-key", response_model=MachineOut)
+async def trust_host_key(
+    machine_id: uuid.UUID, body: HostKeyTrust, session: AsyncSession = Depends(get_session)
+):
+    svc = GpuService(session)
+    return await svc.out(await svc.trust_host_key(machine_id, body))
+
+
 @router.get("/checks/{check_id}", response_model=CheckOut)
 async def get_check(check_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
     return await GpuService(session).get_check(check_id)
+
+
+@router.get("/machines/{machine_id}/install-options", response_model=InstallOptions)
+async def install_options(machine_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
+    return await InstallService(session).options(machine_id)
+
+
+@router.get("/machines/{machine_id}/installs", response_model=list[InstallOut])
+async def list_installs(machine_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
+    return await InstallService(session).list(machine_id)
+
+
+@router.post(
+    "/machines/{machine_id}/installs", response_model=InstallOut, status_code=status.HTTP_202_ACCEPTED
+)
+async def create_install(
+    machine_id: uuid.UUID, body: InstallCreate, session: AsyncSession = Depends(get_session)
+):
+    return await InstallService(session).create(machine_id, body.method, body.version)
+
+
+@router.get("/installs/{install_id}", response_model=InstallDetail)
+async def get_install(install_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
+    return await InstallService(session).get(install_id)
+
+
+@router.post("/installs/{install_id}/cancel", response_model=InstallOut)
+async def cancel_install(install_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
+    return await InstallService(session).cancel(install_id)
+
+
+@router.delete("/installs/{install_id}", response_model=InstallOut)
+async def remove_install(install_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
+    return await InstallService(session).remove(install_id)

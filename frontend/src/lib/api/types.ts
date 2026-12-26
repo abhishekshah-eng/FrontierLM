@@ -856,6 +856,7 @@ export interface AcceleratorFamily {
 export interface VllmInstall {
   method: "docker" | "python";
   version: string;
+  tag?: string;
   image?: string;
   python?: string;
   size?: string | null;
@@ -948,4 +949,40 @@ export interface GpuSettings {
   auth_methods: ("key" | "password")[];
   accelerators: { id: string; label: string; fallback: boolean }[];
   install_methods: { id: string; label: string; requires: string[] }[];
+}
+
+export type InstallStatus = "queued" | "running" | "completed" | "failed" | "cancelling" | "cancelled" | "removed";
+
+export interface VllmInstallJob {
+  id: UUID;
+  machine_id: UUID;
+  method: "docker" | "python";
+  accelerator: string;
+  version: string;
+  target: string;
+  status: InstallStatus;
+  error: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface VllmInstallDetail extends VllmInstallJob {
+  log: string;
+}
+
+export interface InstallMethodOption {
+  id: "docker" | "python";
+  label: string;
+  available: boolean;
+  missing: string[];
+  recommended: boolean;
+  target: string | null;
+  versions: { version: string; tag: string; published: string | null }[];
+  versions_error: string | null;
+}
+
+export interface InstallOptions {
+  accelerator: { id: string; label: string };
+  methods: InstallMethodOption[];
 }

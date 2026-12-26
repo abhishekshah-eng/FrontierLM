@@ -1,0 +1,15 @@
+#!/bin/sh
+# Fake uv: real venvs, a pretend package.
+case "$1" in
+  --version) echo "uv 0.5.11" ;;
+  venv) for last; do :; done; python3 -m venv "$last" && echo "Creating virtual environment at: $last" ;;
+  pip)
+    spec=$(printf '%s\n' "$@" | grep '==' | head -1); pkg=${spec%%==*}; ver=${spec#*==}
+    echo "Resolved 148 packages"
+    for p in torch triton transformers xformers "$pkg"; do sleep "${FAKE_PULL_SECONDS:-1}"; echo " + $p"; done
+    site=$("$VIRTUAL_ENV/bin/python" -c 'import site; print(site.getsitepackages()[0])')
+    mkdir -p "$site/$pkg-$ver.dist-info"
+    printf 'Metadata-Version: 2.1\nName: %s\nVersion: %s\n' "$pkg" "$ver" > "$site/$pkg-$ver.dist-info/METADATA"
+    echo "Installed 148 packages" ;;
+  *) echo "fake uv: $1 not supported" >&2; exit 2 ;;
+esac

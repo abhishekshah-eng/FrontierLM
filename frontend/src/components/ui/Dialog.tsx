@@ -7,11 +7,13 @@ export function Dialog({
   onClose,
   title,
   children,
+  wide = false,
 }: {
   open: boolean;
   onClose: () => void;
   title: ReactNode;
   children: ReactNode;
+  wide?: boolean;
 }) {
   useEffect(() => {
     if (!open) return;
@@ -31,7 +33,7 @@ export function Dialog({
         className="fixed inset-0"
         onClick={onClose}
       />
-      <div className="relative w-full max-w-xl rounded-xl border border-line bg-white shadow-2xl">
+      <div className={`relative w-full ${wide ? "max-w-3xl" : "max-w-xl"} rounded-xl border border-line bg-white shadow-2xl`}>
         <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-5">
           <h2 className="text-lg font-semibold text-stone-900">{title}</h2>
           <button

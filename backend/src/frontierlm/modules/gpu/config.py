@@ -66,6 +66,13 @@ class DockerProbe(BaseModel):
     match: list[str] = Field(min_length=1)
 
 
+class AcceleratorInstall(BaseModel):
+    docker_image: str | None = None
+    tag_filter: str = ""
+    tag_pattern: str | None = None  # needs a (?P<version>…) group
+    python_package: str | None = None
+
+
 class Accelerator(BaseModel):
     model_config = {"extra": "forbid"}
 
@@ -80,7 +87,30 @@ class Accelerator(BaseModel):
     docker: DockerProbe | None = None
     docker_images: list[str] = Field(default_factory=list)
     features: list[Feature] = Field(default_factory=list)
+    install: AcceleratorInstall = Field(default_factory=AcceleratorInstall)
     fallback: bool = False
+
+
+class VersionSources(BaseModel):
+    dockerhub_tags_url: str
+    pypi_url: str
+    max_versions: int = Field(20, ge=1)
+    cache_seconds: float = Field(600, ge=0)
+
+
+class InstallCommands(BaseModel):
+    command: str
+    verify: str
+    remove: str
+
+
+class InstallSettings(BaseModel):
+    timeout_seconds: float = Field(gt=0)
+    log_max_bytes: int = Field(ge=1000)
+    python_version: str
+    uv_installer_url: str
+    docker: InstallCommands
+    python: InstallCommands
 
 
 class InstallMethod(BaseModel):
@@ -114,6 +144,8 @@ class MachinesConfig(BaseModel):
     ssh: SshSettings
     accelerators: list[Accelerator] = Field(min_length=1)
     vllm: VllmDiscovery = Field(default_factory=VllmDiscovery)
+    versions: VersionSources
+    install: InstallSettings
     install_methods: list[InstallMethod] = Field(default_factory=list)
     checks: list[CheckSpec] = Field(min_length=1)
 

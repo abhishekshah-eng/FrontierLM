@@ -194,9 +194,10 @@ async def test_nvidia_machine_is_ready(cfg):
     assert f["device_count"] == 2 and f["accelerators"][0]["id"] == "nvidia"
     assert f["recommended_install"] == "docker"
     assert {(i["method"], i["version"]) for i in f["vllm_installs"]} == {
-        ("docker", "v0.9.2"),
+        ("docker", "0.9.2"),
         ("python", "0.8.5"),
     }
+    assert next(i for i in f["vllm_installs"] if i["method"] == "docker")["tag"] == "v0.9.2"
     assert not any("/proc/cpuinfo" in c for c in run.seen)  # no fallback when a GPU is found
 
 

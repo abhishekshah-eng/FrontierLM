@@ -187,7 +187,18 @@ class MachineCheck:
             "for i in {images}; do docker images --format "
             "'{{{{.Repository}}}}:{{{{.Tag}}}}\t{{{{.ID}}}}\t{{{{.Size}}}}' \"$i\" 2>/dev/null; done; true"
         )
-        return parsers.docker_images(await self._exec(script, images))
+        outcome = parsers.docker_images(await self._exec(script, images))
+        patterns = {
+            d.accelerator.install.docker_image: d.accelerator.install.tag_pattern
+            for d in self.detected
+            if d.accelerator.install.docker_image and d.accelerator.install.tag_pattern
+        }
+        for inst in outcome.data["installs"]:
+            inst["tag"] = inst["version"]
+            m = re.match(patterns.get(inst["image"]) or r"^v?(?P<version>\d+(\.\d+)+)$", inst["tag"])
+            if m:
+                inst["version"] = m.group("version")
+        return outcome
 
     # ---- run --------------------------------------------------------------------------
     async def _step(self, spec: CheckSpec) -> Outcome:

@@ -50,6 +50,10 @@ class MachineCreate(HostScan):
         return self
 
 
+class HostKeyTrust(BaseModel):
+    host_key: str = Field(min_length=20, max_length=20_000)
+
+
 class MachineUpdate(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=100)
     workspace: str | None = Field(None, max_length=500)
@@ -98,3 +102,48 @@ class GpuSettingsOut(BaseModel):
     auth_methods: list[str]
     accelerators: list[AcceleratorInfo]
     install_methods: list[dict[str, Any]]
+
+
+class InstallCreate(BaseModel):
+    method: str = Field(min_length=1, max_length=16)
+    version: str = Field(min_length=1, max_length=128)
+
+
+class InstallOut(ORMModel):
+    id: uuid.UUID
+    machine_id: uuid.UUID
+    method: str
+    accelerator: str
+    version: str
+    target: str
+    status: str
+    error: str | None
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+class InstallDetail(InstallOut):
+    log: str
+
+
+class PublishedVersion(BaseModel):
+    version: str
+    tag: str
+    published: str | None = None
+
+
+class InstallMethodOption(BaseModel):
+    id: str
+    label: str
+    available: bool
+    missing: list[str]
+    recommended: bool
+    target: str | None = None
+    versions: list[PublishedVersion] = Field(default_factory=list)
+    versions_error: str | None = None
+
+
+class InstallOptions(BaseModel):
+    accelerator: dict[str, str]
+    methods: list[InstallMethodOption]

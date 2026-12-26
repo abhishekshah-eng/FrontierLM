@@ -66,3 +66,33 @@ class MachineCheckRun(UUIDPrimaryKey, CreatedAt, Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     machine: Mapped[GpuMachine] = relationship(back_populates="checks")
+
+
+class InstallStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLING = "cancelling"
+    CANCELLED = "cancelled"
+    REMOVED = "removed"
+
+
+class VllmInstall(UUIDPrimaryKey, CreatedAt, Base):
+    __tablename__ = "gpu_installs"
+
+    machine_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("gpu_machines.id", ondelete="CASCADE"), index=True
+    )
+    method: Mapped[str] = mapped_column(String(16))
+    accelerator: Mapped[str] = mapped_column(String(50))
+    version: Mapped[str] = mapped_column(String(200))
+    target: Mapped[str] = mapped_column(String(500))  # image:tag, or the environment's folder
+    status: Mapped[InstallStatus] = mapped_column(str_enum(InstallStatus), default=InstallStatus.QUEUED)
+    log: Mapped[str] = mapped_column(Text, default="", server_default="")
+    error: Mapped[str | None] = mapped_column(Text)
+    pgid: Mapped[int | None] = mapped_column(Integer)
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str | None] = mapped_column(String(200))
