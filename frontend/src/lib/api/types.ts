@@ -805,3 +805,147 @@ export interface IntegrationCreate extends ProviderConnection {
   description?: string;
   context_window?: number | null;
 }
+
+// ---- GPU machines ----
+
+export type CheckStepStatus = "pass" | "warn" | "fail" | "skip";
+
+export interface CheckStep {
+  id: string;
+  label: string;
+  severity: "required" | "warning" | "info";
+  status: CheckStepStatus;
+  summary: string;
+  fix: string;
+  data: Record<string, unknown>;
+}
+
+export interface MachineCheck {
+  id: UUID;
+  machine_id: UUID;
+  status: "queued" | "running" | "completed" | "failed";
+  result: "ready" | "warning" | "unusable" | null;
+  steps: CheckStep[];
+  error: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface AcceleratorDevice {
+  index: number;
+  name: string;
+  uuid?: string;
+  memory_total?: number | null;
+  memory_used?: number | null;
+  memory_free?: number | null;
+  driver?: string;
+  compute_capability?: number | null;
+  arch?: string | null;
+  utilization?: number | null;
+  features: string[];
+}
+
+export interface AcceleratorFamily {
+  id: string;
+  label: string;
+  fallback: boolean;
+  devices: AcceleratorDevice[];
+}
+
+export interface VllmInstall {
+  method: "docker" | "python";
+  version: string;
+  image?: string;
+  python?: string;
+  size?: string | null;
+}
+
+export interface VllmServer {
+  kind: "docker" | "process";
+  id: string;
+  image?: string;
+  command?: string;
+  ports: string;
+  name?: string;
+}
+
+export interface InstallMethodFact {
+  id: string;
+  label: string;
+  available: boolean;
+  missing: string[];
+}
+
+export interface MachineFacts {
+  accelerators?: AcceleratorFamily[];
+  runtimes?: { accelerator: string; label: string; version: string | null; ok: boolean; text: string }[];
+  device_count?: number;
+  memory_per_device?: number | null;
+  accelerator_memory_total?: number | null;
+  accelerator_memory_free?: number | null;
+  os?: string;
+  kernel?: string;
+  cpu_model?: string | null;
+  cpu_threads?: number | null;
+  memory_total?: number;
+  memory_free?: number;
+  disk_total?: number;
+  disk_free?: number;
+  disk_mount?: string;
+  python?: string | null;
+  uv?: string | null;
+  version?: string;
+  vllm_installs?: VllmInstall[];
+  servers?: VllmServer[];
+  install_methods?: InstallMethodFact[];
+  recommended_install?: string | null;
+}
+
+export type MachineStatus = "new" | "checking" | "ready" | "warning" | "unusable" | "unreachable";
+
+export interface GpuMachine {
+  id: UUID;
+  name: string;
+  host: string;
+  port: number;
+  username: string;
+  auth_method: "key" | "password";
+  credential_hint: string | null;
+  key_fingerprint: string | null;
+  host_key_fingerprint: string;
+  workspace: string;
+  status: MachineStatus;
+  facts: MachineFacts;
+  last_checked_at: string | null;
+  created_at: string;
+  latest_check: MachineCheck | null;
+}
+
+export interface HostKey {
+  public_key: string;
+  fingerprint: string;
+  algorithm: string;
+}
+
+export interface MachineCreate {
+  name: string;
+  host: string;
+  port: number;
+  username: string;
+  auth_method: "key" | "password";
+  private_key?: string;
+  passphrase?: string;
+  password?: string;
+  host_key: string;
+  workspace?: string;
+}
+
+export interface GpuSettings {
+  ssh_port: number;
+  username: string;
+  workspace: string;
+  auth_methods: ("key" | "password")[];
+  accelerators: { id: string; label: string; fallback: boolean }[];
+  install_methods: { id: string; label: string; requires: string[] }[];
+}

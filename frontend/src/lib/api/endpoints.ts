@@ -43,6 +43,11 @@ import type {
   SampleRow,
   ScoreOutcome,
   UUID,
+  GpuMachine,
+  GpuSettings,
+  HostKey,
+  MachineCheck,
+  MachineCreate,
 } from "./types";
 
 export const leaderboardApi = {
@@ -154,4 +159,17 @@ export const runsApi = {
 
 export const evaluationApi = {
   evaluators: () => apiFetch<Evaluator[]>("/evaluators"),
+};
+
+export const gpuApi = {
+  settings: () => apiFetch<GpuSettings>("/gpu/settings"),
+  scan: (host: string, port: number) =>
+    apiFetch<HostKey>("/gpu/machines/scan", { method: "POST", body: { host, port } }),
+  machines: () => apiFetch<GpuMachine[]>("/gpu/machines"),
+  machine: (id: UUID) => apiFetch<GpuMachine>(`/gpu/machines/${id}`),
+  create: (body: MachineCreate) => apiFetch<GpuMachine>("/gpu/machines", { method: "POST", body }),
+  update: (id: UUID, body: { name?: string; workspace?: string }) =>
+    apiFetch<GpuMachine>(`/gpu/machines/${id}`, { method: "PATCH", body }),
+  remove: (id: UUID) => apiFetch<void>(`/gpu/machines/${id}`, { method: "DELETE" }),
+  recheck: (id: UUID) => apiFetch<MachineCheck>(`/gpu/machines/${id}/checks`, { method: "POST" }),
 };
