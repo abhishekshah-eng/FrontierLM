@@ -1,10 +1,22 @@
 #!/bin/sh
 . /etc/fake-gpu.env 2>/dev/null
+state=/var/lib/fake-docker/images
 for last; do :; done
 case "$1" in
   version) echo "${FAKE_DOCKER:-27.1.1}" ;;
   info) echo '{"nvidia":{"path":"nvidia-container-runtime"},"runc":{"path":"runc"}}' ;;
-  images) for img in $FAKE_IMAGES; do case "$img" in "$last":*) printf '%s\tfake01\t20GB\n' "$img" ;; esac; done ;;
+  images) while read -r img; do case "$img" in "$last":*) printf '%s\tfake01\t20GB\n' "$img" ;; esac; done < "$state" ;;
+  pull)
+    case "$last" in *:*) ;; *) last="$last:latest" ;; esac
+    echo "${last#*:}: Pulling from ${last%:*}"
+    for layer in 3f1a 9c2e 51bd e7a0 0d44; do echo "$layer: Pulling fs layer"; done
+    for layer in 3f1a 9c2e 51bd e7a0 0d44; do sleep "${FAKE_PULL_SECONDS:-1}"; echo "$layer: Download complete"; echo "$layer: Pull complete"; done
+    echo "Digest: sha256:fake$(echo "$last" | cksum | cut -c1-8)"
+    echo "Status: Downloaded newer image for $last"
+    grep -qxF "$last" "$state" || echo "$last" >> "$state" ;;
+  rmi) grep -qxF "$last" "$state" || { echo "Error: No such image: $last" >&2; exit 1; }
+    grep -vxF "$last" "$state" > "$state.tmp"; mv "$state.tmp" "$state"; echo "Untagged: $last" ;;
+  image) grep -qxF "$last" "$state" && echo "sha256:fake$(echo "$last" | cksum | cut -c1-8)" || { echo "Error: No such image: $last" >&2; exit 1; } ;;
   ps) ;;
   *) echo "fake docker: $1 not supported" >&2; exit 1 ;;
 esac
